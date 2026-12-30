@@ -8,7 +8,8 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-func New(index *houses.Index) http.Handler {
+// New needs no illustrator: without one, houses only have photos.
+func New(index *houses.Index, illustrator Illustrator) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("test"))
@@ -33,7 +34,7 @@ func New(index *houses.Index) http.Handler {
 			return
 		}
 		attribute(writer)
-		writeJSON(writer, http.StatusOK, house)
+		writeJSON(writer, http.StatusOK, illustrate(illustrator, house))
 	})
 	mux.HandleFunc("GET /v1/suggest", func(writer http.ResponseWriter, request *http.Request) {
 		attribute(writer)
@@ -43,8 +44,9 @@ func New(index *houses.Index) http.Handler {
 			"suggestions": index.Suggest(request.URL.Query().Get("q")),
 		})
 	})
-	mux.HandleFunc("GET /v1/house/nearby", nearby(index))
+	mux.HandleFunc("GET /v1/house/nearby", nearby(index, illustrator))
 	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(index.Photo))
+	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(index, illustrator))
 	mux.HandleFunc("GET /v1/version", version)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
@@ -52,6 +54,7 @@ func New(index *houses.Index) http.Handler {
 	mux.HandleFunc("OPTIONS /v1/house/nearby", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/suggest", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS "+houses.PhotoPath+"{id}", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS "+illustrationPath+"{id}", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/version", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /{$}", preflight("POST, OPTIONS"))
 

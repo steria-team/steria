@@ -13,7 +13,7 @@ import (
 
 const nearbyLimit = 5
 
-func nearby(index *houses.Index) http.HandlerFunc {
+func nearby(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		query := request.URL.Query()
 		address := query.Get("address")
@@ -31,6 +31,10 @@ func nearby(index *houses.Index) http.HandlerFunc {
 			log.Printf("house not found or ambiguous: address=%.256q", address)
 			writeError(writer, http.StatusNotFound, "Could not get information at this address: "+address)
 			return
+		}
+		house = illustrate(illustrator, house)
+		for i := range neighbors {
+			neighbors[i].House = illustrate(illustrator, neighbors[i].House)
 		}
 		attribute(writer)
 		writeJSON(writer, http.StatusOK, map[string]any{"house": house, "nearby": neighbors})
