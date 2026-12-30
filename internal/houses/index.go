@@ -129,7 +129,7 @@ func selectHouse(text string, query address, candidates []*entry) (*entry, bool)
 		if !candidate.matches(query) {
 			continue
 		}
-		if strings.EqualFold(candidate.house.Address, text) {
+		if exactAddress(text, candidate.house.Address) {
 			return candidate, false
 		}
 		if best == nil || candidate.compareMatch(best, query) < 0 {
@@ -143,6 +143,14 @@ func selectHouse(text string, query address, candidates []*entry) (*entry, bool)
 		}
 	}
 	return best, ambiguous
+}
+
+func exactAddress(query, address string) bool {
+	if len(query) < len(address) || !strings.EqualFold(query[:len(address)], address) {
+		return false
+	}
+	suffix := query[len(address):]
+	return suffix == "" || strings.HasPrefix(suffix, ",") && len(addressTokens(suffix)) == 0
 }
 
 func (item *entry) compareMatch(other *entry, query address) int {

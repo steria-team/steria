@@ -18,9 +18,11 @@ func TestDatasetRoundTrip(test *testing.T) {
 			}
 			count++
 			expected := item.house.Address
-			found, ok := index.Find(expected)
-			if !ok || found.Address != expected {
-				test.Fatalf("query %q returned %q, found=%v", expected, found.Address, ok)
+			for _, query := range []string{expected, expected + ", Санкт-Петербург"} {
+				found, ok := index.Find(query)
+				if !ok || found.Address != expected {
+					test.Fatalf("query %q returned %q, found=%v", query, found.Address, ok)
+				}
 			}
 		}
 	}

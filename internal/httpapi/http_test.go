@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -61,6 +62,8 @@ func TestHouse(test *testing.T) {
 
 	const singer = "г.Санкт-Петербург, Невский проспект, дом 28, литера А"
 	const manege = "191123, г.Санкт-Петербург, Манежный переулок, дом 15-17, литера А"
+	const line = "199178, г.Санкт-Петербург, 10-я линия В.О., дом 23, литера А"
+	const bolshoy = "г.Санкт-Петербург, Большой проспект П.С., дом 10, литера А"
 	for query, want := range map[string]string{
 		"Большая Монетная ул. 16к7-10,31 лит. И": "197061, г.Санкт-Петербург, Большая Монетная улица, дом 16, корпус 7-10,31, литера И",
 		"пр. Чернышевского 16,14/59":             "191123, г.Санкт-Петербург, проспект Чернышевского, дом 16,14/59",
@@ -69,10 +72,20 @@ func TestHouse(test *testing.T) {
 		"Невский 28":                             singer,
 		"Невский пр., д. 28 лит. А":              singer,
 		"Санкт-Петербург, Невский проспект, 28":  singer,
-		"невский 28а":                            singer,
-		"10 линия 23":                            "199178, г.Санкт-Петербург, 10-я линия В.О., дом 23, литера А",
-		"Большой пр. П.С. 10":                    "г.Санкт-Петербург, Большой проспект П.С., дом 10, литера А",
-		"парашютная 61к4":                        "Парашютная улица61 к4",
+
+		"Невский проспект, 28, Санкт-Петербург":         singer,
+		"Санкт-Петербург, 191186, Невский проспект, 28": singer,
+		"Невский 28, 191186": singer,
+		"Невский 28, г. Санкт-Петербург, Россия, 191186": singer,
+		"Невский пр., д. 28, лит. А, СПб":                singer,
+
+		"невский 28а":             singer,
+		"10 линия 23":             line,
+		"10 я линия 23":           line,
+		"10-я линия в.о 23":       line,
+		"Большой пр. П.С. 10":     bolshoy,
+		"Большой проспект п.с 10": bolshoy,
+		"парашютная 61к4":         "Парашютная улица61 к4",
 	} {
 		test.Run(query, func(test *testing.T) {
 			test.Parallel()
@@ -89,6 +102,20 @@ func TestHouse(test *testing.T) {
 
 	for _, query := range []string{"bad", "Невский", "Невский 9999", "Большой проспект 10", "28", ""} {
 		checkJSON(test, get(query), 500, `{"message":{"Error":"Could not get information at this address: `+query+`"}}`)
+	}
+}
+
+func TestHouseMissLog(test *testing.T) {
+	var output strings.Builder
+	original := log.Writer()
+	log.SetOutput(&output)
+	test.Cleanup(func() { log.SetOutput(original) })
+
+	address := "Невский 9999\n" + strings.Repeat("а", 300) + "end"
+	request(New(&houses.Index{}), "GET", "/v1/house?address="+url.QueryEscape(address), "")
+	line := output.String()
+	if !strings.Contains(line, `address="Невский 9999\n`) || strings.Count(line, "\n") != 1 || strings.Contains(line, "end") {
+		test.Errorf("unexpected log entry: %q", line)
 	}
 }
 

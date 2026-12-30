@@ -31,11 +31,11 @@ var streetTypes = map[string]string{
 var normalize = strings.NewReplacer(
 	"ё", "е", "–", "-", "—", "-", "\\", "/",
 	" - ", "-", " / ", "/", "санкт петербург", "санкт-петербург",
-	"в. о.", "во", "в.о.", "во", "васильевского острова", "во",
-	"п. с.", "пс", "п.с.", "пс", "петроградской стороны", "пс",
+	"васильевского острова", "во", "петроградской стороны", "пс",
 )
 
-var words = regexp.MustCompile(`[а-яa-z]+(?:-[а-яa-z]+)*(?:-[0-9]+)?|[0-9]+-?(?:ая|ый|ой|ий|я|й)|[0-9]+(?:[а-я]?[-/,][0-9]+)*`)
+var postalCode = regexp.MustCompile(`\b[0-9]{6}\b`)
+var words = regexp.MustCompile(`(?:г\.\s*)?[а-яa-z]+(?:-[а-яa-z]+)*(?:-[0-9]+)?|[0-9]+-?(?:ая|ый|ой|ий|я|й)|[0-9]+(?:[а-я]?[-/,][0-9]+)*`)
 
 func normalizeText(text string) string {
 	text, _, _ = strings.Cut(text, ", (")
@@ -53,12 +53,40 @@ func normalizeText(text string) string {
 	return separated.String()
 }
 
+func addressTokens(text string) []string {
+	text = normalize.Replace(strings.ToLower(text))
+	raw := words.FindAllString(postalCode.ReplaceAllString(text, " "), -1)
+	tokens := raw[:0]
+	for position, token := range raw {
+		if name, ok := strings.CutPrefix(token, "г."); ok {
+			token = strings.TrimSpace(name)
+		}
+		last := len(tokens) - 1
+		switch token {
+		case "россия", "город", "санкт-петербург", "санктпетербург", "спб":
+			continue
+		case "с", "о":
+			if last >= 0 && (tokens[last] == "п" && token == "с" || tokens[last] == "в" && token == "о") {
+				tokens[last] += token
+				continue
+			}
+		case "я", "й", "ая", "ый", "ой", "ий":
+			if last >= 0 && numeric(tokens[last]) && position+1 < len(raw) && streetTypes[raw[position+1]] != "" {
+				tokens[last] += "-" + token
+				continue
+			}
+		}
+		tokens = append(tokens, token)
+	}
+	return tokens
+}
+
 func parse(text string) (address, bool) {
-	tokens := words.FindAllString(normalize.Replace(strings.ToLower(text)), -1)
+	tokens := addressTokens(text)
 	var result address
 	for position, token := range tokens {
 		switch token {
-		case "россия", "санкт-петербург", "санктпетербург", "спб", "г", "город", "поселок", "пос", "п":
+		case "г", "поселок", "пос", "п":
 			continue
 		case "дом", "д":
 			return result.withHouse(tokens[position+1:])
@@ -68,9 +96,6 @@ func parse(text string) (address, bool) {
 			continue
 		}
 		if numeric(token) {
-			if len(token) == 6 && position == 0 {
-				continue
-			}
 			if position == len(tokens)-1 || isUnit(tokens[position+1]) || singleLetter(tokens[position+1]) {
 				return result.withHouse(tokens[position:])
 			}

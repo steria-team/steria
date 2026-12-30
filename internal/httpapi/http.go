@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/steria-team/steria/internal/houses"
@@ -25,6 +26,7 @@ func New(index *houses.Index) http.Handler {
 		address := query.Get("address")
 		house, ok := index.Find(address)
 		if !ok {
+			log.Printf("house not found or ambiguous: address=%.256q", address)
 			writeJSON(writer, http.StatusInternalServerError, map[string]any{
 				"message": map[string]string{"Error": "Could not get information at this address: " + address},
 			})
