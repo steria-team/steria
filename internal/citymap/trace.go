@@ -1,0 +1,455 @@
+package citymap
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+const traceRetention = 90 * 24 * time.Hour
+const maxTraces = 500
+const maxTracesPerFeature = 20
+const maxTraceBytes = 96 << 10
+
+type TraceSummary struct {
+	RunID            string     `json:"run_id"`
+	FeatureID        string     `json:"feature_id"`
+	City             string     `json:"city"`
+	Status           string     `json:"status"`
+	Stage            string     `json:"stage"`
+	AlgorithmVersion int        `json:"algorithm_version"`
+	StartedAt        time.Time  `json:"started_at"`
+	FinishedAt       *time.Time `json:"finished_at,omitempty"`
+	DurationMS       *int64     `json:"duration_ms,omitempty"`
+	PhotoOnly        bool       `json:"photo_only,omitempty"`
+	Refresh          bool       `json:"refresh,omitempty"`
+}
+type TraceEvent struct {
+	Stage     string    `json:"stage"`
+	Status    string    `json:"status"`
+	At        time.Time `json:"at"`
+	ElapsedMS int64     `json:"elapsed_ms"`
+}
+type TraceFact struct {
+	Field        string `json:"field"`
+	Value        string `json:"value"`
+	SourceURL    string `json:"source_url,omitempty"`
+	Decision     string `json:"decision"`
+	Reason       string `json:"reason"`
+	StrictReason string `json:"strict_reason,omitempty"`
+	Confidence   string `json:"confidence,omitempty"`
+}
+type TracePhoto struct {
+	Page      string `json:"page,omitempty"`
+	License   string `json:"license,omitempty"`
+	Decision  string `json:"decision"`
+	Reason    string `json:"reason"`
+	DistanceM *int   `json:"distance_m,omitempty"`
+}
+type TraceError struct {
+	Stage string    `json:"stage"`
+	Code  string    `json:"code"`
+	At    time.Time `json:"at"`
+}
+type TraceRun struct {
+	TraceSummary
+	Events       []TraceEvent    `json:"events"`
+	RawAIAnswer  string          `json:"raw_ai_answer,omitempty"`
+	RawTruncated bool            `json:"raw_truncated,omitempty"`
+	RawStatus    string          `json:"raw_status,omitempty"`
+	Facts        []TraceFact     `json:"facts"`
+	Photos       []TracePhoto    `json:"photos"`
+	Errors       []TraceError    `json:"errors"`
+	SavedFacts   map[string]Fact `json:"saved_facts"`
+	PhotoStatus  string          `json:"photo_status"`
+}
+type TracePage struct {
+	Runs       []TraceSummary `json:"runs"`
+	Total      int            `json:"total"`
+	NextOffset *int           `json:"next_offset,omitempty"`
+}
+type traceStore struct {
+	mu   sync.Mutex
+	dir  string
+	now  func() time.Time
+	runs map[string]TraceRun
+}
+type TraceRecorder struct {
+	store *traceStore
+	id    string
+}
+
+func validRunID(id string) bool {
+	if len(id) != 32 {
+		return false
+	}
+	b, e := hex.DecodeString(id)
+	return e == nil && len(b) == 16 && strings.ToLower(id) == id
+}
+func openTraceStore(dir string, now func() time.Time) (*traceStore, error) {
+	directory := filepath.Join(dir, "research-traces")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		return nil, err
+	}
+	s := &traceStore{dir: directory, now: now, runs: map[string]TraceRun{}}
+	files, err := os.ReadDir(directory)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range files {
+		id, ok := strings.CutSuffix(f.Name(), ".json")
+		if !ok || !validRunID(id) || f.IsDir() || f.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		file, err := os.Open(filepath.Join(directory, f.Name()))
+		if err != nil {
+			continue
+		}
+		raw, err := io.ReadAll(io.LimitReader(file, maxTraceBytes+1))
+		file.Close()
+		var run TraceRun
+		if err != nil || len(raw) > maxTraceBytes || json.Unmarshal(raw, &run) != nil || run.RunID != id || !validID.MatchString(run.FeatureID) || run.City != "samui" && run.City != "spb" || !validTraceStage(run.Stage) || !validTraceStatus(run.Status) || run.StartedAt.IsZero() {
+			continue
+		}
+		// Only our sanitized versioned schema is read. Invalid files are not
+		// exposed, deleted or silently interpreted as provider responses.
+		if run.RawAIAnswer != "" {
+			rawText, redacted, status := sanitizeRawAnswer(run.RawAIAnswer)
+			run.RawAIAnswer, run.RawStatus = rawText, status
+			run.RawTruncated = run.RawTruncated || redacted
+		}
+		run.Events = run.Events[:min(24, len(run.Events))]
+		for i, e := range run.Events {
+			if !validTraceStage(e.Stage) {
+				e.Stage = "research"
+			}
+			switch e.Status {
+			case "started", "completed", "failed", "skipped":
+			default:
+				e.Status = "started"
+			}
+			run.Events[i] = e
+		}
+		run.Facts = run.Facts[:min(16, len(run.Facts))]
+		run.Photos = run.Photos[:min(16, len(run.Photos))]
+		run.Errors = run.Errors[:min(16, len(run.Errors))]
+		for i, f := range run.Facts {
+			run.Facts[i] = sanitizeTraceFact(f)
+		}
+		for i, p := range run.Photos {
+			p.Page = safeTraceURL(p.Page)
+			p.License = safeTraceText(p.License, 80)
+			p.Decision = safePhotoDecision(p.Decision)
+			p.Reason = safeTraceReason(p.Reason)
+			run.Photos[i] = p
+		}
+		for i, e := range run.Errors {
+			if !validTraceStage(e.Stage) {
+				e.Stage = "research"
+			}
+			e.Code = safeTraceReason(e.Code)
+			run.Errors[i] = e
+		}
+		run.SavedFacts = safeSavedFacts(run.SavedFacts)
+		s.runs[id] = run
+	}
+	// An interrupted request may already have consumed paid work. Mark it
+	// failed for review; never re-run it on startup.
+	for id, run := range s.runs {
+		if run.Status == "queued" || run.Status == "researching" {
+			now := s.now().UTC()
+			run.Errors = append(run.Errors, TraceError{Stage: run.Stage, Code: "interrupted_unknown", At: now})
+			finishTrace(&run, now, "failed", run.SavedFacts, run.PhotoStatus)
+			if err := s.save(run); err == nil {
+				s.runs[id] = run
+			} else {
+				return nil, err
+			}
+		}
+	}
+	s.prune()
+	return s, nil
+}
+func (s *traceStore) save(run TraceRun) error {
+	raw, err := json.Marshal(run)
+	if err != nil {
+		return err
+	}
+	if len(raw) > maxTraceBytes {
+		return errors.New("trace too large")
+	}
+	tmp, err := os.CreateTemp(s.dir, ".trace-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(raw); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), filepath.Join(s.dir, run.RunID+".json")); err != nil {
+		return err
+	}
+	dir, err := os.Open(s.dir)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
+}
+
+// prune runs under the store lock (startup is single threaded). Active runs
+// are never removed. File-per-run bounds both writes and owner list size.
+func (s *traceStore) prune() {
+	var done []TraceSummary
+	for _, run := range s.runs {
+		if run.Status != "queued" && run.Status != "researching" {
+			done = append(done, run.TraceSummary)
+		}
+	}
+	slices.SortFunc(done, func(a, b TraceSummary) int {
+		if d := b.StartedAt.Compare(a.StartedAt); d != 0 {
+			return d
+		}
+		return strings.Compare(a.RunID, b.RunID)
+	})
+	count := map[string]int{}
+	for i, run := range done {
+		key := run.City + "/" + run.FeatureID
+		count[key]++
+		if i >= maxTraces || count[key] > maxTracesPerFeature || s.now().Sub(run.StartedAt) > traceRetention {
+			if err := os.Remove(filepath.Join(s.dir, run.RunID+".json")); err == nil || os.IsNotExist(err) {
+				delete(s.runs, run.RunID)
+			}
+		}
+	}
+}
+func (s *traceStore) begin(req ResearchRequest, version int, initialFacts map[string]Fact, initialPhotoStatus string) *TraceRecorder {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return nil
+	}
+	id := hex.EncodeToString(raw[:])
+	now := s.now().UTC()
+	run := TraceRun{TraceSummary: TraceSummary{RunID: id, FeatureID: req.ID, City: req.City, Status: "queued", Stage: "queued", AlgorithmVersion: version, StartedAt: now, PhotoOnly: req.PhotoOnly, Refresh: req.Refresh},
+		Events: []TraceEvent{{Stage: "queued", Status: "started", At: now}}, Facts: []TraceFact{}, Photos: []TracePhoto{}, Errors: []TraceError{}, SavedFacts: safeSavedFacts(initialFacts), PhotoStatus: initialPhotoStatus}
+	if err := s.save(run); err != nil {
+		return nil
+	}
+	s.runs[id] = run
+	s.prune()
+	return &TraceRecorder{store: s, id: id}
+}
+func (r *TraceRecorder) ID() string {
+	if r == nil {
+		return ""
+	}
+	return r.id
+}
+func (r *TraceRecorder) update(fn func(*TraceRun)) {
+	if r == nil {
+		return
+	}
+	s := r.store
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	run, ok := s.runs[r.id]
+	if !ok {
+		return
+	}
+	if run.Status != "queued" && run.Status != "researching" {
+		return
+	}
+	fn(&run)
+	if err := s.save(run); err != nil {
+		fmt.Fprintln(os.Stderr, "research trace could not be persisted")
+		return
+	}
+	s.runs[r.id] = run
+}
+func validTraceStatus(status string) bool {
+	switch status {
+	case "queued", "researching", "partial", "not_found", "failed":
+		return true
+	}
+	return false
+}
+func validTraceStage(stage string) bool {
+	switch stage {
+	case "queued", "identification", "research", "checking_sources", "photos", "saving", "done", "failed":
+		return true
+	}
+	return false
+}
+func (r *TraceRecorder) Stage(stage string) {
+	if !validTraceStage(stage) || stage == "done" || stage == "failed" {
+		return
+	}
+	r.update(func(run *TraceRun) {
+		if run.Stage == stage {
+			return
+		}
+		now := r.store.now().UTC()
+		run.Status = "researching"
+		run.Stage = stage
+		if len(run.Events) < 24 {
+			run.Events = append(run.Events, TraceEvent{Stage: stage, Status: "started", At: now, ElapsedMS: max(0, now.Sub(run.StartedAt).Milliseconds())})
+		}
+	})
+}
+
+// Skip records actual work deliberately not executed (cache reuse or
+// photo-only request), without changing the active stage.
+func (r *TraceRecorder) Skip(stage string) {
+	if !validTraceStage(stage) {
+		return
+	}
+	r.update(func(run *TraceRun) {
+		now := r.store.now().UTC()
+		if len(run.Events) < 24 {
+			run.Events = append(run.Events, TraceEvent{Stage: stage, Status: "skipped", At: now, ElapsedMS: max(0, now.Sub(run.StartedAt).Milliseconds())})
+		}
+	})
+}
+func (r *TraceRecorder) RawAnswer(answer string) {
+	// The only input is the provider's output text. Never pass request
+	// prompts, HTTP envelopes, reasoning text or headers here.
+	r.update(func(run *TraceRun) { run.RawAIAnswer, run.RawTruncated, run.RawStatus = sanitizeRawAnswer(answer) })
+}
+func (r *TraceRecorder) Facts(facts []TraceFact) {
+	r.update(func(run *TraceRun) {
+		for _, f := range facts[:min(len(facts), 16)] {
+			if len(run.Facts) >= 16 {
+				break
+			}
+			run.Facts = append(run.Facts, sanitizeTraceFact(f))
+		}
+	})
+}
+func (r *TraceRecorder) Photos(photos []TracePhoto) {
+	r.update(func(run *TraceRun) {
+		for _, p := range photos[:min(len(photos), 16)] {
+			if len(run.Photos) >= 16 {
+				break
+			}
+			p.Page = safeTraceURL(p.Page)
+			p.License = safeTraceText(p.License, 80)
+			p.Decision = safePhotoDecision(p.Decision)
+			p.Reason = safeTraceReason(p.Reason)
+			run.Photos = append(run.Photos, p)
+		}
+	})
+}
+func (r *TraceRecorder) Error(stage, code string) {
+	if !validTraceStage(stage) {
+		stage = "research"
+	}
+	r.update(func(run *TraceRun) {
+		if len(run.Errors) < 16 {
+			run.Errors = append(run.Errors, TraceError{Stage: stage, Code: safeTraceReason(code), At: r.store.now().UTC()})
+		}
+	})
+}
+func finishTrace(run *TraceRun, now time.Time, status string, saved map[string]Fact, photoStatus string) {
+	switch status {
+	case "partial", "not_found", "failed":
+	default:
+		status = "failed"
+	}
+	run.Status = status
+	run.Stage = "done"
+	eventStatus := "completed"
+	if status == "failed" {
+		run.Stage = "failed"
+		eventStatus = "failed"
+	}
+	duration := max(0, now.Sub(run.StartedAt).Milliseconds())
+	run.FinishedAt = &now
+	run.DurationMS = &duration
+	run.Events = append(run.Events, TraceEvent{Stage: run.Stage, Status: eventStatus, At: now, ElapsedMS: duration})
+	run.SavedFacts = safeSavedFacts(saved)
+	run.PhotoStatus = photoStatus
+}
+func (r *TraceRecorder) Finish(status string, saved map[string]Fact, photoStatus string) {
+	if r == nil {
+		return
+	}
+	r.update(func(run *TraceRun) { finishTrace(run, r.store.now().UTC(), status, saved, photoStatus) })
+	r.store.mu.Lock()
+	defer r.store.mu.Unlock()
+	r.store.prune()
+}
+func (s *traceStore) list(city, id string, offset, limit int) TracePage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []TraceSummary{}
+	for _, r := range s.runs {
+		if r.City == city && r.FeatureID == id {
+			out = append(out, r.TraceSummary)
+		}
+	}
+	slices.SortFunc(out, func(a, b TraceSummary) int {
+		if d := b.StartedAt.Compare(a.StartedAt); d != 0 {
+			return d
+		}
+		return strings.Compare(a.RunID, b.RunID)
+	})
+	total := len(out)
+	start := min(max(0, offset), total)
+	end := min(total, start+min(max(1, limit), 100))
+	page := TracePage{Runs: out[start:end], Total: total}
+	if end < total {
+		page.NextOffset = &end
+	}
+	return page
+}
+func (s *traceStore) get(city, id, runID string) (TraceRun, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	run, ok := s.runs[runID]
+	if !ok || run.City != city || run.FeatureID != id {
+		return TraceRun{}, false
+	}
+	// Clone mutable slices and maps before handing them to JSON encoding.
+	run.Events = slices.Clone(run.Events)
+	run.Facts = slices.Clone(run.Facts)
+	run.Photos = slices.Clone(run.Photos)
+	run.Errors = slices.Clone(run.Errors)
+	run.SavedFacts = maps.Clone(run.SavedFacts)
+	return run, true
+}
+func (m *Map) TraceAvailable() bool { return m.research != nil && m.research.traces != nil }
+func (m *Map) TraceList(city, id string, offset, limit int) (TracePage, bool) {
+	if _, ok := m.Feature(city, id); !ok || !m.TraceAvailable() {
+		return TracePage{}, false
+	}
+	return m.research.traces.list(CityID(city), id, offset, limit), true
+}
+func (m *Map) TraceDetail(city, id, runID string) (TraceRun, bool) {
+	if !validRunID(runID) || !m.TraceAvailable() {
+		return TraceRun{}, false
+	}
+	return m.research.traces.get(CityID(city), id, runID)
+}

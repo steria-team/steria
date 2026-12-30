@@ -29,6 +29,9 @@ const (
 	yandexSize = "1024x1024"
 
 	maxAnswer = 40 << 20
+	// Photo studies and reviews need at most a small JSON object, not an
+	// open-ended chain of thought. This budget leaves ample room for all facts.
+	visionCompletionTokens = 4096
 )
 
 // Yandex is Yandex AI Studio, a Studio.
@@ -129,10 +132,19 @@ func (yandex *Yandex) chat(ctx context.Context, model string, content any) (stri
 			FinishReason string `json:"finish_reason"`
 		}
 	}
-	err := yandex.post(ctx, yandex.url+"/chat/completions", map[string]any{
+	body := map[string]any{
 		"model": "gpt://" + yandex.Folder + "/" + model, "temperature": 0.2,
 		"messages": []map[string]any{{"role": "user", "content": content}},
-	}, &reply)
+	}
+	if model == yandexEyeModel {
+		// Qwen enables reasoning by default. For this bounded extraction task
+		// reasoning can exhaust the completion before the JSON is produced.
+		// Only Qwen receives these parameters; the Alice text/research APIs
+		// keep their established contract.
+		body["reasoning_effort"] = "none"
+		body["max_completion_tokens"] = visionCompletionTokens
+	}
+	err := yandex.post(ctx, yandex.url+"/chat/completions", body, &reply)
 	if err != nil {
 		return "", err
 	}

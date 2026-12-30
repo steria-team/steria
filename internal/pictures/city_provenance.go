@@ -223,69 +223,65 @@ func constructionSupports(value, evidence string) bool {
 	return false
 }
 
-func relaxedEvidence(city, name, address string, f proposedFact, page string, restricted bool) bool {
+func relaxedEvidenceReason(city, name, address string, f proposedFact, page string, restricted bool) string {
 	evidence := normalizeEvidence(f.Excerpt)
 	value := normalizeEvidence(f.Value)
 	if !phraseContains(evidence, value) {
-		return false
+		return "evidence_value_missing"
 	}
 	if restricted && (f.Field != "purpose" && f.Field != "name" || !restrictedListing(f.URL)) {
-		return false
+		return "restricted_listing_not_allowed"
 	}
-	// An accessible source must plausibly describe the selected place on its
-	// own; the AI cannot paste a target label over an unrelated fetched page.
 	if page != "" {
 		if !cityMention(city, page) {
-			return false
+			return "city_mismatch"
 		}
 		normalizedPage := normalizeEvidence(page)
-		if name != "" && !nameAppears(name, normalizedPage) {
-			return false
-		}
-		if address != "" && !addressAppears(address, normalizedPage) {
-			return false
+		if name != "" && !nameAppears(name, normalizedPage) || address != "" && !addressAppears(address, normalizedPage) {
+			return "source_identity_mismatch"
 		}
 	} else if !cityMention(city, f.Excerpt) {
-		return false
+		return "missing_city_evidence"
 	}
 	if name != "" && !nameAppears(name, evidence) {
-		return false
+		return "identity_mismatch"
 	}
 	if name != "" {
-		// An explicitly named annex/branch/phase is not the same feature.
-		// Keep matching exact labels, not the common brand prefix.
 		for _, alias := range aliasList(name) {
 			for _, suffix := range []string{" annex", " branch", " phase", " roadside", " beachfront"} {
 				if !strings.Contains(alias, strings.TrimSpace(suffix)) && phraseContains(evidence, alias+suffix) {
-					return false
+					return "identity_mismatch"
 				}
 			}
 		}
 	}
 	if address != "" && !addressAppears(address, evidence) {
-		return false
+		return "identity_mismatch"
 	}
 	if name == "" {
 		if address == "" {
-			return false
+			return "address_unidentifiable"
 		}
-		// Unnumbered street-only locations cannot identify a specific
-		// building. Accept a full named address only with a named source
-		// identity plus exact normalized address and city in evidence.
-		if !strings.ContainsAny(address, "0123456789") &&
-			(len(strings.Fields(addressKey(address))) < 3 || f.MatchedAddress == "" || f.MatchedName == "" ||
-				!addressEqual(address, f.MatchedAddress) || !nameAppears(f.MatchedName, evidence)) {
-			return false
+		if !strings.ContainsAny(address, "0123456789") && (len(strings.Fields(addressKey(address))) < 3 || f.MatchedAddress == "" || f.MatchedName == "" || !addressEqual(address, f.MatchedAddress) || !nameAppears(f.MatchedName, evidence)) {
+			return "address_unidentifiable"
 		}
 	}
 	if f.Field == "name" && name != "" && !sameName(name, f.Value) {
-		return false
+		return "identity_mismatch"
 	}
 	if f.Field == "architect" || f.Field == "years" {
 		if f.Field == "years" && page != "" && constructionPattern.MatchString(normalizeEvidence(page)) && !constructionSupports(f.Value, page) {
-			return false
+			return "construction_evidence_missing"
 		}
-		return relaxedArchitecturalEvidence(f.Field, name, strings.TrimSpace(f.Value), evidence)
+		if !relaxedArchitecturalEvidence(f.Field, name, strings.TrimSpace(f.Value), evidence) {
+			if f.Field == "years" {
+				if strings.Contains(evidence, "opened") || strings.Contains(evidence, "opening") || strings.Contains(evidence, "founded") || strings.Contains(evidence, "established") || strings.Contains(evidence, "открыт") {
+					return "opening_not_construction"
+				}
+				return "construction_evidence_missing"
+			}
+			return "architectural_evidence_missing"
+		}
 	}
-	return true
+	return ""
 }

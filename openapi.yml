@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.15.0
+  version: 0.16.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -115,6 +115,71 @@ paths:
                   truncated: {type: boolean}
         '400':
           description: Неверный город, bbox или zoom
+
+  /v1/feature/{id}/research/traces:
+    get:
+      summary: История исследования здания (только владелец)
+      description: Только чтение; действующая Bearer-сессия владельца. Не запускает AI.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: city
+          in: query
+          schema: {type: string, enum: [spb, samui], default: spb}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 10}
+      responses:
+        '200':
+          description: История попыток, новые первыми
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs, total]
+                properties:
+                  runs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ResearchTraceSummary'
+                  total: {type: integer}
+                  next_offset: {type: integer}
+        '401': {description: Требуется сессия}
+        '403': {description: Только владелец}
+        '404': {description: Неизвестное здание}
+        '503': {description: Журнал недоступен}
+  /v1/feature/{id}/research/traces/{run_id}:
+    get:
+      summary: Детали одной попытки исследования (только владелец)
+      description: Снимок реальных этапов, очищенной проекции ответа модели, решений и сохранённых фактов. Не содержит ключей, мыслей, промптов или HTTP-заголовков.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: run_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: city
+          in: query
+          schema: {type: string, enum: [spb, samui], default: spb}
+      responses:
+        '200':
+          description: Диагностика попытки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResearchTrace'
+        '401': {description: Требуется сессия}
+        '403': {description: Только владелец}
+        '404': {description: Неизвестное здание или попытка}
+        '503': {description: Журнал недоступен}
 
   /v1/feature/{id}:
     get:
@@ -1007,6 +1072,73 @@ paths:
 
 components:
   schemas:
+    ResearchTraceSummary:
+      type: object
+      required: [run_id, feature_id, city, status, stage, algorithm_version, started_at]
+      properties:
+        run_id: {type: string}
+        feature_id: {type: string}
+        city: {type: string}
+        status: {type: string, enum: [queued, researching, partial, not_found, failed]}
+        stage: {type: string}
+        algorithm_version: {type: integer}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+        duration_ms: {type: integer}
+        photo_only: {type: boolean}
+        refresh: {type: boolean}
+    ResearchTrace:
+      allOf:
+        - $ref: '#/components/schemas/ResearchTraceSummary'
+        - type: object
+          properties:
+            events:
+              type: array
+              items:
+                type: object
+                properties:
+                  stage: {type: string}
+                  status: {type: string, enum: [started, skipped, completed, failed]}
+                  at: {type: string, format: date-time}
+                  elapsed_ms: {type: integer}
+            raw_ai_answer: {type: string, description: Очищенная ограниченная JSON-проекция исходного ответа модели}
+            raw_truncated: {type: boolean}
+            raw_status: {type: string, enum: [empty, malformed_hidden, sanitized_projection]}
+            facts:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: {type: string}
+                  value: {type: string}
+                  source_url: {type: string}
+                  decision: {type: string, enum: [verified, ai_found, rejected]}
+                  reason: {type: string}
+                  strict_reason: {type: string}
+                  confidence: {type: string, enum: [verified, ai_found]}
+            photos:
+              type: array
+              items:
+                type: object
+                properties:
+                  page: {type: string}
+                  license: {type: string}
+                  decision: {type: string, enum: [accepted, rejected]}
+                  reason: {type: string}
+                  distance_m: {type: integer}
+            errors:
+              type: array
+              items:
+                type: object
+                properties:
+                  stage: {type: string}
+                  code: {type: string}
+                  at: {type: string, format: date-time}
+            saved_facts:
+              type: object
+              additionalProperties:
+                type: object
+            photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
     MapDetail:
       type: object
       required: [id, city, status, lat, lon, sources]

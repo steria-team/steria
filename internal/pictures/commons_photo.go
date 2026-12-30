@@ -36,6 +36,11 @@ type commonsPage struct {
 
 func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client) (*citymap.LicensedPhoto, error) {
 	if req.City != "samui" || req.Lat == 0 || req.Lon == 0 || req.Name == "" && req.Address == "" {
+		reason := "photo_identity_mismatch"
+		if req.Lat == 0 || req.Lon == 0 {
+			reason = "missing_coordinates"
+		}
+		req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: reason}})
 		return nil, nil
 	}
 	params := url.Values{
@@ -140,33 +145,83 @@ func safeCommonsPhotoURLs(source, page string) bool {
 
 func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citymap.LicensedPhoto {
 	var chosen *citymap.LicensedPhoto
+	chosenIndex := -1
 	closest := 40.0
-	for _, p := range pages {
+	decisions := make([]citymap.TracePhoto, 0, min(12, len(pages)))
+	for _, p := range pages[:min(12, len(pages))] {
+		d := citymap.TracePhoto{Decision: "rejected"}
+		reject := func(reason string) { d.Reason = reason; decisions = append(decisions, d) }
 		if !strings.HasPrefix(p.Title, "File:") || len(p.ImageInfo) != 1 {
+			reject("not_a_single_file")
 			continue
 		}
 		i := p.ImageInfo[0]
-		if i.MediaType != "BITMAP" || i.MIME != "image/jpeg" && i.MIME != "image/png" || i.Width < 300 || i.Height < 300 || !safeCommonsPhotoURLs(i.ThumbURL, i.DescriptionURL) {
+		d.Page = i.DescriptionURL
+		if i.MediaType != "BITMAP" || i.MIME != "image/jpeg" && i.MIME != "image/png" || i.Width < 300 || i.Height < 300 {
+			reject("unsupported_media")
+			continue
+		}
+		if !safeCommonsPhotoURLs(i.ThumbURL, i.DescriptionURL) {
+			reject("invalid_photo_url")
 			continue
 		}
 		m := i.ExtMetadata
 		license, licenseURL := photoText(m["LicenseShortName"].Value), photoText(m["LicenseUrl"].Value)
+		d.License = license
 		artist := photoText(m["Artist"].Value)
-		// An explicit attribution and a matching license deed are required.
-		if !permittedCommonsLicense(license, licenseURL) || artist == "" || len([]rune(artist)) > 160 || photoText(m["Restrictions"].Value) != "" {
+		if !permittedCommonsLicense(license, licenseURL) {
+			reject("license_not_permissive")
+			continue
+		}
+		if artist == "" || len([]rune(artist)) > 160 {
+			reject("missing_author")
+			continue
+		}
+		if photoText(m["Restrictions"].Value) != "" {
+			reject("restricted_photo")
 			continue
 		}
 		if !exactPhotoIdentity(req, p.Title+" "+m["ImageDescription"].Value) {
+			reject("photo_identity_mismatch")
 			continue
 		}
+		// Find the nearest actual coordinate, preserving the previous 40m
+		// threshold and tie ordering. Never accept a nearby mismatched photo.
+		nearest := math.Inf(1)
+		var point commonsCoord
 		for _, coord := range p.Coordinates {
 			distance := distanceMeters(req.Lat, req.Lon, coord.Lat, coord.Lon)
-			if math.IsNaN(distance) || distance > closest {
-				continue
+			if !math.IsNaN(distance) && distance <= nearest {
+				nearest = distance
+				point = coord
 			}
-			closest = distance
-			chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: artist, License: license, LicenseURL: strings.Replace(licenseURL, "http://", "https://", 1), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: coord.Lat, Lon: coord.Lon}
 		}
+		if math.IsInf(nearest, 1) {
+			reject("missing_coordinates")
+			continue
+		}
+		rounded := int(math.Round(nearest))
+		d.DistanceM = &rounded
+		if nearest > 40 {
+			reject("photo_too_far")
+			continue
+		}
+		if nearest > closest {
+			reject("closer_candidate_selected")
+			continue
+		}
+		if chosenIndex >= 0 {
+			decisions[chosenIndex].Decision, decisions[chosenIndex].Reason = "rejected", "closer_candidate_selected"
+		}
+		closest = nearest
+		chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: artist, License: license, LicenseURL: strings.Replace(licenseURL, "http://", "https://", 1), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: point.Lat, Lon: point.Lon}
+		chosenIndex = len(decisions)
+		d.Decision, d.Reason = "accepted", "nearest_licensed_match"
+		decisions = append(decisions, d)
 	}
+	if len(decisions) == 0 {
+		decisions = append(decisions, citymap.TracePhoto{Decision: "rejected", Reason: "no_candidates"})
+	}
+	req.Trace.Photos(decisions)
 	return chosen
 }
