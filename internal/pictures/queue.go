@@ -197,6 +197,9 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 			continue
 		}
 		known, err := service.recall(id)
+		if service.betaUnknownExpired(id, known) {
+			known = nil
+		}
 		if err != nil {
 			log.Printf("the drawing of %s starts again: %v", house.Address, err)
 		}

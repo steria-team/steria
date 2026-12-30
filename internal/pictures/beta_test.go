@@ -258,3 +258,214 @@ func TestBetaDisabledRetainsClassic(t *testing.T) {
 		t.Fatal("unexpected beta file")
 	}
 }
+
+func TestBetaSelectsDistinctPhotosBeforeLimit(t *testing.T) {
+	found := []WebPhoto{{Image: "1"}, {Image: "2"}, {Image: "3"}, {Image: "4"}, {Image: "5"}, {Image: "6"}}
+	load := func(_ context.Context, photo WebPhoto) ([]byte, error) {
+		if photo.Image <= "4" {
+			return []byte("same"), nil
+		}
+		return []byte(photo.Image), nil
+	}
+	photos, files, err := loadPhotoSet(context.Background(), load, found, true)
+	if err != nil || len(files) != 3 || photos[0].Image != "1" || photos[1].Image != "5" || photos[2].Image != "6" {
+		t.Fatalf("distinct variants lost: %+v %v %v", photos, files, err)
+	}
+	classic, _, err := loadPhotos(context.Background(), load, found)
+	if err != nil || len(classic) != 4 || classic[3].Image != "4" {
+		t.Fatalf("classic behavior changed: %+v %v", classic, err)
+	}
+}
+
+func TestBetaPhotoFailureCanRetryWithoutRedrawingClassic(t *testing.T) {
+	studio := &betaStudio{}
+	s, err := NewService(t.TempDir(), Cities["spb"], studio, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.load = loadAll
+	clock := time.Now()
+	s.now = func() time.Time { return clock }
+	house := houses.House{Address: "test retry"}
+	if _, err := s.Start(house, "u", false); err != nil {
+		t.Fatal(err)
+	}
+	classical, _ := waitVariants(t, s, house)
+	if classical.Status != Ready {
+		t.Fatal("classic not ready")
+	}
+	s.load = func(context.Context, WebPhoto) ([]byte, error) { return nil, context.DeadlineExceeded }
+	if _, err := s.StartBeta(house, "u", false); err != nil {
+		t.Fatal(err)
+	}
+	classic, beta := waitVariants(t, s, house)
+	if classic.Status != Ready || beta.Status != Failed {
+		t.Fatalf("transient failure should be retryable, classic %v beta %v", classic.Status, beta.Status)
+	}
+	if known, err := s.recall(house.ID() + betaSuffix); err != nil || known != nil {
+		t.Fatalf("temporary photo failure cached forever: %+v %v", known, err)
+	}
+	page := s.Problems(ProblemFilter{Algorithm: "beta", Status: "failed"})
+	if len(page.Problems) != 1 || page.Problems[0].Stage != "photo_loading" || page.Problems[0].Category != "timeout" {
+		t.Fatalf("bad failure category: %+v", page)
+	}
+	clock = clock.Add(retryAfter + time.Second)
+	if found, _ := s.LookBeta(house); found.Status != Absent {
+		t.Fatal("cooldown never expires")
+	}
+	s.load = loadAll
+	if _, err := s.StartBeta(house, "u", false); err != nil {
+		t.Fatal(err)
+	}
+	classic, beta = waitVariants(t, s, house)
+	if classic.Status != Ready || beta.Status != Ready || len(studio.prompts) != 2 {
+		t.Fatalf("retry failed or classic redrawn: %v %v %v", classic.Status, beta.Status, studio.prompts)
+	}
+}
+
+func TestBetaNegativeCacheExpiresAcrossRestart(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		studio := &betaStudio{}
+		dir := t.TempDir()
+		s, err := NewService(dir, Cities["spb"], studio, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		house := houses.House{Address: "old unknown"}
+		id := house.ID() + betaSuffix
+		clock := time.Now().UTC()
+		old := &record{Address: house.Address, Facts: Facts{Confidence: None}, CheckedAt: clock}
+		if legacy {
+			old.CheckedAt = time.Time{}
+		}
+		if err := s.remember(id, old); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(s.path(id, ".json"), clock, clock); err != nil {
+			t.Fatal(err)
+		}
+		if legacy {
+			if found, _ := s.LookBeta(house); found.Status != Absent || s.started != 0 {
+				t.Fatal("legacy negative should allow one explicit retry immediately")
+			}
+		} else {
+			if _, err := s.StartBeta(house, "u", false); err != nil {
+				t.Fatal(err)
+			}
+			if found, _ := s.LookBeta(house); found.Status != Unknown {
+				t.Fatal("fresh negative unexpectedly drawn")
+			}
+		}
+
+		s, err = NewService(dir, Cities["spb"], studio, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.load = loadAll
+		s.now = func() time.Time { return clock.Add(betaUnknownRetryAfter + time.Second) }
+		// GET reopens stale negative but never starts or charges.
+		if found, _ := s.LookBeta(house); found.Status != Absent || s.started != 0 {
+			t.Fatalf("expired negative did not reopen: %+v", found)
+		}
+		// A restart after enqueue but before finishing must not reuse stale negative.
+		s.queue.Tries[id] = 1
+		if err := s.saveQueue(); err != nil {
+			t.Fatal(err)
+		}
+		s, err = NewService(dir, Cities["spb"], studio, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.load = loadAll
+		s.now = func() time.Time { return clock.Add(betaUnknownRetryAfter + time.Second) }
+		s.Resume(func(found string) (houses.House, bool) { return house, found == house.ID() })
+		classic, beta := waitVariants(t, s, house)
+		if classic.Status != Absent || beta.Status != Ready || len(studio.prompts) != 1 || s.started != 0 {
+			t.Fatalf("resume reused stale negative: %v %v %v", classic.Status, beta.Status, studio.prompts)
+		}
+	}
+}
+
+type contractBetaStudio struct {
+	betaStudio
+	studyReply, reviewReply       string
+	studyErr, reviewErr, paintErr error
+	betaPaints                    int
+}
+
+func (fake *contractBetaStudio) Study(ctx context.Context, prompt string, photos [][]byte) (string, error) {
+	if strings.Contains(prompt, "архитектурный исследователь") && (fake.studyReply != "" || fake.studyErr != nil) {
+		return fake.studyReply, fake.studyErr
+	}
+	if strings.Contains(prompt, "независимый проверяющий") && (fake.reviewReply != "" || fake.reviewErr != nil) {
+		return fake.reviewReply, fake.reviewErr
+	}
+	return fake.betaStudio.Study(ctx, prompt, photos)
+}
+func (fake *contractBetaStudio) Paint(ctx context.Context, prompt string) ([]byte, error) {
+	if strings.Contains(prompt, "Объект целиком") {
+		fake.mu.Lock()
+		fake.betaPaints++
+		fake.mu.Unlock()
+		if fake.paintErr != nil {
+			return nil, fake.paintErr
+		}
+	}
+	return fake.betaStudio.Paint(ctx, prompt)
+}
+
+func TestBetaReportsSpecificStageWithoutLeaking(t *testing.T) {
+	for _, test := range []struct {
+		name, stage, want             string
+		studyReply, reviewReply       string
+		studyErr, reviewErr, paintErr error
+		paints                        int
+	}{
+		{name: "empty observation", stage: "studying", want: "provider_empty_answer", studyErr: errProviderEmpty},
+		{name: "missing schema", stage: "studying", want: "invalid_schema", studyReply: `{"private_payload":"secret-marker"}`},
+		{name: "wrong array type", stage: "studying", want: "invalid_schema", studyReply: `{"matching":"secret-marker","facts":[]}`},
+		{name: "truncated review", stage: "reviewing", want: "provider_truncated_answer", reviewErr: errProviderTruncated},
+		{name: "missing accepted array", stage: "reviewing", want: "invalid_schema", reviewReply: `{"private_payload":"secret-marker"}`},
+		{name: "refused paint stops", stage: "painting", want: "refused", paintErr: errProviderFiltered, paints: 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fake := &contractBetaStudio{studyReply: test.studyReply, reviewReply: test.reviewReply, studyErr: test.studyErr, reviewErr: test.reviewErr, paintErr: test.paintErr}
+			s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.load = loadAll
+			house := houses.House{Address: "private-address"}
+			if _, err := s.StartBeta(house, "private-session", false); err != nil {
+				t.Fatal(err)
+			}
+			old, beta := waitVariants(t, s, house)
+			if old.Status != Ready || beta.Status != Failed {
+				t.Fatalf("classic %v beta %v", old.Status, beta.Status)
+			}
+			if fake.betaPaints != test.paints {
+				t.Fatalf("unexpected beta paint attempts %d, wanted %d", fake.betaPaints, test.paints)
+			}
+			page := s.Problems(ProblemFilter{Algorithm: "beta", Status: "failed"})
+			if len(page.Problems) != 1 || page.Problems[0].Stage != test.stage || page.Problems[0].Category != test.want {
+				t.Fatalf("wrong diagnostic %+v", page)
+			}
+			raw, err := os.ReadFile(s.problemsPath())
+			if err != nil || strings.Contains(string(raw), "secret-marker") || strings.Contains(string(raw), "private-") {
+				t.Fatalf("diagnostics leaked raw text: %v", err)
+			}
+		})
+	}
+}
+
+func TestBetaPromptIsNeutralAndBounded(t *testing.T) {
+	scene := "Вид фасада прямо; Прямоугольный корпус; " + strings.Repeat("😀", 240) + "; Круглое окно"
+	prompt := betaPrompt(City{Name: "PRIVATE CITY LABEL"}, building, scene)
+	if !validImagePrompt(prompt) || !strings.Contains(prompt, "архитектурная иллюстрация") || !strings.Contains(prompt, "Круглое окно") ||
+		strings.Contains(prompt, "PRIVATE CITY LABEL") || strings.Contains(prompt, "😀") {
+		t.Fatalf("bad neutral prompt: %s", prompt)
+	}
+	if betaPrompt(Cities["spb"], building, "") != "" {
+		t.Fatal("generic ungrounded prompt created")
+	}
+}

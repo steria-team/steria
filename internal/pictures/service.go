@@ -43,8 +43,10 @@ const (
 	// How many pictures to draw at a time.
 	parallel = 2
 	// An attempt can cost money even when it fails.
-	retryAfter  = 10 * time.Minute
-	drawTimeout = 8 * time.Minute
+	retryAfter = 10 * time.Minute
+	// A negative beta result can become stale as photos or a model change.
+	betaUnknownRetryAfter = 24 * time.Hour
+	drawTimeout           = 8 * time.Minute
 )
 
 // Service draws each house once and keeps the picture in a folder.
@@ -70,9 +72,10 @@ type Service struct {
 
 // record is kept next to the picture and tells what it is based on.
 type record struct {
-	Address string `json:"address"`
-	Facts   Facts  `json:"facts"`
-	Prompt  string `json:"prompt,omitempty"`
+	Address   string    `json:"address"`
+	Facts     Facts     `json:"facts"`
+	Prompt    string    `json:"prompt,omitempty"`
+	CheckedAt time.Time `json:"checked_at,omitzero"`
 }
 
 // Picture is a drawing, or what is known about it so far.
@@ -180,12 +183,31 @@ func (service *Service) look(id string) (Picture, *record, error) {
 		return Picture{Status: Failed}, nil, err
 	}
 	if known != nil && known.Facts.Confidence == None {
-		return Picture{Status: Unknown}, nil, nil
+		if !service.betaUnknownExpired(id, known) {
+			return Picture{Status: Unknown}, nil, nil
+		}
+
+		// GET remains free. The next authenticated POST may refresh the
+		// negative cache, without redrawing an existing classic variant.
+		known = nil
 	}
 	if at, ok := service.failed[id]; ok && service.now().Sub(at) < retryAfter {
 		return Picture{Status: Failed}, nil, nil
 	}
 	return Picture{Status: Absent}, known, nil
+}
+
+// betaUnknownExpired preserves classic cache semantics. Old beta negatives
+// predate the distinction between download failure and missing evidence;
+// allow one explicit retry immediately, without invalidating good images.
+func (service *Service) betaUnknownExpired(id string, known *record) bool {
+	if known == nil || known.Facts.Confidence != None || !strings.HasSuffix(id, betaSuffix) {
+		return false
+	}
+	if known.CheckedAt.IsZero() {
+		return true
+	}
+	return service.now().Sub(known.CheckedAt) >= betaUnknownRetryAfter
 }
 
 // Start draws a house that has no picture yet. This is the only place that
@@ -335,6 +357,9 @@ func (service *Service) run(id string, house houses.House, known *record) {
 			if terminal.category == "other" && (terminal.stage == "image_decode" || terminal.stage == "storage") {
 				terminal.category = terminal.stage
 			}
+			if terminal.category == "other" && terminal.stage == "photo_loading" {
+				terminal.category = "photos_unavailable"
+			}
 		}
 		if !slices.Contains(job.diagnostics, terminal) {
 			job.diagnostics = append(job.diagnostics, terminal)
@@ -378,6 +403,9 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 			return false, err
 		}
 		known = &record{Address: house.Address, Facts: facts}
+		if beta {
+			known.CheckedAt = service.now().UTC()
+		}
 		if facts.Confidence != None {
 			if beta {
 				known.Prompt = betaPrompt(service.city, kindOf(house), facts.Scene)
@@ -398,7 +426,16 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 	var painted []byte
 	var err error
 	if strings.HasSuffix(id, betaSuffix) {
-		// A rejected beta must not be silently replaced with an invented typical house.
+		// Prepare a neutral architectural prompt before the first request of
+		// this attempt. A cached verified scene may predate the new composer;
+		// already finished beta images never enter draw and are preserved.
+		if known.Facts.Scene != "" {
+			known.Prompt = betaPrompt(service.city, kindOf(house), known.Facts.Scene)
+		}
+		if !validImagePrompt(known.Prompt) {
+			return false, errInvalidPrompt
+		}
+		// One attempt only. Never rewrite or retry a model refusal.
 		painted, err = job.Paint(ctx, known.Prompt)
 	} else {
 		painted, err = service.paint(ctx, job, known, kindOf(house), stage)
