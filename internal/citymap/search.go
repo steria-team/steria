@@ -46,7 +46,7 @@ func buildSearch(idx *cityIndex) *searchIndex {
 		return address
 	}
 	for _, f := range idx.features {
-		name, address := strings.TrimSpace(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
+		name, address := samuiSearchName(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
 		for _, label := range []string{name, address, composite(name, address)} {
 			key := searchKey(label)
 			if key == "" {
@@ -60,7 +60,7 @@ func buildSearch(idx *cityIndex) *searchIndex {
 		}
 	}
 	for _, f := range idx.features {
-		name, address := strings.TrimSpace(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
+		name, address := samuiSearchName(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
 		label := composite(name, address)
 		key := searchKey(label)
 		if key == "" || s.aliases[key] != f || utf8.RuneCountInString(label) > 600 {
@@ -79,6 +79,9 @@ func buildSearch(idx *cityIndex) *searchIndex {
 // Suggest returns at most six distinct resolvable labels. A literal normalized
 // prefix has priority over a substring; no model call or fuzzy matching.
 func (m *Map) Suggest(city, text string) []SearchSuggestion {
+	if d := m.metro[city]; d != nil {
+		return d.suggest(text)
+	}
 	result := []SearchSuggestion{}
 	if city != "samui" || m.samuiSearch == nil || utf8.RuneCountInString(text) > 100 {
 		return result
@@ -105,6 +108,16 @@ func (m *Map) Suggest(city, text string) []SearchSuggestion {
 // Lookup resolves an exact unique source label (case and whitespace normalized).
 // verified facts remain in Detail, with source attribution, not in legacy fields.
 func (m *Map) Lookup(city, text string) (Detail, bool) {
+	if d := m.metro[city]; d != nil {
+		if len([]rune(text)) > 600 {
+			return Detail{}, false
+		}
+		f, ok := d.lookup(text)
+		if !ok {
+			return Detail{}, false
+		}
+		return metroDetail(city, f, d.manifest.Snapshot), true
+	}
 	if city != "samui" || m.samuiSearch == nil || utf8.RuneCountInString(text) > 600 {
 		return Detail{}, false
 	}

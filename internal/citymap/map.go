@@ -31,18 +31,27 @@ func (b Bounds) intersects(a Bounds) bool {
 func (b Bounds) contains(x, y float64) bool { return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] }
 
 type City struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	Lat        float64 `json:"lat"`
-	Lon        float64 `json:"lon"`
-	Zoom       int     `json:"zoom"`
-	Bounds     Bounds  `json:"bounds"`
-	Footprints bool    `json:"footprints"`
+	ID                  string  `json:"id"`
+	Name                string  `json:"name"`
+	Lat                 float64 `json:"lat"`
+	Lon                 float64 `json:"lon"`
+	Zoom                int     `json:"zoom"`
+	Bounds              Bounds  `json:"bounds"`
+	Footprints          bool    `json:"footprints"`
+	Coverage            string  `json:"coverage,omitempty"`
+	CoverageNote        string  `json:"coverage_note,omitempty"`
+	Snapshot            string  `json:"snapshot,omitempty"`
+	SiteCount           int     `json:"site_count,omitempty"`
+	BuildingCount       int     `json:"building_count,omitempty"`
+	ResearchEnabled     *bool   `json:"research_enabled,omitempty"`
+	IllustrationEnabled *bool   `json:"illustration_enabled,omitempty"`
 }
 
 var cityList = []City{{ID: "spb", Name: "Санкт-Петербург", Lat: 59.9343, Lon: 30.3351, Zoom: 12, Bounds: Bounds{29.3, 59.55, 31.2, 60.30}}, {ID: "samui", Name: "Самуи", Lat: 9.512, Lon: 100.005, Zoom: 12, Bounds: Bounds{99.89, 9.40, 100.13, 9.62}}}
 
-func ValidCity(city string) bool { return city == "" || city == "spb" || city == "samui" }
+func ValidCity(city string) bool {
+	return city == "" || city == "spb" || city == "samui" || MetroCity(city)
+}
 func CityID(city string) string {
 	if city == "" {
 		return "spb"
@@ -55,12 +64,18 @@ type Geometry struct {
 	Coordinates json.RawMessage `json:"coordinates"`
 }
 type Properties struct {
-	Name      string `json:"name,omitempty"`
-	Address   string `json:"address,omitempty"`
-	Source    string `json:"source"`
-	HasInfo   bool   `json:"has_info"`
-	LegacyID  string `json:"legacy_id,omitempty"`
-	SourceURL string `json:"source_url,omitempty"`
+	Name         string          `json:"name,omitempty"`
+	Address      string          `json:"address,omitempty"`
+	Source       string          `json:"source"`
+	HasInfo      bool            `json:"has_info"`
+	LegacyID     string          `json:"legacy_id,omitempty"`
+	SourceURL    string          `json:"source_url,omitempty"`
+	DistrictID   string          `json:"district_id,omitempty"`
+	Reported     map[string]Fact `json:"reported,omitempty"`
+	SiteIdentity *OSMIdentity    `json:"site_identity,omitempty"`
+	SiteScope    string          `json:"site_scope,omitempty"`
+	SiteReported map[string]Fact `json:"site_reported,omitempty"`
+	Aliases      []string        `json:"aliases,omitempty"`
 }
 type Feature struct {
 	Type       string     `json:"type"`
@@ -95,6 +110,7 @@ type Map struct {
 	samuiSearch *searchIndex
 	samuiHouses map[string]string
 	osm         *osmEnrichment
+	metro       map[string]*diskCity
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -197,6 +213,9 @@ func (idx *cityIndex) openSpool(dir string) error {
 	return nil
 }
 func (m *Map) Close() {
+	for _, d := range m.metro {
+		d.close()
+	}
 	for _, idx := range m.indexes {
 		if idx.geometry != nil {
 			idx.geometry.Close()
@@ -475,6 +494,9 @@ func inside(r [][]float64, x, y float64) bool {
 }
 func (m *Map) Cities() []City { return append([]City(nil), m.cities...) }
 func (m *Map) Features(city string, b Bounds, zoom int) FeatureCollection {
+	if d := m.metro[city]; d != nil {
+		return d.features(b, zoom)
+	}
 	r := FeatureCollection{Type: "FeatureCollection", Features: []Feature{}}
 	idx := m.indexes[CityID(city)]
 	if idx == nil || zoom < 15 {
@@ -545,6 +567,9 @@ func (m *Map) Features(city string, b Bounds, zoom int) FeatureCollection {
 	return r
 }
 func (m *Map) Feature(city, id string) (*Feature, bool) {
+	if d := m.metro[city]; d != nil {
+		return d.byID(id)
+	}
 	idx := m.indexes[CityID(city)]
 	if idx == nil {
 		return nil, false

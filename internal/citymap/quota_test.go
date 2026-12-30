@@ -18,7 +18,7 @@ func TestOwnerUnlimitedQuotaAndDurableReservation(t *testing.T) {
 		if i > 1 {
 			features += ","
 		}
-		features += fmt.Sprintf(`{"type":"Feature","id":"samui-osm-way-%d","geometry":{"type":"Point","coordinates":[100.0%d,9.5]},"properties":{"name":"Building %d","source":"OpenStreetMap"}}`, i, i, i)
+		features += fmt.Sprintf(`{"type":"Feature","id":"samui-osm-way-%d","geometry":{"type":"Point","coordinates":[100.0%d,9.5]},"properties":{"name":"Heritage Center %d","source":"OpenStreetMap"}}`, i, i, i)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(`{"type":"FeatureCollection","features":[`+features+`]}`), 0600); err != nil {
 		t.Fatal(err)

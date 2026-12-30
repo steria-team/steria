@@ -1,0 +1,21 @@
+{
+  "footprints_by_district": {
+    "osm:relation:92053": 7391,
+    "osm:relation:92061": 6148,
+    "osm:relation:2939953": 1758,
+    "osm:relation:92056": 3110,
+    "osm:relation:3147280": 2396
+  },
+  "poi_by_district": {
+    "osm:relation:92061": 872,
+    "osm:relation:92053": 925,
+    "osm:relation:92056": 317,
+    "osm:relation:3147280": 166,
+    "osm:relation:2939953": 49
+  },
+  "named_building_metadata": 1385,
+  "poi_th": 474,
+  "poi_en": 1130,
+  "cards": 10,
+  "result": "PASS"
+}
