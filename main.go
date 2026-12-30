@@ -46,7 +46,7 @@ func run(ctx context.Context) error {
 		log.Printf("no drawings of houses: %v", err)
 	}
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator),
+		Handler:           httpapi.New(index, illustrator, strings.TrimSpace(os.Getenv("ADMIN_CODE"))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -90,10 +90,10 @@ func newIllustrator() (httpapi.Illustrator, error) {
 		perDay = number
 	}
 	yandex := pictures.NewYandex(folder, key)
-	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, yandex, perDay)
+	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, perDay)
 	if err != nil {
 		return nil, err
 	}
-	log.Printf("houses without a photo are drawn, at most %d a day", perDay)
+	log.Printf("houses are drawn, at most %d a day", perDay)
 	return service, nil
 }

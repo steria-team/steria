@@ -25,6 +25,8 @@ type Status int
 
 const (
 	Ready Status = iota
+	// Absent: nobody has asked to draw the house yet.
+	Absent
 	// Drawing: ask again in a few seconds.
 	Drawing
 	// Unknown: too little is known about the house to draw it.
@@ -45,16 +47,16 @@ const (
 
 // Service draws each house once and keeps the picture in a folder.
 type Service struct {
-	dir        string
-	city       City
-	researcher Researcher
-	painter    Painter
-	perDay     int
-	slots      chan struct{}
-	now        func() time.Time
+	dir    string
+	city   City
+	studio Studio
+	load   photoLoader
+	perDay int
+	slots  chan struct{}
+	now    func() time.Time
 
 	mutex   sync.Mutex
-	drawing map[string]bool
+	drawing map[string]Stage
 	failed  map[string]time.Time
 	day     string
 	started int
@@ -67,9 +69,30 @@ type record struct {
 	Prompt  string `json:"prompt,omitempty"`
 }
 
+// Picture is a drawing, or what is known about it so far.
+type Picture struct {
+	Status Status
+	// File is a JPEG file, set when the picture is ready.
+	File []byte
+	// Stage is set while it is being drawn.
+	Stage Stage
+}
+
+// Story tells how a drawing was made.
+type Story struct {
+	Prompt string `json:"prompt"`
+	Unique string `json:"unique"`
+	// Photos is how many photos of the building were studied.
+	Photos int `json:"photos"`
+}
+
+// Edition changes when the drawings are made in a new way, so that each house
+// is drawn again. The files of the old edition stay in the folder.
+const Edition = "2"
+
 // NewService starts at most perDay drawings a day (UTC). The folder must
 // exist.
-func NewService(dir string, city City, researcher Researcher, painter Painter, perDay int) (*Service, error) {
+func NewService(dir string, city City, studio Studio, perDay int) (*Service, error) {
 	// Better to find out now than after paying for a picture.
 	probe, err := os.CreateTemp(dir, "probe-*")
 	if err != nil {
@@ -79,22 +102,26 @@ func NewService(dir string, city City, researcher Researcher, painter Painter, p
 	os.Remove(probe.Name())
 
 	service := &Service{
-		dir: dir, city: city, researcher: researcher, painter: painter, perDay: perDay,
+		dir: dir, city: city, studio: studio, load: newPhotoLoader(), perDay: perDay,
 		slots: make(chan struct{}, parallel), now: time.Now,
-		drawing: map[string]bool{}, failed: map[string]time.Time{},
+		drawing: map[string]Stage{}, failed: map[string]time.Time{},
 	}
-	// A restart must not lift the limit of the day.
-	service.day = service.today()
-	records, err := filepath.Glob(filepath.Join(dir, "*.json"))
-	if err != nil {
+	// Neither a restart nor a reset may lift the limit of the day.
+	saved, err := os.ReadFile(service.counter())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	for _, name := range records {
-		if info, err := os.Stat(name); err == nil && info.ModTime().UTC().Format(time.DateOnly) == service.day {
-			service.started++
+	if err == nil {
+		if _, err := fmt.Sscan(string(saved), &service.day, &service.started); err != nil {
+			return nil, fmt.Errorf("%s: %w", service.counter(), err)
 		}
 	}
 	return service, nil
+}
+
+// counter is the file with the day and the number of drawings started then.
+func (service *Service) counter() string {
+	return filepath.Join(service.dir, "day.txt")
 }
 
 func (service *Service) today() string {
@@ -102,46 +129,82 @@ func (service *Service) today() string {
 }
 
 func (service *Service) path(id, extension string) string {
-	return filepath.Join(service.dir, id+extension)
+	return filepath.Join(service.dir, id+".v"+Edition+extension)
 }
 
-// Get returns the picture of a house as a JPEG file. When there is none yet,
-// it starts to draw it.
-func (service *Service) Get(house houses.House) ([]byte, Status, error) {
+// Look returns the picture of a house. It never starts to draw one.
+func (service *Service) Look(house houses.House) (Picture, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	picture, _, err := service.look(house.ID())
+	return picture, err
+}
+
+// look also returns what an earlier attempt found out about the house.
+func (service *Service) look(id string) (Picture, *record, error) {
+	if stage, ok := service.drawing[id]; ok {
+		return Picture{Status: Drawing, Stage: stage}, nil, nil
+	}
+	file, err := os.ReadFile(service.path(id, ".jpg"))
+	if err == nil {
+		return Picture{Status: Ready, File: file}, nil, nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return Picture{Status: Failed}, nil, err
+	}
+	known, err := service.recall(id)
+	if err != nil {
+		return Picture{Status: Failed}, nil, err
+	}
+	if known != nil && known.Facts.Confidence == None {
+		return Picture{Status: Unknown}, nil, nil
+	}
+	if at, ok := service.failed[id]; ok && service.now().Sub(at) < retryAfter {
+		return Picture{Status: Failed}, nil, nil
+	}
+	return Picture{Status: Absent}, known, nil
+}
+
+// Start draws a house that has no picture yet. This is the only place that
+// spends money. When there is nothing to start, it does the same as Look.
+func (service *Service) Start(house houses.House) (Picture, error) {
 	id := house.ID()
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	if service.drawing[id] {
-		return nil, Drawing, nil
-	}
-	picture, err := os.ReadFile(service.path(id, ".jpg"))
-	if err == nil {
-		return picture, Ready, nil
-	}
-	if !errors.Is(err, fs.ErrNotExist) {
-		return nil, Failed, err
-	}
-	known, err := service.load(id)
-	if err != nil {
-		return nil, Failed, err
-	}
-	if known != nil && known.Facts.Confidence == None {
-		return nil, Unknown, nil
-	}
-	if at, ok := service.failed[id]; ok && service.now().Sub(at) < retryAfter {
-		return nil, Failed, nil
+	picture, known, err := service.look(id)
+	if err != nil || picture.Status != Absent {
+		return picture, err
 	}
 	if today := service.today(); service.day != today {
 		service.day, service.started = today, 0
 	}
 	if service.started >= service.perDay {
-		return nil, Limited, nil
+		return Picture{Status: Limited}, nil
+	}
+	if err := write(service.counter(), fmt.Appendf(nil, "%s %d\n", service.day, service.started+1)); err != nil {
+		return Picture{Status: Failed}, err
 	}
 	service.started++
-	service.drawing[id] = true
+	service.drawing[id] = Queued
 	// Goes on without the visitor: the picture is for everyone.
 	go service.run(id, house, known)
-	return nil, Drawing, nil
+	return Picture{Status: Drawing, Stage: Queued}, nil
+}
+
+// Story returns nil when the house has no finished drawing.
+func (service *Service) Story(house houses.House) (*Story, error) {
+	id := house.ID()
+	if _, err := os.Stat(service.path(id, ".jpg")); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	known, err := service.recall(id)
+	if known == nil {
+		return nil, err
+	}
+	return &Story{Prompt: known.Prompt, Unique: known.Facts.Unique, Photos: known.Facts.Photos}, nil
 }
 
 func (service *Service) run(id string, house houses.House, known *record) {
@@ -164,8 +227,13 @@ func (service *Service) run(id string, house houses.House, known *record) {
 }
 
 func (service *Service) draw(ctx context.Context, id string, house houses.House, known *record) error {
+	stage := func(stage Stage) {
+		service.mutex.Lock()
+		defer service.mutex.Unlock()
+		service.drawing[id] = stage
+	}
 	if known == nil {
-		facts, err := look(ctx, service.researcher, service.city, house)
+		facts, err := look(ctx, service.studio, service.load, service.city, house, stage)
 		if err != nil {
 			return err
 		}
@@ -173,19 +241,16 @@ func (service *Service) draw(ctx context.Context, id string, house houses.House,
 		if facts.Confidence != None {
 			known.Prompt = paintPrompt(service.city, facts)
 		}
-		saved, err := json.MarshalIndent(known, "", "  ")
-		if err != nil {
-			return err
-		}
 		// Kept even if the painting fails, so that the search is paid for once.
-		if err := service.save(id, ".json", saved); err != nil {
+		if err := service.remember(id, known); err != nil {
 			return err
 		}
 	}
 	if known.Facts.Confidence == None {
 		return nil
 	}
-	painted, err := service.painter.Paint(ctx, known.Prompt)
+	stage(Painting)
+	painted, err := service.studio.Paint(ctx, known.Prompt)
 	if err != nil {
 		return err
 	}
@@ -193,10 +258,22 @@ func (service *Service) draw(ctx context.Context, id string, house houses.House,
 	if err != nil {
 		return err
 	}
-	return service.save(id, ".jpg", picture)
+	// A reset may have removed it in the meantime.
+	if err := service.remember(id, known); err != nil {
+		return err
+	}
+	return write(service.path(id, ".jpg"), picture)
 }
 
-func (service *Service) load(id string) (*record, error) {
+func (service *Service) remember(id string, known *record) error {
+	data, err := json.MarshalIndent(known, "", "  ")
+	if err != nil {
+		return err
+	}
+	return write(service.path(id, ".json"), data)
+}
+
+func (service *Service) recall(id string) (*record, error) {
 	saved, err := os.ReadFile(service.path(id, ".json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -211,9 +288,33 @@ func (service *Service) load(id string) (*record, error) {
 	return &known, nil
 }
 
-// save never leaves a half-written file under the final name.
-func (service *Service) save(id, extension string, data []byte) error {
-	file := service.path(id, extension)
+// Reset removes all drawings, those of earlier editions too, and returns how
+// many there were. Houses are drawn again when somebody opens them, within the
+// limit of the day.
+func (service *Service) Reset() (int, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	removed := 0
+	for _, extension := range []string{".jpg", ".json"} {
+		files, err := filepath.Glob(filepath.Join(service.dir, "*"+extension))
+		if err != nil {
+			return removed, err
+		}
+		for _, file := range files {
+			if err := os.Remove(file); err != nil {
+				return removed, err
+			}
+			if extension == ".jpg" {
+				removed++
+			}
+		}
+	}
+	clear(service.failed)
+	return removed, nil
+}
+
+// write never leaves a half-written file under the final name.
+func write(file string, data []byte) error {
 	if err := os.WriteFile(file+".part", data, 0o644); err != nil {
 		return err
 	}
@@ -230,6 +331,10 @@ func toJPEG(data []byte) ([]byte, error) {
 	if format == "jpeg" {
 		return data, nil
 	}
+	return encode(picture)
+}
+
+func encode(picture image.Image) ([]byte, error) {
 	var buffer bytes.Buffer
 	if err := jpeg.Encode(&buffer, picture, &jpeg.Options{Quality: 88}); err != nil {
 		return nil, err

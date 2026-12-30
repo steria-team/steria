@@ -31,7 +31,7 @@ type House struct {
 	Lon *float64 `json:"lon"`
 	// Left out when no free photo of the house is known.
 	Photo *Photo `json:"photo,omitempty"`
-	// Path of a drawing by an AI, set by the server for houses without a photo.
+	// Path of a drawing by an AI, set by the server when it can draw.
 	Illustration string `json:"illustration,omitempty"`
 }
 

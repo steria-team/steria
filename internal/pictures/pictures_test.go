@@ -1,7 +1,12 @@
 package pictures
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"image"
+	"image/png"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -9,52 +14,148 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-type fakeResearcher struct {
-	answer  string
-	sources []string
-	prompt  string
-	err     error
+// fakeStudio gives fixed answers and counts the calls.
+type fakeStudio struct {
+	found                       []WebPhoto
+	studied, researched, better string
+	sources                     []string
+	paintErr, researchErr       error
+
+	query, prompt, reviewPrompt string
+	calls                       map[string]int
+	files                       int
 }
 
-func (fake *fakeResearcher) Research(_ context.Context, prompt string) (string, []string, error) {
+func (fake *fakeStudio) count(step string) {
+	if fake.calls == nil {
+		fake.calls = map[string]int{}
+	}
+	fake.calls[step]++
+}
+
+func (fake *fakeStudio) FindPhotos(_ context.Context, query string) ([]WebPhoto, error) {
+	fake.count("find")
+	fake.query = query
+	if fake.found == nil {
+		return nil, errors.New("no search")
+	}
+	return fake.found, nil
+}
+
+func (fake *fakeStudio) Study(_ context.Context, prompt string, files [][]byte) (string, error) {
+	fake.count("study")
+	fake.prompt, fake.files = prompt, len(files)
+	return fake.studied, nil
+}
+
+func (fake *fakeStudio) Research(_ context.Context, prompt string) (string, []string, error) {
+	fake.count("research")
 	fake.prompt = prompt
-	return fake.answer, fake.sources, fake.err
+	return fake.researched, fake.sources, fake.researchErr
+}
+
+func (fake *fakeStudio) Review(_ context.Context, prompt string) (string, error) {
+	fake.count("review")
+	fake.reviewPrompt = prompt
+	return fake.better, nil
+}
+
+func (fake *fakeStudio) Paint(context.Context, string) ([]byte, error) {
+	fake.count("paint")
+	if fake.paintErr != nil {
+		return nil, fake.paintErr
+	}
+	var buffer bytes.Buffer
+	err := png.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, 8, 8)))
+	return buffer.Bytes(), err
+}
+
+// loadAll loads every photo except the ones called "gone".
+func loadAll(_ context.Context, photo WebPhoto) ([]byte, error) {
+	if photo.Image == "gone" {
+		return nil, errors.New("gone")
+	}
+	return []byte(photo.Image), nil
 }
 
 func singer() houses.House {
 	style, lat, lon := "Модерн", 59.935859, 30.32587
-	return houses.House{Address: "Невский проспект, дом 28", Name: "Дом Зингера", Style: &style, Lat: &lat, Lon: &lon}
+	return houses.House{
+		Address: "191186, г.Санкт-Петербург, Невский проспект, дом 28, литера А",
+		Name:    "Дом Зингера", Style: &style, Lat: &lat, Lon: &lon,
+	}
 }
 
-func TestLook(test *testing.T) {
-	const found = "Вот ответ:\n```json\n" + `{"confidence":"high","scene":"Шесть этажей,\n башня с глобусом"}` + "\n```\nГотово {}"
-	page := []string{"https://example.org/singer"}
+func lookAt(test *testing.T, fake *fakeStudio, house houses.House) (Facts, []Stage) {
+	test.Helper()
+	var stages []Stage
+	facts, err := look(context.Background(), fake, loadAll, Cities["spb"], house, func(stage Stage) { stages = append(stages, stage) })
+	if err != nil {
+		test.Fatal(err)
+	}
+	return facts, stages
+}
+
+func TestLookStudiesPhotos(test *testing.T) {
+	fake := &fakeStudio{
+		found: []WebPhoto{{Image: "gone", Page: "p0"}, {Image: "1", Page: "p1"}, {Image: "2", Page: "p2"}, {Image: "3", Page: "p3"}, {Image: "4", Page: "p4"}},
+		studied: "<think>{hm}</think>```json\n" +
+			`{"confidence":"high","photos":[1,3],"unique":"глобус","details":"орлы, глобус","scene":"С угла,\n башня"}` + "\n```",
+		better: `{"unique":"Глобус на башне","scene":"Снизу с угла: башня со стеклянным глобусом"}`,
+	}
+	house := singer()
+	house.Photo = &houses.Photo{Source: "commons", Page: "p"}
+	facts, stages := lookAt(test, fake, house)
+
+	if fake.query != "Санкт-Петербург, Невский проспект 28 Дом Зингера фасад здания" {
+		test.Errorf("unexpected query %q", fake.query)
+	}
+	// The photo of the house itself comes first, then what can be loaded.
+	if fake.files != maxPhotos || !strings.Contains(fake.prompt, "Фото 1: p\nФото 2: p1\nФото 3: p2\nФото 4: p3\n") {
+		test.Errorf("%d photos, question %s", fake.files, fake.prompt)
+	}
+	if facts.Photos != 2 || !slices.Equal(facts.Sources, []string{"p", "p2"}) {
+		test.Errorf("unexpected sources %+v", facts)
+	}
+	for _, part := range []string{"С угла, башня", "орлы, глобус", "уникальность"} {
+		if !strings.Contains(fake.reviewPrompt, part) {
+			test.Errorf("the review lacks %q", part)
+		}
+	}
+	if facts.Scene != "Снизу с угла: башня со стеклянным глобусом" || facts.Unique != "Глобус на башне" {
+		test.Errorf("the review was ignored: %+v", facts)
+	}
+	if !slices.Equal(stages, []Stage{Searching, Studying, Reviewing}) || fake.calls["research"] != 0 {
+		test.Errorf("stages %v, calls %v", stages, fake.calls)
+	}
+}
+
+func TestLookWithoutPhotos(test *testing.T) {
+	const found = `{"confidence":"high","scene":"Пять этажей","unique":"эркер"}`
+	photo := []WebPhoto{{Image: "1", Page: "p1"}}
 	for _, item := range []struct {
-		name, answer string
-		sources      []string
-		want         Confidence
+		name string
+		fake fakeStudio
+		want Confidence
 	}{
-		{"found", found, page, High},
-		{"cites nothing", found, nil, Medium},
-		{"nothing found", `{"confidence":"none"}`, page, None},
-		{"sure but empty", `{"confidence":"high","scene":" "}`, page, None},
+		{"no search", fakeStudio{researched: found, sources: []string{"s"}}, High},
+		{"none loads", fakeStudio{found: []WebPhoto{{Image: "gone"}}, researched: found, sources: []string{"s"}}, High},
+		{"other houses", fakeStudio{found: photo, studied: `{"confidence":"high","photos":[],"scene":"дом"}`, researched: found}, Medium},
+		{"nonsense", fakeStudio{found: photo, studied: "не знаю", researched: found}, Medium},
+		{"nothing known", fakeStudio{researched: `{"confidence":"none"}`}, None},
+		{"sure but empty", fakeStudio{researched: `{"confidence":"high","scene":" "}`}, None},
 	} {
 		test.Run(item.name, func(test *testing.T) {
-			fake := &fakeResearcher{answer: item.answer, sources: item.sources}
-			facts, err := look(context.Background(), fake, Cities["spb"], singer())
-			if err != nil {
-				test.Fatal(err)
+			facts, _ := lookAt(test, &item.fake, singer())
+			if facts.Confidence != item.want || facts.Photos != 0 {
+				test.Errorf("got %+v, want %q", facts, item.want)
 			}
-			if facts.Confidence != item.want {
-				test.Errorf("confidence %q, want %q", facts.Confidence, item.want)
+			// A review that fails leaves the description as it was.
+			if item.want != None && facts.Scene != "Пять этажей" {
+				test.Errorf("unexpected scene %q", facts.Scene)
 			}
-			for _, part := range []string{"Санкт-Петербург", "Невский проспект, дом 28", "Модерн", "59.935859"} {
-				if !strings.Contains(fake.prompt, part) {
-					test.Errorf("the question lacks %q", part)
-				}
-			}
-			if strings.Contains(fake.prompt, "Архитектор:") {
-				test.Error("the question names an unknown architect")
+			if reviewed := item.fake.calls["review"] == 1; reviewed != (item.want != None) {
+				test.Errorf("calls %v", item.fake.calls)
 			}
 		})
 	}
@@ -62,26 +163,30 @@ func TestLook(test *testing.T) {
 
 func TestLookRejectsBadAnswers(test *testing.T) {
 	for _, answer := range []string{"", "ничего не нашёл", `{"confidence":"high"`, `{"confidence":"sure","scene":"дом"}`} {
-		if _, err := look(context.Background(), &fakeResearcher{answer: answer}, Cities["spb"], singer()); err == nil {
+		_, err := look(context.Background(), &fakeStudio{researched: answer}, loadAll, Cities["spb"], singer(), func(Stage) {})
+		if err == nil {
 			test.Errorf("no error for %q", answer)
 		}
 	}
 }
 
-func TestPrompt(test *testing.T) {
-	for name, city := range Cities {
-		scene := "Шесть этажей, угловая башня с глобусом."
-		if prompt := paintPrompt(city, Facts{Confidence: High, Scene: scene}); !strings.HasSuffix(prompt, scene) || !strings.HasPrefix(prompt, city.Look) {
-			test.Errorf("%s: unexpected prompt %s", name, prompt)
-		}
+func TestPhotoQuery(test *testing.T) {
+	house := houses.House{Address: "Санкт-Петербург, город Колпино, Тверская улица, дом 11, литера А", Name: "жилой дом"}
+	if query := photoQuery(house); query != "Санкт-Петербург, город Колпино, Тверская улица 11 фасад здания" {
+		test.Errorf("unexpected query %q", query)
+	}
+}
 
+func TestPaintPrompt(test *testing.T) {
+	for name, city := range Cities {
 		// A description of the length that is asked for must fit whole.
 		full := strings.Repeat("я", maxScene)
-		if prompt := paintPrompt(city, Facts{Confidence: High, Scene: full}); !strings.HasSuffix(prompt, full) {
-			test.Errorf("%s: no room for %d characters", name, maxScene)
+		prompt := paintPrompt(city, Facts{Scene: full})
+		if !strings.HasPrefix(prompt, full) || !strings.Contains(prompt, city.Look) {
+			test.Errorf("%s: unexpected prompt %s", name, prompt)
 		}
-		long := paintPrompt(city, Facts{Confidence: High, Scene: strings.Repeat("окна, ", 200)})
-		if count := utf8.RuneCountInString(long); count > maxPrompt || !strings.HasSuffix(long, "окна") {
+		long := paintPrompt(city, Facts{Scene: strings.Repeat("окна, ", 200)})
+		if count := utf8.RuneCountInString(long); count > maxPrompt || !strings.Contains(long, "окна "+city.Look) {
 			test.Errorf("%s: %d characters: %s", name, count, long)
 		}
 	}

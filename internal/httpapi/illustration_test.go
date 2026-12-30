@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/steria-team/steria/internal/houses"
@@ -10,13 +12,28 @@ import (
 )
 
 type fakeIllustrator struct {
-	status pictures.Status
-	calls  int
+	picture pictures.Picture
+	story   *pictures.Story
+	calls   int
+	started int
+	resets  int
 }
 
-func (fake *fakeIllustrator) Get(houses.House) ([]byte, pictures.Status, error) {
+func (fake *fakeIllustrator) Start(houses.House) (pictures.Picture, error) {
+	fake.started++
+	return fake.picture, nil
+}
+
+func (fake *fakeIllustrator) Look(houses.House) (pictures.Picture, error) {
 	fake.calls++
-	return []byte("jpeg"), fake.status, nil
+	return fake.picture, nil
+}
+
+func (fake *fakeIllustrator) Story(houses.House) (*pictures.Story, error) { return fake.story, nil }
+
+func (fake *fakeIllustrator) Reset() (int, error) {
+	fake.resets++
+	return 7, nil
 }
 
 func TestIllustration(test *testing.T) {
@@ -25,7 +42,7 @@ func TestIllustration(test *testing.T) {
 		test.Fatal(err)
 	}
 	fake := &fakeIllustrator{}
-	handler := New(index, fake)
+	handler := New(index, fake, "")
 	house := func(address string) (found houses.House) {
 		response := request(handler, "GET", "/v1/house?address="+url.QueryEscape(address), "")
 		if err := json.Unmarshal(response.Body.Bytes(), &found); err != nil {
@@ -34,8 +51,8 @@ func TestIllustration(test *testing.T) {
 		return found
 	}
 
-	if photographed := house("Невский 28"); photographed.Photo == nil || photographed.Illustration != "" {
-		test.Errorf("a house with a photo needs no drawing: %+v", photographed)
+	if photographed := house("Невский 28"); photographed.Photo == nil || photographed.Illustration == "" {
+		test.Errorf("a house with a photo can be drawn too: %+v", photographed)
 	}
 	target := house("проспект Медиков10 к2").Illustration
 	if target == "" || fake.calls != 0 {
@@ -53,23 +70,50 @@ func TestIllustration(test *testing.T) {
 		test.Errorf("unexpected answer %s", response.Body)
 	}
 	for _, near := range around.Nearby {
-		if (near.Photo == nil) != (near.Illustration != "") {
-			test.Errorf("%s: photo %v, drawing %q", near.Address, near.Photo, near.Illustration)
+		if near.Illustration == "" {
+			test.Errorf("%s cannot be drawn", near.Address)
 		}
 	}
 
 	for status, code := range map[pictures.Status]int{
 		pictures.Ready: 200, pictures.Drawing: 202, pictures.Unknown: 404, pictures.Limited: 429, pictures.Failed: 502,
+		pictures.Absent: 204,
 	} {
-		fake.status = status
+		fake.picture = pictures.Picture{Status: status, File: []byte("jpeg"), Stage: pictures.Studying}
 		response := request(handler, "GET", target, "")
 		if response.Code != code {
 			test.Errorf("status %d: got %d, want %d", status, response.Code, code)
 		}
-		if cached := response.Header().Get("Cache-Control") != "no-store"; cached != (code == 200) {
-			test.Errorf("%d: Cache-Control %q", code, response.Header().Get("Cache-Control"))
+		if code == 202 && strings.TrimSpace(response.Body.String()) != `{"stage":"studying","status":"drawing"}` {
+			test.Errorf("unexpected answer %s", response.Body)
 		}
 	}
+
+	if fake.started != 0 {
+		test.Error("GET started a drawing")
+	}
+	fake.picture = pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}
+	if response := request(handler, "POST", target, ""); response.Code != 202 || fake.started != 1 {
+		test.Errorf("POST: got %d, %d started", response.Code, fake.started)
+	}
+
+	// A browser that has the drawing does not load it again.
+	fake.picture = pictures.Picture{Status: pictures.Ready, File: []byte("jpeg")}
+	tag := request(handler, "GET", target, "").Header().Get("ETag")
+	again := httptest.NewRequest("GET", target, nil)
+	again.Header.Set("If-None-Match", tag)
+	unchanged := httptest.NewRecorder()
+	handler.ServeHTTP(unchanged, again)
+	if tag == "" || unchanged.Code != 304 {
+		test.Errorf("tag %q, got %d", tag, unchanged.Code)
+	}
+
+	path, _, _ := strings.Cut(target, "?")
+	if response := request(handler, "GET", path+"/story", ""); response.Code != 404 {
+		test.Errorf("a story without a drawing: %d", response.Code)
+	}
+	fake.story = &pictures.Story{Prompt: "Башня", Unique: "Глобус", Photos: 2}
+	checkJSON(test, request(handler, "GET", path+"/story", ""), 200, `{"prompt":"Башня","unique":"Глобус","photos":2}`)
 
 	calls := fake.calls
 	if response := request(handler, "GET", illustrationPath+"0000", ""); response.Code != 404 || fake.calls != calls {
@@ -77,11 +121,35 @@ func TestIllustration(test *testing.T) {
 	}
 
 	// Without a key the server neither offers drawings nor serves them.
-	handler = New(index, nil)
+	handler = New(index, nil, "")
 	if off := house("проспект Медиков10 к2"); off.Illustration != "" {
 		test.Errorf("unexpected drawing %q", off.Illustration)
 	}
-	if response := request(handler, "GET", target, ""); response.Code != 404 {
-		test.Errorf("got %d without a key", response.Code)
+	for _, address := range []string{target, path + "/story"} {
+		if response := request(handler, "GET", address, ""); response.Code != 404 {
+			test.Errorf("%s: got %d without a key", address, response.Code)
+		}
+	}
+}
+
+func TestResetIllustrations(test *testing.T) {
+	wrongCodePause = 0
+	const path = "/v1/illustrations/reset"
+	fake := &fakeIllustrator{}
+	handler := New(&houses.Index{}, fake, "секрет")
+	for body, code := range map[string]int{`{"code":"не тот"}`: 403, `{"code":""}`: 403, `{}`: 403, `code`: 400} {
+		if response := request(handler, "POST", path, body); response.Code != code {
+			test.Errorf("%s: got %d, want %d", body, response.Code, code)
+		}
+	}
+	if response := request(New(&houses.Index{}, fake, ""), "POST", path, `{"code":""}`); response.Code != 404 {
+		test.Errorf("got %d without a code of the owner", response.Code)
+	}
+	if fake.resets != 0 {
+		test.Fatal("a reset without the code")
+	}
+	checkJSON(test, request(handler, "POST", path, `{"code":"секрет"}`), 200, `{"removed":7}`)
+	if fake.resets != 1 {
+		test.Errorf("%d resets", fake.resets)
 	}
 }
