@@ -41,7 +41,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load houses: %w", err)
 	}
-	illustrator, err := newIllustrator()
+	drawings, err := newIllustrator()
 	if err != nil {
 		// The rest of the server is of use without drawings.
 		log.Printf("no drawings of houses: %v", err)
@@ -50,10 +50,16 @@ func run(ctx context.Context) error {
 	if err != nil {
 		// Without the sign-in the drawings would be open to everyone.
 		log.Printf("no drawings of houses: sign-in: %v", err)
-		illustrator = nil
+		drawings = nil
 	}
-	if visitors == nil && illustrator != nil {
-		log.Print("no sign-in is set up: anyone can start a drawing")
+	// A nil *pictures.Service would not be a nil interface.
+	var illustrator httpapi.Illustrator
+	if drawings != nil {
+		illustrator = drawings
+		drawings.Resume(index.ByID)
+		if visitors == nil {
+			log.Print("no sign-in is set up: anyone can start a drawing")
+		}
 	}
 	server := &http.Server{
 		Handler:           httpapi.New(index, illustrator, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
@@ -84,7 +90,7 @@ func run(ctx context.Context) error {
 
 // newIllustrator reads the settings of the drawings. Each one costs money, so
 // their number per day is limited.
-func newIllustrator() (httpapi.Illustrator, error) {
+func newIllustrator() (*pictures.Service, error) {
 	key := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(os.Getenv("YANDEX_API_KEY")), "Api-Key "))
 	folder := strings.TrimSpace(os.Getenv("YANDEX_FOLDER_ID"))
 	dir := os.Getenv("PICTURES_DIR")

@@ -14,7 +14,7 @@ import (
 func wait(test *testing.T, service *Service, house houses.House) Picture {
 	test.Helper()
 	for range 500 {
-		picture, err := service.Start(house, false)
+		picture, err := service.Start(house, "u", false)
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -88,7 +88,7 @@ func TestService(test *testing.T) {
 		}
 	}
 	limited(service, "after three drawings")
-	if picture, err := service.Start(house("owner"), true); picture.Status != Drawing || err != nil {
+	if picture, err := service.Start(house("owner"), "u", true); picture.Status != Drawing || err != nil {
 		test.Errorf("without limits: status %d, %v", picture.Status, err)
 	}
 	wait(test, service, house("owner"))

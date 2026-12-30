@@ -87,11 +87,14 @@ func startIllustration(index *houses.Index, illustrator Illustrator, visitors *a
 		}
 		one.Lock()
 		defer one.Unlock()
+		token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
+		user, ok := visitors.User(token)
 		picture, err := illustrator.Look(house)
+		if err == nil && picture.Status == pictures.Drawing && ok {
+			err = illustrator.Follow(house, user)
+		}
 		if err == nil && picture.Status == pictures.Absent {
 			writer.Header().Set("Cache-Control", "no-store")
-			token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
-			user, ok := visitors.User(token)
 			if !ok {
 				writeError(writer, http.StatusUnauthorized, "Sign in to draw the house")
 				return
@@ -104,7 +107,7 @@ func startIllustration(index *houses.Index, illustrator Illustrator, visitors *a
 				})
 				return
 			}
-			picture, err = illustrator.Start(house, owner)
+			picture, err = illustrator.Start(house, user, owner)
 			if err == nil && !owner && picture.Status == pictures.Drawing {
 				visitors.Count(user)
 			}

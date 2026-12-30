@@ -61,6 +61,7 @@ type Service struct {
 	day     string
 	started int
 	ledger  ledger
+	queue   queue
 }
 
 // record is kept next to the picture and tells what it is based on.
@@ -117,7 +118,7 @@ func NewService(dir string, city City, studio Studio, perDay int) (*Service, err
 			return nil, fmt.Errorf("%s: %w", service.counter(), err)
 		}
 	}
-	service.ledger = service.loadLedger()
+	service.ledger, service.queue = service.loadLedger(), service.loadQueue()
 	return service, nil
 }
 
@@ -169,8 +170,9 @@ func (service *Service) look(id string) (Picture, *record, error) {
 
 // Start draws a house that has no picture yet. This is the only place that
 // spends money. When there is nothing to start, it does the same as Look.
-// An unlimited drawing starts in any case and does not count.
-func (service *Service) Start(house houses.House, unlimited bool) (Picture, error) {
+// An unlimited drawing starts in any case and does not count. The user, who may
+// be unknown, finds the drawing in Orders.
+func (service *Service) Start(house houses.House, user string, unlimited bool) (Picture, error) {
 	id := house.ID()
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -191,6 +193,12 @@ func (service *Service) Start(house houses.House, unlimited bool) (Picture, erro
 		service.started++
 	}
 	service.drawing[id] = Queued
+	service.put(user, id)
+	service.queue.Tries[id] = 1
+	if err := service.saveQueue(); err != nil {
+		// It is drawn all the same, but would not survive a restart.
+		log.Printf("queue of the drawings: %v", err)
+	}
 	// Goes on without the visitor: the picture is for everyone.
 	go service.run(id, house, known)
 	return Picture{Status: Drawing, Stage: Queued}, nil
@@ -231,6 +239,7 @@ func (service *Service) run(id string, house houses.House, known *record) {
 		service.failed[id] = service.now()
 	}
 	service.settle(house.Address, job, drawn, err)
+	service.done(id)
 }
 
 // draw returns false without an error when too little is known about the house.
@@ -346,7 +355,7 @@ func (service *Service) Reset() (int, error) {
 		}
 	}
 	clear(service.failed)
-	return removed, nil
+	return removed, service.forget()
 }
 
 // write never leaves a half-written file under the final name.
