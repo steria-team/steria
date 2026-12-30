@@ -21,6 +21,7 @@ const problemRetention = 90 * 24 * time.Hour
 // Problem groups repeated occurrences by house, algorithm revision, stage,
 // category and outcome; its fields never contain provider payloads or prompts.
 type Problem struct {
+	City              string    `json:"city,omitempty"`
 	HouseID           string    `json:"house_id"`
 	Algorithm         string    `json:"algorithm"`
 	Edition           string    `json:"edition"`
@@ -191,6 +192,9 @@ func (service *Service) loadProblems() ([]Problem, error) {
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return nil, err
 	}
+	for i := range data {
+		data[i].City = problemCity(data[i].HouseID)
+	}
 	return data, nil
 }
 
@@ -220,7 +224,7 @@ func (service *Service) recordProblems(id string, diagnostics []diagnostic, stat
 			data[pos].LastAt = now
 			data[pos].PromptRunes, data[pos].PromptUTF8Bytes, data[pos].PromptUTF16Units = item.promptRunes, item.promptUTF8Bytes, item.promptUTF16Units
 		} else {
-			data = append(data, Problem{HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, HTTPStatus: item.httpStatus, ProviderCode: item.providerCode, Operation: item.operation, ProviderParameter: item.providerParameter, PromptRunes: item.promptRunes, PromptUTF8Bytes: item.promptUTF8Bytes, PromptUTF16Units: item.promptUTF16Units, FirstAt: now, LastAt: now, Count: 1})
+			data = append(data, Problem{City: problemCity(houseID), HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, HTTPStatus: item.httpStatus, ProviderCode: item.providerCode, Operation: item.operation, ProviderParameter: item.providerParameter, PromptRunes: item.promptRunes, PromptUTF8Bytes: item.promptUTF8Bytes, PromptUTF16Units: item.promptUTF16Units, FirstAt: now, LastAt: now, Count: 1})
 		}
 	}
 	data = trimProblems(data, now)
@@ -289,4 +293,13 @@ func writeDurable(path string, raw []byte) error {
 	}
 	defer dir.Close()
 	return dir.Sync()
+}
+
+func problemCity(id string) string {
+	for _, city := range []string{"msk", "bangkok", "samui"} {
+		if strings.HasPrefix(id, city+"-") {
+			return city
+		}
+	}
+	return "spb"
 }

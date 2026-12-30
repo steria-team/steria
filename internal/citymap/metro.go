@@ -142,7 +142,7 @@ func (m *Map) metroFeed(city string, offset, limit int) ([]houses.House, int, *i
 			continue
 		}
 		if f, ok := d.feature(int(binary.BigEndian.Uint32(buf[:]))); ok {
-			if h, ok := metroDetail(city, f, d.manifest.Snapshot).House.(houses.House); ok {
+			if h, ok := m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)).House.(houses.House); ok {
 				out = append(out, h)
 			}
 		}

@@ -101,7 +101,7 @@ func run(ctx context.Context) error {
 	}
 	if drawings != nil {
 		drawings.Resume(func(id string) (houses.House, bool) {
-			if strings.HasPrefix(id, "samui-") {
+			if houses.MapHouseID(id) {
 				h, ok := maps.HouseByID(id)
 				return h, ok && h.Photo != nil
 			}

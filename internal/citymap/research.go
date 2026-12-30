@@ -26,6 +26,9 @@ type Detail struct {
 	DistrictID               string          `json:"district_id,omitempty"`
 	Status                   string          `json:"status"`
 	Stage                    string          `json:"stage,omitempty"`
+	PhotoSearchAvailable     *bool           `json:"photo_search_available,omitempty"`
+	PhotoStage               string          `json:"photo_stage,omitempty"`
+	PhotoReason              string          `json:"photo_reason,omitempty"`
 	PhotoStatus              string          `json:"photo_status,omitempty"`
 	ResearchAlgorithmVersion int             `json:"research_algorithm_version,omitempty"`
 	ResearchRefreshAvailable *bool           `json:"research_refresh_available,omitempty"`
@@ -64,6 +67,7 @@ type RetrievalIdentity struct {
 type ResearchRequest struct {
 	City, ID, Name, Address string
 	Lat, Lon                float64
+	ExplicitPhoto           bool
 	PhotoOnly               bool
 	Refresh                 bool
 	SkipPhoto               bool
@@ -94,6 +98,7 @@ type FullResearcher func(context.Context, ResearchRequest, func(string)) (Resear
 type record struct {
 	Status            string          `json:"status"`
 	Stage             string          `json:"stage,omitempty"`
+	PhotoIdentity     string          `json:"photo_identity,omitempty"`
 	Photo             *LicensedPhoto  `json:"photo,omitempty"`
 	PhotoCheckedAt    time.Time       `json:"photo_checked_at,omitzero"`
 	PhotoOnly         bool            `json:"photo_only,omitempty"`
@@ -134,6 +139,7 @@ type Research struct {
 	pilotLimit     int
 	policyVersion  int
 	traces         *traceStore
+	photoIDs       map[string]string
 }
 
 const researchAlgorithmVersion = 3
@@ -184,6 +190,10 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 			rec.TraceCommitted = false
 			if rec.PhotoOnly {
 				rec.Status = "partial"
+				if strings.HasPrefix(id, "photo/") {
+					rec.Status = "failed"
+					rec.At = r.now().UTC()
+				}
 				rec.Stage = "failed"
 				rec.Reason = "photo_search_interrupted"
 				rec.PhotoCheckedAt = r.now().UTC()
@@ -215,6 +225,26 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 		fmt.Fprintln(os.Stderr, "research trace storage unavailable")
 	} else {
 		r.traces = traces
+	}
+	r.photoIDs = map[string]string{}
+	for k, rec := range r.db.Records {
+		if rec.Photo == nil {
+			continue
+		}
+		k, ok := strings.CutPrefix(k, "photo/")
+		if !ok {
+			continue
+		}
+		city, id, ok := strings.Cut(k, "/")
+		if !ok || !licensedCity(city) {
+			continue
+		}
+		hid := houses.House{CityID: city, FeatureID: id}.ID()
+		if old, exists := r.photoIDs[hid]; exists && old != k {
+			r.photoIDs[hid] = ""
+		} else {
+			r.photoIDs[hid] = k
+		}
 	}
 	m.research = r
 	return nil
@@ -314,18 +344,20 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		if !ok {
 			return Detail{}, false
 		}
-		return metroDetail(city, f, d.manifest.Snapshot), true
+		return m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)), true
 	}
 	if MetroCity(city) {
 		return Detail{}, false
 	}
-	return m.detailWithSite(city, id, false)
+	d, ok := m.detailWithSite(city, id, false)
+	return m.attachPhoto(d), ok
 }
 func (m *Map) EnrichedDetail(city, id string) (Detail, bool) {
 	if MetroCity(city) {
 		return m.Detail(city, id)
 	}
-	return m.detailWithSite(city, id, true)
+	d, ok := m.detailWithSite(city, id, true)
+	return m.attachPhoto(d), ok
 }
 func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	d, ok := m.detailBuilding(city, id)
@@ -702,7 +734,7 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 		idKey, otherKey = otherKey, idKey
 	}
 	r.mu.Lock()
-	if r.db.Records[otherKey].Status == "researching" {
+	if r.db.Records[otherKey].Status == "researching" || r.db.Records[photoKey(city, id)].Status == "researching" {
 		r.mu.Unlock()
 		d, _ = responseDetail(city, id)
 		d.Reason = "busy"
@@ -722,7 +754,7 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 		d, _ = responseDetail(city, id)
 		return d, 202, nil
 	case "partial", "known":
-		photoOnly = !managed && d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero()
+		photoOnly = !managed && d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero() && r.db.Records[photoKey(city, id)].Status == ""
 		if !photoOnly && !refresh {
 			r.mu.Unlock()
 			d, _ = responseDetail(city, id)
@@ -817,7 +849,7 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 		}
 	}
 
-	req := ResearchRequest{City: d.City, ID: d.ID, Name: reqName, Address: reqAddress, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, Managed: managed && !photoOnly, Accuracy: accuracy, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero() && !(managed && !rec.ManagedAttempted))}
+	req := ResearchRequest{City: d.City, ID: d.ID, Name: reqName, Address: reqAddress, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, Managed: managed && !photoOnly, Accuracy: accuracy, SkipPhoto: !photoOnly && (r.db.Records[photoKey(city, id)].Status != "" || rec.Photo != nil || !rec.PhotoCheckedAt.IsZero() && !(managed && !rec.ManagedAttempted))}
 	req.Scope = "building"
 	if anchor != nil {
 		req.AnchorID = anchor.SourceID
@@ -1038,7 +1070,7 @@ func photoNear(lat, lon float64, p *LicensedPhoto) bool {
 // files and explicit permissive licenses are accepted by the proxy.
 func validLicensedPhoto(p *LicensedPhoto) bool {
 	source, err := url.Parse(p.Source)
-	if err != nil || source.Scheme != "https" || source.Hostname() != "upload.wikimedia.org" || source.User != nil || source.Port() != "" || !strings.HasPrefix(source.Path, "/wikipedia/commons/") {
+	if err != nil || source.Scheme != "https" || (source.Hostname() != "upload.wikimedia.org" && source.Hostname() != "thumb.wikimedia.org") || source.User != nil || source.Port() != "" || !strings.HasPrefix(source.Path, "/wikipedia/commons/") || source.Hostname() == "thumb.wikimedia.org" && (!strings.HasPrefix(source.Path, "/wikipedia/commons/thumb/") || source.RawQuery != "" || source.Fragment != "") {
 		return false
 	}
 	page, err := url.Parse(p.Page)
@@ -1070,15 +1102,22 @@ func validLicensedPhoto(p *LicensedPhoto) bool {
 // HouseByID resolves only the city-specific map identifier and never an SPB address.
 func (m *Map) HouseByID(id string) (houses.House, bool) {
 	feature, ok := m.samuiHouses[id]
+	city := "samui"
+	if !ok && m.research != nil {
+		m.research.mu.Lock()
+		k := m.research.photoIDs[id]
+		m.research.mu.Unlock()
+		city, feature, ok = strings.Cut(k, "/")
+	}
 	if !ok {
 		return houses.House{}, false
 	}
-	d, ok := m.Detail("samui", feature)
+	d, ok := m.Detail(city, feature)
 	if !ok {
 		return houses.House{}, false
 	}
 	h, ok := d.House.(houses.House)
-	return h, ok
+	return h, ok && h.ID() == id
 }
 func (m *Map) Photo(id string) (*houses.Photo, bool) {
 	h, ok := m.HouseByID(id)

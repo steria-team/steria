@@ -21,10 +21,7 @@ type Purposes interface {
 
 // describe adds to a house what the server knows besides the dataset.
 func describe(illustrator Illustrator, purposes Purposes, house houses.House) houses.House {
-	if house.CityID == "msk" || house.CityID == "bangkok" {
-		return house
-	}
-	if house.CityID == "samui" {
+	if house.RequiresLicensedPhoto() {
 		return illustrate(illustrator, house)
 	}
 	house.Purpose = house.KnownPurpose()

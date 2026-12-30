@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"strings"
 
 	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
@@ -22,7 +21,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 		lookup.maps = maps[0]
 	}
 	photoLookup := func(id string) (*houses.Photo, bool) {
-		if lookup.maps != nil && strings.HasPrefix(id, "samui-") {
+		if lookup.maps != nil && houses.MapHouseID(id) {
 			return lookup.maps.Photo(id)
 		}
 		if index == nil {
@@ -121,6 +120,14 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 					return
 				}
 				if request.Method == http.MethodGet || request.Method == http.MethodHead {
+					if request.URL.Path == "/v1/house/nearby" {
+						var cityMap *citymap.Map
+						if len(maps) > 0 {
+							cityMap = maps[0]
+						}
+						cityNearby(cityMap, illustrator, purposes)(writer, request)
+						return
+					}
 					if request.URL.Path == "/v1/suggest" {
 						suggestions := []citymap.SearchSuggestion{}
 						if len(maps) > 0 && maps[0] != nil {
@@ -169,7 +176,7 @@ type houseLookup struct {
 }
 
 func (lookup houseLookup) ByID(id string) (houses.House, bool) {
-	if strings.HasPrefix(id, "samui-") {
+	if houses.MapHouseID(id) {
 		if lookup.maps == nil {
 			return houses.House{}, false
 		}

@@ -205,7 +205,7 @@ func (service *Service) look(id string) (Picture, *record, error) {
 // predate the distinction between download failure and missing evidence;
 // allow one explicit retry immediately, without invalidating good images.
 func (service *Service) betaUnknownExpired(id string, known *record) bool {
-	if known == nil || known.Facts.Confidence != None || !strings.HasSuffix(id, betaSuffix) && !strings.HasPrefix(id, "samui-") {
+	if known == nil || known.Facts.Confidence != None || !strings.HasSuffix(id, betaSuffix) && !houses.MapHouseID(id) {
 		return false
 	}
 	if strings.HasSuffix(id, betaSuffix) && known.BetaEvidenceRevision < betaEvidenceRevision {
@@ -251,7 +251,7 @@ func (service *Service) LookBeta(house houses.House) (Picture, error) {
 }
 
 func (service *Service) start(house houses.House, user string, unlimited, beta, pair bool) (Picture, error) {
-	if house.CityID == "samui" && house.Photo == nil {
+	if house.RequiresLicensedPhoto() && house.Photo == nil {
 		return Picture{Status: Unknown}, nil
 	}
 	if beta && !service.BetaEnabled() {
@@ -324,7 +324,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 // Story returns nil when the house has no finished drawing.
 func (service *Service) Story(house houses.House) (*Story, error) {
 	story, err := service.story(house.ID())
-	if story != nil && house.CityID == "samui" {
+	if story != nil && house.RequiresLicensedPhoto() {
 		story.Photo = house.Photo
 		if house.Photo != nil {
 			story.Sources = []string{house.Photo.Page}
@@ -338,7 +338,7 @@ func (service *Service) StoryBeta(house houses.House) (*Story, error) {
 		return nil, nil
 	}
 	story, err := service.story(house.ID() + betaSuffix)
-	if story != nil && house.CityID == "samui" {
+	if story != nil && house.RequiresLicensedPhoto() {
 		story.Photo = house.Photo
 		if house.Photo != nil {
 			story.Sources = []string{house.Photo.Page}
@@ -364,7 +364,7 @@ func (service *Service) story(id string) (*Story, error) {
 func (service *Service) run(id string, house houses.House, known *record) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), drawTimeout)
-	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.CityID == "samui", retryQuota: true, currentStage: Queued}
+	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.RequiresLicensedPhoto(), retryQuota: true, currentStage: Queued}
 	// Persist the marker before any operation that may incur cost. If it
 	// cannot be made durable, do not start external work.
 	service.mutex.Lock()
@@ -437,8 +437,8 @@ func (service *Service) run(id string, house houses.House, known *record) {
 // draw returns false without an error when too little is known about the house.
 func (service *Service) draw(ctx context.Context, job *job, id string, house houses.House, known *record) (bool, error) {
 	city := service.city
-	if house.CityID == "samui" {
-		city = Cities["samui"]
+	if house.RequiresLicensedPhoto() {
+		city = Cities[house.CityID]
 		if house.Photo == nil {
 			return false, nil
 		}
@@ -472,7 +472,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		if beta {
 			known.BetaEvidenceRevision = betaEvidenceRevision
 		}
-		if beta || house.CityID == "samui" {
+		if beta || house.RequiresLicensedPhoto() {
 			known.CheckedAt = service.now().UTC()
 		}
 		if facts.Confidence != None {

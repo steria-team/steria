@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -88,6 +89,16 @@ func loadPhoto(ctx context.Context, client *http.Client, address string) ([]byte
 		return nil, err
 	}
 	request.Header.Set("User-Agent", photoUserAgent)
+	if target.Scheme == "https" && (target.Hostname() == "upload.wikimedia.org" || target.Hostname() == "thumb.wikimedia.org") {
+		copy := *client
+		copy.CheckRedirect = func(r *http.Request, via []*http.Request) error {
+			if len(via) >= 4 || r.URL.Scheme != "https" || (r.URL.Hostname() != "upload.wikimedia.org" && r.URL.Hostname() != "thumb.wikimedia.org") || r.URL.Port() != "" || r.URL.User != nil || !strings.HasPrefix(r.URL.Path, "/wikipedia/commons/") || r.URL.Hostname() == "thumb.wikimedia.org" && !strings.HasPrefix(r.URL.Path, "/wikipedia/commons/thumb/") {
+				return errors.New("restricted Commons redirect")
+			}
+			return nil
+		}
+		client = &copy
+	}
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, err
