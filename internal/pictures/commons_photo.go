@@ -69,35 +69,75 @@ func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *
 func queryCommonsPhotos(ctx context.Context, client *http.Client, params url.Values) ([]commonsPage, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://commons.wikimedia.org/w/api.php?"+params.Encode(), nil)
 	if err != nil {
-		return nil, err
+		return nil, citymap.NewPhotoFailure("commons_http_error", 0)
 	}
 	request.Header.Set("User-Agent", "Steria/1.0 (building architecture research; https://github.com/steria-team/steria)")
 	copy := *client
 	copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 3 || req.URL.Scheme != "https" || req.URL.Hostname() != "commons.wikimedia.org" || req.URL.Port() != "" {
-			return fmt.Errorf("restricted Commons redirect")
+			return citymap.NewPhotoFailure("commons_redirect_denied", 0)
 		}
 		return nil
 	}
 	response, err := copy.Do(request)
 	if err != nil {
-		return nil, err
+		return nil, citymap.PhotoFailureFor(err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != 200 {
-		return nil, fmt.Errorf("Commons metadata status %d", response.StatusCode)
+		return nil, commonsHTTPFailure(response.StatusCode)
 	}
 	var payload struct {
 		Query struct{ Pages []commonsPage }
 		Error json.RawMessage
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&payload); err != nil {
-		return nil, err
+		if ctx.Err() != nil {
+			return nil, citymap.PhotoFailureFor(ctx.Err())
+		}
+		return nil, citymap.NewPhotoFailure("commons_invalid_response", response.StatusCode)
 	}
 	if len(payload.Error) > 0 && string(payload.Error) != "null" {
-		return nil, fmt.Errorf("Commons metadata error")
+		return nil, commonsAPIFailure(payload.Error, response.StatusCode)
 	}
 	return payload.Query.Pages, nil
+}
+
+// Only the structured, reviewed MediaWiki error.code is interpreted.
+func commonsAPIFailure(raw json.RawMessage, status int) citymap.PhotoFailure {
+	var e struct {
+		Code string `json:"code"`
+	}
+	if json.Unmarshal(raw, &e) != nil {
+		return citymap.NewPhotoFailure("commons_invalid_response", status)
+	}
+	code := "commons_api_error"
+	switch e.Code {
+	case "maxlag":
+		code = "commons_maxlag"
+	case "ratelimited", "throttled":
+		code = "commons_rate_limited"
+	case "readapidenied", "permissiondenied", "badtoken", "notloggedin":
+		code = "commons_auth"
+	case "readonly", "internal_api_error", "backend-failure":
+		code = "commons_unavailable"
+	}
+	return citymap.NewPhotoFailure(code, status)
+}
+
+func commonsHTTPFailure(status int) citymap.PhotoFailure {
+	code := "commons_http_error"
+	switch {
+	case status == 429:
+		code = "commons_rate_limited"
+	case status == 401 || status == 403:
+		code = "commons_auth"
+	case status >= 500 && status <= 599:
+		code = "commons_unavailable"
+	case status >= 300 && status <= 399:
+		code = "commons_redirect_denied"
+	}
+	return citymap.NewPhotoFailure(code, status)
 }
 
 func distanceMeters(lat1, lon1, lat2, lon2 float64) float64 {

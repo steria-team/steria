@@ -40,16 +40,18 @@ type Yandex struct {
 	Folder string
 	Key    string
 
-	url         string
-	searchURL   string
-	client      *http.Client
-	textSlots   chan struct{}
-	imageSlots  chan struct{}
-	searchSlots chan struct{}
+	url                      string
+	searchURL                string
+	client                   *http.Client
+	textSlots                chan struct{}
+	imageSlots               chan struct{}
+	searchSlots              chan struct{}
+	webGate                  chan struct{}
+	webNext, webBlockedUntil time.Time
 }
 
 func NewYandex(folder, key string) *Yandex {
-	return &Yandex{Folder: folder, Key: key, url: yandexURL, searchURL: yandexSearchURL, client: &http.Client{Timeout: 5 * time.Minute}, textSlots: make(chan struct{}, 2), imageSlots: make(chan struct{}, 1), searchSlots: make(chan struct{}, 2)}
+	return &Yandex{Folder: folder, Key: key, url: yandexURL, searchURL: yandexSearchURL, client: &http.Client{Timeout: 5 * time.Minute}, textSlots: make(chan struct{}, 2), imageSlots: make(chan struct{}, 1), searchSlots: make(chan struct{}, 2), webGate: make(chan struct{}, 1)}
 }
 
 func (yandex *Yandex) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
@@ -180,7 +182,12 @@ func (yandex *Yandex) chatWithLimit(ctx context.Context, model string, content a
 	return choice.Message.Content, nil
 }
 
-func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []string, error) {
+func (yandex *Yandex) Research(ctx context.Context, prompt string) (_ string, _ []string, err error) {
+	finish, err := yandex.acquireWebSearch(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	defer func() { finish(err) }()
 	body := map[string]any{
 		"model": "gpt://" + yandex.Folder + "/" + yandexTextModel, "input": prompt, "temperature": 0.2,
 		"tools": []map[string]string{{"type": "web_search"}},
@@ -427,6 +434,9 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 				failure.parameter = safeProviderParameter(answer)
 			}
 			failure.retryAfter = safeRetryAfter(response.Header.Get("Retry-After"), time.Now())
+			if operation == "research" {
+				failure.retryAfter = webRetryAfter(response.Header.Get("Retry-After"), time.Now())
+			}
 		}
 		return failure
 	}

@@ -119,3 +119,72 @@ func TestReviewedPhotoFreshnessAndSubjectBinding(t *testing.T) {
 		t.Fatal("site accepted")
 	}
 }
+
+func TestPhotoFailureDiagnosticDurableAndNoRetryPolicyChange(t *testing.T) {
+	dir := t.TempDir()
+	src := writeMetroSynthetic(t, dir, "msk", 4)
+	if err := BuildMetroPack(PackBuildOptions{City: "msk", Input: src, OutputDir: dir, Snapshot: "2026-12-26T00:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	journalDir := filepath.Join(dir, "research")
+	calls := make(chan struct{}, 4)
+	provider := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		calls <- struct{}{}
+		return ResearchResult{PhotoAttempted: true}, NewPhotoFailure("commons_maxlag", 200)
+	}
+	open := func() *Map {
+		m, e := Load("", nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableMetropolises(dir); e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableFullResearch(journalDir, 10, 10, provider); e != nil {
+			t.Fatal(e)
+		}
+		return m
+	}
+	m := open()
+	id := "msk-osm-way-3"
+	if d, status, e := m.StartPhoto("msk", id, "visitor", false); status != 202 || e != nil {
+		t.Fatal(d, status, e)
+	}
+	<-calls
+	var last Detail
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		last, _ = m.Detail("msk", id)
+		if last.PhotoStatus == "failed" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(last)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if last.PhotoReason != "photo_search_failed" || last.PhotoFailureCode != "commons_maxlag" || last.PhotoFailureStatus != 200 || last.PhotoFailureAt == nil || last.PhotoRetryAt == nil || last.PhotoRetryAt.Sub(*last.PhotoFailureAt) != 10*time.Minute {
+		t.Fatal(last)
+	}
+	if d, status, e := m.StartPhoto("msk", id, "another", false); status != 200 || e != nil || d.PhotoFailureCode != "commons_maxlag" {
+		t.Fatal(d, status, e)
+	}
+	m.Close()
+	m = open()
+	defer m.Close()
+	d, _ := m.Detail("msk", id)
+	if d.PhotoReason != last.PhotoReason || d.PhotoFailureCode != last.PhotoFailureCode || d.PhotoFailureStatus != 200 || d.PhotoFailureAt == nil || !d.PhotoFailureAt.Equal(*last.PhotoFailureAt) || len(calls) != 0 {
+		t.Fatal(d)
+	}
+	if d2, status, e := m.StartPhoto("msk", id, "other-user", true); status != 200 || e != nil || d2.PhotoFailureCode != "commons_maxlag" || len(calls) != 0 {
+		t.Fatal(d2, status, e)
+	}
+}
+
+func TestPhotoFailureRejectsUnreviewedPersistedCode(t *testing.T) {
+	d := Detail{}
+	attachPhotoFailure(&d, record{PhotoFailureCode: "secret-raw-code", PhotoFailureStatus: 999, PhotoFailureAt: time.Now()})
+	if d.PhotoFailureCode != "photo_search_other" || d.PhotoFailureStatus != 0 {
+		t.Fatal(d)
+	}
+}

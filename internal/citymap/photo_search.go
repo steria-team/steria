@@ -142,6 +142,9 @@ func (m *Map) attachPhoto(d Detail) Detail {
 		// explicit photo request, never on page load or GET.
 		rec = record{}
 	}
+	if reason == "" {
+		attachPhotoFailure(&d, rec)
+	}
 	if reason == "" && rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo) {
 		p := rec.Photo
 		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: p.CoordinateKind, IdentityBasis: p.IdentityBasis, SubjectID: p.SubjectID, SourceSHA1: p.SourceSHA1, Usage: p.Usage, GenerationEligible: photoGenerationEligible(p)}
@@ -331,7 +334,11 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	}
 	req.YandexPhotoReserved = prior.YandexPhotoAttempted || r.db.MoscowPhotoReservations[k]
 	req.YandexPhotoSkipFree = req.AllowYandexPhotoDiscovery && definitiveFreeMiss
-	r.db.Records[k] = record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
+	historical := prior
+	if stale {
+		historical = record{}
+	}
+	r.db.Records[k] = record{PhotoFailureCode: historical.PhotoFailureCode, PhotoFailureStatus: historical.PhotoFailureStatus, PhotoFailureAt: historical.PhotoFailureAt, Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
 	lastAuto := r.db.AutoPhotoLastAt
 	if automatic {
 		r.db.AutoPhotoTotal++
@@ -383,11 +390,17 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 	})
 	r.setStage(k, "saving")
 	now := r.now().UTC()
-	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
+	prior := r.readKey(k)
+	rec := record{PhotoFailureCode: prior.PhotoFailureCode, PhotoFailureStatus: prior.PhotoFailureStatus, PhotoFailureAt: prior.PhotoFailureAt, Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
 	if err != nil {
 		rec.Status = "failed"
 		rec.Stage = "failed"
 		rec.Reason = "photo_search_failed"
+		failure := res.PhotoFailure
+		if failure.Code == "" {
+			failure = PhotoFailureFor(err)
+		}
+		setPhotoFailure(&rec, failure, now)
 	}
 	if err == nil && res.Photo != nil && validLicensedPhoto(res.Photo) && reviewedPhotoCurrent(req, res.Photo, now) && photoNear(req.Lat, req.Lon, res.Photo) {
 		rec.Status = "known"

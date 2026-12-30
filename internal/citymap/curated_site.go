@@ -19,6 +19,13 @@ type CuratedSiteEvidence struct {
 	SourceLat    float64 `json:"source_lat,omitempty"`
 	SourceLon    float64 `json:"source_lon,omitempty"`
 	DistanceM    float64 `json:"distance_to_osm_m,omitempty"`
+	// Mapping-label status is a display-only temporal/semantic distinction.
+	MappedNameStatus        string `json:"mapped_name_status,omitempty"`
+	HistoricalName          string `json:"historical_name,omitempty"`
+	HistoricalNameSourceURL string `json:"historical_name_source_url,omitempty"`
+	AddressSourceURL        string `json:"address_source_url,omitempty"`
+	LocationEvidenceURL     string `json:"location_evidence_url,omitempty"`
+	LocationEvidenceKind    string `json:"location_evidence_kind,omitempty"`
 }
 
 type curatedSiteEntry struct {
@@ -47,6 +54,39 @@ func onepEvidence(id, name string, lat, lon, distance float64) CuratedSiteEviden
 
 var curatedSamuiSites = []curatedSiteEntry{
 	{
+		featureID: "samui-osm-way-291067428", osmID: "way/291067428", osmVersion: 3,
+		osmName: "Nora Chaweng", osmPurpose: "building:hotel",
+		evidence: CuratedSiteEvidence{
+			Scope: "site", Relationship: "operator_confirmed_former_site_name",
+			Name: "Best Western Chaweng Samui", Address: "162/49-50 Moo 2 Chaweng Road, Bo Phut, Koh Samui, Suratthani 84320, Thailand",
+			Category: "resort", SourceURL: "https://bwchawengsamui.com/location",
+			AddressSourceURL: "https://bwchawengsamui.com/contact",
+			Publisher:        "Best Western Chaweng Samui", License: "public factual identifiers only; no content or image license asserted",
+			CheckedAt: "2026-12-30", MappedNameStatus: "former_site_name",
+			HistoricalName: "Nora Chaweng Hotel", HistoricalNameSourceURL: "https://bwchawengsamui.com/location",
+			// The embedded map viewport is not an object pin. Do not store
+			// it as a source coordinate or claim continuity of a building.
+		},
+	},
+	{
+		featureID: "samui-osm-way-201742910", osmID: "node/1896107238", osmVersion: 3,
+		osmName: "Chinese Temple", osmPurpose: "amenity:place_of_worship",
+		evidence: CuratedSiteEvidence{
+			Scope: "site", Relationship: "reviewed_public_shrine_site",
+			Name: "ศาลเจ้าจาวเอ่งแซะแม่น้ำ", Category: "religious_site",
+			SourceURL: "https://mgronline.com/south/detail/9670000012546",
+			Publisher: "MGR Online (local interview with shrine committee)",
+			License:   "public factual identifiers only; no content or image license asserted",
+			CheckedAt: "2026-12-30", MappedNameStatus: "generic_site_descriptor",
+			LocationEvidenceURL:  "https://wanderlog.com/place/details/562395",
+			LocationEvidenceKind: "published_plus_code_pointer",
+			// The reviewed public directory's plus-code cell center falls
+			// inside the footprint. The directory links to Google, so keep
+			// only the discovery citation; no copied point, surveyed location
+			// or third-party map data is persisted.
+		},
+	},
+	{
 		featureID: "samui-osm-way-189845960", osmID: "way/189845960", osmVersion: 4,
 		osmName: "Samui Beach Resort", osmAddress: "124/11, Moo 3", osmPurpose: "building:hotel",
 		evidence: CuratedSiteEvidence{
@@ -54,7 +94,9 @@ var curatedSamuiSites = []curatedSiteEntry{
 			Name: "4U Resort Koh Samui", Address: "124/11 Moo 3, Ko Samui District, Surat Thani 84310",
 			Category: "resort", SourceURL: "https://www.4uresortsamui.com/contact/",
 			Publisher: "4U Resort Koh Samui", License: "public factual identifiers only; no content or image license asserted",
-			CheckedAt: "2026-12-30",
+			CheckedAt: "2026-12-30", MappedNameStatus: "historical_site_label",
+			HistoricalName:          "Samui Beach Resort",
+			HistoricalNameSourceURL: "https://www.oyster.com/thailand/hotels/samui-beach-resort/",
 		},
 	},
 	{
@@ -87,4 +129,15 @@ func reviewedSiteEvidence(city, id string, r OSMIdentity) *CuratedSiteEvidence {
 		}
 	}
 	return nil
+}
+
+// These explicitly reviewed anchors cannot safely authorize a new paid
+// lookup using their outdated or non-distinctive source label. Never replace
+// that label with curated site evidence as building/retrieval identity.
+func (m *Map) reviewedSiteLabelUnresolved(city, id string) bool {
+	if m == nil || city != "samui" {
+		return false
+	}
+	d, ok := m.OSMDetail(city, id)
+	return ok && d.SiteEvidence != nil && d.SiteEvidence.MappedNameStatus != ""
 }

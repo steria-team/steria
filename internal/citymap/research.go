@@ -37,9 +37,13 @@ type Detail struct {
 	PhotoStage               string                         `json:"photo_stage,omitempty"`
 	PhotoRetryAt             *time.Time                     `json:"photo_retry_at,omitempty"`
 	PhotoReason              string                         `json:"photo_reason,omitempty"`
+	PhotoFailureCode         string                         `json:"photo_failure_code,omitempty"`
+	PhotoFailureStatus       int                            `json:"photo_failure_status,omitempty"`
+	PhotoFailureAt           *time.Time                     `json:"photo_failure_at,omitempty"`
 	PhotoStatus              string                         `json:"photo_status,omitempty"`
 	ResearchAlgorithmVersion int                            `json:"research_algorithm_version,omitempty"`
 	ResearchRefreshAvailable *bool                          `json:"research_refresh_available,omitempty"`
+	ResearchBlockReason      string                         `json:"research_block_reason,omitempty"`
 	House                    any                            `json:"house,omitempty"`
 	Name                     string                         `json:"name,omitempty"`
 	Address                  string                         `json:"address,omitempty"`
@@ -119,32 +123,36 @@ type ResearchResult struct {
 	Facts          map[string]Fact
 	Photo          *LicensedPhoto
 	PhotoAttempted bool
+	PhotoFailure   PhotoFailure
 }
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
 type record struct {
-	AutoPhotoAttempt  bool              `json:"auto_photo_attempt,omitempty"`
-	Status            string            `json:"status"`
-	Stage             string            `json:"stage,omitempty"`
-	PhotoIdentity     string            `json:"photo_identity,omitempty"`
-	Photo             *LicensedPhoto    `json:"photo,omitempty"`
-	PhotoCheckedAt    time.Time         `json:"photo_checked_at,omitzero"`
-	PhotoOnly         bool              `json:"photo_only,omitempty"`
-	Refresh           bool              `json:"refresh,omitempty"`
-	AlgorithmVersion  int               `json:"research_algorithm_version,omitempty"`
-	FactClaims        map[string][]Fact `json:"fact_claims,omitempty"`
-	Info              map[string]Fact   `json:"info,omitempty"`
-	At                time.Time         `json:"at"`
-	Reason            string            `json:"reason,omitempty"`
-	AnchorVersion     int               `json:"anchor_version,omitempty"`
-	AnchorID          string            `json:"anchor_id,omitempty"`
-	ManagedAttempted  bool              `json:"managed_attempted,omitempty"`
-	ResearchAccuracy  string            `json:"research_accuracy,omitempty"`
-	ResearchAlgorithm string            `json:"research_algorithm,omitempty"`
-	TraceRunID        string            `json:"trace_run_id,omitempty"`
-	TraceCommitted    bool              `json:"trace_committed,omitempty"`
-	TraceFinishedAt   time.Time         `json:"trace_finished_at,omitzero"`
-	TraceErrorStage   string            `json:"trace_error_stage,omitempty"`
+	AutoPhotoAttempt   bool              `json:"auto_photo_attempt,omitempty"`
+	Status             string            `json:"status"`
+	Stage              string            `json:"stage,omitempty"`
+	PhotoIdentity      string            `json:"photo_identity,omitempty"`
+	Photo              *LicensedPhoto    `json:"photo,omitempty"`
+	PhotoCheckedAt     time.Time         `json:"photo_checked_at,omitzero"`
+	PhotoFailureCode   string            `json:"photo_failure_code,omitempty"`
+	PhotoFailureStatus int               `json:"photo_failure_status,omitempty"`
+	PhotoFailureAt     time.Time         `json:"photo_failure_at,omitzero"`
+	PhotoOnly          bool              `json:"photo_only,omitempty"`
+	Refresh            bool              `json:"refresh,omitempty"`
+	AlgorithmVersion   int               `json:"research_algorithm_version,omitempty"`
+	FactClaims         map[string][]Fact `json:"fact_claims,omitempty"`
+	Info               map[string]Fact   `json:"info,omitempty"`
+	At                 time.Time         `json:"at"`
+	Reason             string            `json:"reason,omitempty"`
+	AnchorVersion      int               `json:"anchor_version,omitempty"`
+	AnchorID           string            `json:"anchor_id,omitempty"`
+	ManagedAttempted   bool              `json:"managed_attempted,omitempty"`
+	ResearchAccuracy   string            `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm  string            `json:"research_algorithm,omitempty"`
+	TraceRunID         string            `json:"trace_run_id,omitempty"`
+	TraceCommitted     bool              `json:"trace_committed,omitempty"`
+	TraceFinishedAt    time.Time         `json:"trace_finished_at,omitzero"`
+	TraceErrorStage    string            `json:"trace_error_stage,omitempty"`
 
 	YandexPhotoAttempted bool `json:"yandex_photo_attempted,omitempty"`
 }
@@ -418,6 +426,16 @@ func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	if !ok {
 		return d, false
 	}
+	// Read-only capability independent of the caller's enrichment toggle.
+	// Preserve the existing job status, reason, fields and saved facts: this
+	// reports only whether a fresh paid research request may be started.
+	if m.reviewedSiteLabelUnresolved(city, id) {
+		d.ResearchBlockReason = "site_identity_label_unresolved"
+		no := false
+		d.ResearchRefreshAvailable = &no
+		d.ManagedRefreshAvailable = false
+		d.ManagedSiteAvailable = false
+	}
 	anchor, accepted := m.managedAnchor(city, id)
 	if !accepted {
 		return d, true
@@ -444,7 +462,7 @@ func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	if site.AnchorID != anchor.SourceID || site.AnchorVersion != anchor.SourceVersion {
 		site = record{}
 	}
-	d.ManagedSiteAvailable = r.pilotAvailable(city, id) && (site.Status == "" || site.Status == "failed" && r.now().Sub(site.At) >= 10*time.Minute || site.Status == "not_found" && r.now().Sub(site.At) >= 30*24*time.Hour)
+	d.ManagedSiteAvailable = d.ResearchBlockReason == "" && r.pilotAvailable(city, id) && (site.Status == "" || site.Status == "failed" && r.now().Sub(site.At) >= 10*time.Minute || site.Status == "not_found" && r.now().Sub(site.At) >= 30*24*time.Hour)
 	if site.Status == "" {
 		return d, true
 	}
@@ -517,6 +535,9 @@ func (m *Map) detailBuilding(city, id string) (Detail, bool) {
 	if m.research != nil {
 		rec := m.research.read(city, id)
 		d.Info = normalizedFacts(rec.Info)
+		if d.City == "samui" {
+			attachPhotoFailure(&d, rec)
+		}
 		d.Stage = rec.Stage
 		d.Reason = rec.Reason
 		if d.City == "samui" {
@@ -753,6 +774,18 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 	if managed && (m.research == nil || !m.research.managedEnabled) {
 		d.Reason = "managed_retrieval_disabled"
 		return d, 503, nil
+	}
+	// Exact reviewed stale/generic site labels are display evidence only.
+	// Do not start a new paid lookup for the whole building or establishment
+	// under a discredited name. Leave already accepted jobs and saved facts
+	// intact; reads still expose their existing state, with no new work.
+	if m.reviewedSiteLabelUnresolved(city, id) {
+		d, _ = responseDetail(city, id)
+		if d.Status == "researching" {
+			return d, 202, nil
+		}
+		d.Reason = "site_identity_label_unresolved"
+		return d, 200, nil
 	}
 	var anchor *OSMIdentity
 	if managed {
@@ -1013,7 +1046,14 @@ func (r *Research) run(id string, req ResearchRequest) {
 		result.Photo = nil
 		result.PhotoAttempted = false
 	}
-	rec := record{PhotoIdentity: old.PhotoIdentity, AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
+	rec := record{PhotoFailureCode: old.PhotoFailureCode, PhotoFailureStatus: old.PhotoFailureStatus, PhotoFailureAt: old.PhotoFailureAt, PhotoIdentity: old.PhotoIdentity, AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
+	if req.Scope != "site" {
+		failure := result.PhotoFailure
+		if req.PhotoOnly && err != nil && failure.Code == "" {
+			failure = PhotoFailureFor(err)
+		}
+		setPhotoFailure(&rec, failure, now)
+	}
 	// A later text refresh cannot invalidate or replace an already checked
 	// licensed photo, nor repeat a completed no-match photo lookup.
 	if old.Photo != nil && req.Scope != "site" {
