@@ -32,19 +32,25 @@ func New(index *houses.Index) http.Handler {
 			})
 			return
 		}
-		writer.Header().Set("X-Data-Attribution", "(c) how-old-is-this.house, 2024; ODbL 1.0")
-		writer.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+		attribute(writer)
 		writeJSON(writer, http.StatusOK, house)
 	})
+	mux.HandleFunc("GET /v1/house/nearby", nearby(index))
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS /v1/house/nearby", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /{$}", preflight("POST, OPTIONS"))
 
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")
 		mux.ServeHTTP(writer, request)
 	})
+}
+
+func attribute(writer http.ResponseWriter) {
+	writer.Header().Set("X-Data-Attribution", "(c) how-old-is-this.house, 2024; ODbL 1.0")
+	writer.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
 }
 
 func preflight(methods string) http.HandlerFunc {

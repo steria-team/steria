@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -23,6 +24,9 @@ type House struct {
 	Architect *string `json:"r_architect"`
 	Style     *string `json:"r_style"`
 	Years     *string `json:"r_years_string"`
+	// Centre of the building outline; nil when the dataset has none.
+	Lat *float64 `json:"lat"`
+	Lon *float64 `json:"lon"`
 }
 
 type entry struct {
@@ -31,7 +35,8 @@ type entry struct {
 }
 
 type Index struct {
-	byWord map[string][]*entry
+	byWord  map[string][]*entry
+	entries []*entry
 }
 
 func Load() (*Index, error) {
@@ -69,7 +74,9 @@ func readIndex(source io.Reader) (*Index, error) {
 		item := &entry{parsed, House{
 			Address: row[0], Name: row[1], Architect: optional(row[2]),
 			Style: optional(row[3]), Years: optional(row[4]),
+			Lat: coordinate(row[5]), Lon: coordinate(row[6]),
 		}}
+		index.entries = append(index.entries, item)
 		for _, word := range parsed.street {
 			index.byWord[word] = append(index.byWord[word], item)
 		}
@@ -87,20 +94,36 @@ func optional(value string) *string {
 	return &value
 }
 
+func coordinate(value string) *float64 {
+	number, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return nil
+	}
+	return &number
+}
+
 func (index *Index) Find(text string) (House, bool) {
-	house, found := index.find(text, text)
-	if !found {
+	item := index.findEntry(text)
+	if item == nil {
+		return House{}, false
+	}
+	return item.house, true
+}
+
+func (index *Index) findEntry(text string) *entry {
+	item := index.find(text, text)
+	if item == nil {
 		if normalized := normalizeText(text); normalized != text {
 			return index.find(normalized, text)
 		}
 	}
-	return house, found
+	return item
 }
 
-func (index *Index) find(text, original string) (House, bool) {
+func (index *Index) find(text, original string) *entry {
 	query, ok := parse(text)
 	if !ok {
-		return House{}, false
+		return nil
 	}
 	candidates := index.byWord[query.street[0]]
 	for _, word := range query.street[1:] {
@@ -117,9 +140,9 @@ func (index *Index) find(text, original string) (House, bool) {
 		best, ambiguous = selectHouse(original, query, candidates)
 	}
 	if best == nil || ambiguous {
-		return House{}, false
+		return nil
 	}
-	return best.house, true
+	return best
 }
 
 func selectHouse(text string, query address, candidates []*entry) (*entry, bool) {

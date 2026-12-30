@@ -49,12 +49,12 @@ func TestHouse(test *testing.T) {
 	}
 	checkJSON(test, get("проспект Медиков10 к2"), 200, `{
 		"r_adress":"проспект Медиков10 к2","r_name":"","r_years_string":"2015",
-		"r_architect":null,"r_style":null
+		"r_architect":null,"r_style":null,"lat":59.974136,"lon":30.314848
 	}`)
 	checkJSON(test, get("Каменноостровский проспект, дом 59"), 200, `{
 		"r_adress":"197022, г.Санкт-Петербург, Каменноостровский проспект, дом 59, литера А",
 		"r_name":"Доходный дом И. Д. Агафонова","r_years_string":"1908-1909",
-		"r_architect":"Мульханов П. М.","r_style":"Модерн"
+		"r_architect":"Мульханов П. М.","r_style":"Модерн","lat":59.972496,"lon":30.306528
 	}`)
 	checkJSON(test, request(handler, "GET", "/v1/house", ""), 400, `{
 		"message":{"address":"Missing required parameter in the JSON body or the post body or the query string"}
@@ -136,6 +136,8 @@ func TestRoutes(test *testing.T) {
 		{"POST", "/v1/house", 405},
 		{"GET", "/v1/house", 400},
 		{"OPTIONS", "/v1/house", 204},
+		{"GET", "/v1/house/nearby", 400},
+		{"OPTIONS", "/v1/house/nearby", 204},
 		{"OPTIONS", "/", 204},
 	} {
 		response := request(handler, route.method, route.path, "")
