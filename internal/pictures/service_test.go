@@ -120,7 +120,7 @@ func TestService(test *testing.T) {
 		test.Errorf("unexpected statistics %+v", stats)
 	}
 	if costs := stats.Costs; costs.Spent <= paintCost || costs.Since == "" ||
-		len(costs.Notes) == 0 || costs.Notes[len(costs.Notes)-1].Problems[0] != "рисунок не получился: busy" {
+		len(costs.Notes) == 0 || costs.Notes[len(costs.Notes)-1].Problems[0] != "painting: other" {
 		test.Errorf("unexpected costs %+v", costs)
 	}
 	if service.Stats(false).Costs != nil {
@@ -172,8 +172,8 @@ func TestServiceWhenThePainterRefuses(test *testing.T) {
 			if err != nil || story.Unique != item.unique || story.Prompt != paintPrompt(Cities["spb"], building, item.scene) {
 				test.Errorf("unexpected story %+v, %v", story, err)
 			}
-			if notes := service.Stats(true).Costs.Notes; len(notes) != 1 || !strings.Contains(strings.Join(notes[0].Problems, "\n"), "Крест на башне") {
-				test.Errorf("the owner does not see the refused prompt: %+v", notes)
+			if notes := service.Stats(true).Costs.Notes; len(notes) != 1 || !strings.Contains(strings.Join(notes[0].Problems, "\n"), "painting: refused") || strings.Contains(strings.Join(notes[0].Problems, "\n"), "Крест на башне") {
+				test.Errorf("the owner must see a refusal category without the raw prompt: %+v", notes)
 			}
 		})
 	}

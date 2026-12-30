@@ -1,0 +1,228 @@
+package pictures
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+const maxProblems = 5000
+const problemRetention = 90 * 24 * time.Hour
+
+// Problem groups repeated occurrences by house, algorithm revision, stage,
+// category and outcome; its fields never contain provider payloads or prompts.
+type Problem struct {
+	HouseID   string    `json:"house_id"`
+	Algorithm string    `json:"algorithm"`
+	Edition   string    `json:"edition"`
+	Stage     string    `json:"stage"`
+	Category  string    `json:"category"`
+	Status    string    `json:"status"`
+	FirstAt   time.Time `json:"first_at"`
+	LastAt    time.Time `json:"last_at"`
+	Count     int       `json:"count"`
+}
+
+type ProblemFilter struct {
+	Algorithm, Status string
+	From              time.Time
+	Offset, Limit     int
+}
+
+type ProblemPage struct {
+	Problems   []Problem `json:"problems"`
+	Total      int       `json:"total"`
+	NextOffset *int      `json:"next_offset,omitempty"`
+}
+
+type diagnostic struct{ stage, category string }
+
+func category(err error) string {
+	if err == nil {
+		return "unknown"
+	}
+	if errors.Is(err, errInvalidAnswer) {
+		return "invalid_response"
+	}
+	if errors.Is(err, ErrRefused) {
+		return "refused"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "cancelled"
+	}
+	var status *statusError
+	if errors.As(err, &status) {
+		switch {
+		case status.code == 401 || status.code == 403:
+			return "provider_auth"
+		case status.code == 429:
+			return "rate_limited"
+		case status.code >= 500:
+			return "provider_unavailable"
+		default:
+			return "provider_request"
+		}
+	}
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		return "invalid_response"
+	}
+	var path *fs.PathError
+	if errors.As(err, &path) {
+		return "storage"
+	}
+	var network net.Error
+	if errors.As(err, &network) {
+		if network.Timeout() {
+			return "timeout"
+		}
+		return "network"
+	}
+	return "other"
+}
+
+// noteDiagnostic accepts only stages derived from our own call sites.
+// Text from providers is deliberately not retained.
+func noteDiagnostic(what string, err error) diagnostic {
+	result := diagnostic{category: category(err)}
+	switch {
+	case what == "поиск фото" || what == "бета: поиск фото":
+		result.stage = "searching"
+	case strings.HasPrefix(what, "загрузка фото") || what == "бета: загрузка фото":
+		result.stage = "photo_loading"
+		if result.category == "other" {
+			result.category = "photos_unavailable"
+		}
+	case strings.HasPrefix(what, "изучение фото"):
+		result.stage = "studying"
+		if result.category == "other" {
+			result.category = "invalid_or_unusable_response"
+		}
+	case what == "ревью по фото" || what == "ревью промпта" || what == "нейтральное описание":
+		result.stage = "reviewing"
+	case strings.HasPrefix(what, "художник отказался"):
+		result.stage = "painting"
+	default:
+		result.stage = "unknown"
+	}
+	return result
+}
+
+func (service *Service) problemsPath() string {
+	return filepath.Join(service.dir, "generation-problems.db")
+}
+
+func (service *Service) loadProblems() ([]Problem, error) {
+	raw, err := os.ReadFile(service.problemsPath())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var data []Problem
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func trimProblems(data []Problem, now time.Time) []Problem {
+	cutoff := now.Add(-problemRetention)
+	data = slices.DeleteFunc(data, func(p Problem) bool { return p.LastAt.Before(cutoff) })
+	slices.SortStableFunc(data, func(a, b Problem) int { return b.LastAt.Compare(a.LastAt) })
+	return data[:min(len(data), maxProblems)]
+}
+
+// recordProblems runs under the service mutex. Only sanitized fields go to
+// this independent atomically replaced journal, which Reset never deletes.
+func (service *Service) recordProblems(id string, diagnostics []diagnostic, status string) error {
+	now := service.now().UTC()
+	data := trimProblems(slices.Clone(service.problems), now)
+	algorithm, edition := "classic", Edition
+	if strings.HasSuffix(id, betaSuffix) {
+		algorithm, edition = "beta", BetaEdition
+	}
+	houseID := strings.TrimSuffix(id, betaSuffix)
+	for _, item := range diagnostics {
+		pos := slices.IndexFunc(data, func(p Problem) bool {
+			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status
+		})
+		if pos >= 0 {
+			data[pos].Count++
+			data[pos].LastAt = now
+		} else {
+			data = append(data, Problem{HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, FirstAt: now, LastAt: now, Count: 1})
+		}
+	}
+	data = trimProblems(data, now)
+	raw, err := json.Marshal(data)
+	if err == nil {
+		err = service.writeProblems(raw)
+	}
+	service.problems = data
+	return err
+}
+
+func (service *Service) Problems(filter ProblemFilter) ProblemPage {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	data := trimProblems(slices.Clone(service.problems), service.now().UTC())
+	matched := make([]Problem, 0)
+	for _, item := range data {
+		if filter.Algorithm != "" && filter.Algorithm != item.Algorithm || filter.Status != "" && filter.Status != item.Status || !filter.From.IsZero() && item.LastAt.Before(filter.From) {
+			continue
+		}
+		matched = append(matched, item)
+	}
+	limit := filter.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 100
+	}
+	start := min(max(0, filter.Offset), len(matched))
+	end := min(start+limit, len(matched))
+	result := ProblemPage{Problems: matched[start:end], Total: len(matched)}
+	if end < len(matched) {
+		result.NextOffset = &end
+	}
+	return result
+}
+
+// writeProblems makes the new journal durable before atomically replacing the old snapshot.
+func (service *Service) writeProblems(raw []byte) error {
+	tmp, err := os.CreateTemp(service.dir, ".problems-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(raw); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), service.problemsPath()); err != nil {
+		return err
+	}
+	dir, err := os.Open(service.dir)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
+}

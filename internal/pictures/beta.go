@@ -80,6 +80,7 @@ func lookBeta(ctx context.Context, studio *job, load photoLoader, city City, hou
 	}
 	photos, files, err := loadPhotos(ctx, load, candidates)
 	if err != nil {
+		studio.note("бета: загрузка фото", err)
 		if searchErr != nil {
 			return Facts{}, searchErr
 		}

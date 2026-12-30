@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -57,13 +58,14 @@ type Service struct {
 	slots        chan struct{}
 	now          func() time.Time
 
-	mutex   sync.Mutex
-	drawing map[string]Stage
-	failed  map[string]time.Time
-	day     string
-	started int
-	ledger  ledger
-	queue   queue
+	mutex    sync.Mutex
+	drawing  map[string]Stage
+	failed   map[string]time.Time
+	day      string
+	started  int
+	ledger   ledger
+	problems []Problem
+	queue    queue
 }
 
 // record is kept next to the picture and tells what it is based on.
@@ -125,6 +127,15 @@ func NewService(dir string, city City, studio Studio, perDay int) (*Service, err
 		}
 	}
 	service.ledger, service.queue = service.loadLedger(), service.loadQueue()
+	service.problems, err = service.loadProblems()
+	if err != nil {
+		return nil, fmt.Errorf("generation problems journal: %w", err)
+	}
+	if len(service.problems) > 0 {
+		if err := service.recordProblems("", nil, ""); err != nil {
+			return nil, fmt.Errorf("generation problems journal: %w", err)
+		}
+	}
 	return service, nil
 }
 
@@ -299,20 +310,49 @@ func (service *Service) story(id string) (*Story, error) {
 func (service *Service) run(id string, house houses.House, known *record) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), drawTimeout)
-	job := &job{Studio: service.studio}
+	job := &job{Studio: service.studio, safeNotes: true}
 	drawn, err := service.draw(ctx, job, id, house, known)
 	cancel()
 	<-service.slots
 	if err != nil {
-		log.Printf("picture of %s: %v", house.Address, err)
+		log.Printf("picture %s: %s", id, category(err))
 	}
 
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
+	lastStage := service.drawing[id]
 	delete(service.drawing, id)
 	delete(service.failed, id)
 	if err != nil {
 		service.failed[id] = service.now()
+	}
+	status := "recovered"
+	if err != nil {
+		status = "failed"
+		terminal := diagnostic{stage: string(lastStage), category: category(err)}
+		if job.terminalStage != "" {
+			terminal.stage = job.terminalStage
+			if terminal.category == "other" && (terminal.stage == "image_decode" || terminal.stage == "storage") {
+				terminal.category = terminal.stage
+			}
+		}
+		if !slices.Contains(job.diagnostics, terminal) {
+			job.diagnostics = append(job.diagnostics, terminal)
+		}
+	} else if !drawn {
+		status = "unknown"
+		job.diagnostics = append(job.diagnostics, diagnostic{stage: string(lastStage), category: "insufficient_evidence"})
+	}
+	if len(job.diagnostics) > 0 {
+		if problemErr := service.recordProblems(id, job.diagnostics, status); problemErr != nil {
+			log.Print("generation problems journal: could not write")
+		}
+	}
+	// Preserve the legacy statistics surface but store no raw provider or prompt text.
+	job.safeNotes = true
+	job.problems = nil
+	for _, item := range job.diagnostics {
+		job.problems = append(job.problems, item.stage+": "+item.category)
 	}
 	service.settle(house.Address, job, drawn, err)
 	service.done(id)
@@ -347,6 +387,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		}
 		// Kept even if the painting fails, so that the search is paid for once.
 		if err := service.remember(id, known); err != nil {
+			job.terminalStage = "storage"
 			return false, err
 		}
 	}
@@ -365,10 +406,12 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 	if err != nil {
 		return false, err
 	}
+	job.terminalStage = "image_decode"
 	picture, err := toJPEG(painted)
 	if err != nil {
 		return false, err
 	}
+	job.terminalStage = "storage"
 	// A reset may have removed it in the meantime.
 	if err := service.remember(id, known); err != nil {
 		return false, err
