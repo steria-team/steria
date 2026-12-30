@@ -246,3 +246,20 @@ func TestWikipediaRobotsMainspaceAndLocalizedURLs(t *testing.T) {
 		}
 	}
 }
+
+func TestRobotsLeadingUTF8BOM(t *testing.T) {
+	const policy = "\uFEFF# robots fixture\nUser-agent: OtherBot\nDisallow: /\n\nUser-agent: *\nDisallow: /w/\nDisallow: /wiki/Special:*\nDisallow: /*?*\n"
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{{"/wiki/Wat_Lamai", true}, {"/wiki/Special:Search", false}, {"/w/index.php", false}} {
+		if got := robotsAllows(policy, tc.path); got != tc.want {
+			t.Fatal(tc, got)
+		}
+	}
+	// A BOM is permitted only at the beginning of the file, not embedded in
+	// a directive or after a preceding line. Malformed content fails closed.
+	if robotsAllows("# comment\n\uFEFFUser-agent: *\nDisallow:", "/wiki/Wat_Lamai") {
+		t.Fatal("embedded BOM accepted")
+	}
+}
