@@ -8,6 +8,8 @@ RUN CGO_ENABLED=0 go build -trimpath \
     -o /steria .
 
 FROM scratch
+# Needed to load photos over HTTPS.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /steria /steria
 USER 65532:65532
 EXPOSE 5000

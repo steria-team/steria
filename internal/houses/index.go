@@ -27,6 +27,8 @@ type House struct {
 	// Centre of the building outline; nil when the dataset has none.
 	Lat *float64 `json:"lat"`
 	Lon *float64 `json:"lon"`
+	// Left out when no free photo of the house is known.
+	Photo *Photo `json:"photo,omitempty"`
 }
 
 type entry struct {
@@ -38,6 +40,7 @@ type Index struct {
 	byWord  map[string][]*entry
 	entries []*entry
 	suggest suggester
+	photos  map[string]*Photo
 }
 
 func Load() (*Index, error) {
@@ -46,10 +49,14 @@ func Load() (*Index, error) {
 		return nil, err
 	}
 	defer stream.Close()
-	return readIndex(stream)
+	photos, err := loadPhotos()
+	if err != nil {
+		return nil, err
+	}
+	return readIndex(stream, photos)
 }
 
-func readIndex(source io.Reader) (*Index, error) {
+func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 	reader := csv.NewReader(source)
 	reader.ReuseRecord = true
 	header, err := reader.Read()
@@ -59,7 +66,10 @@ func readIndex(source io.Reader) (*Index, error) {
 	if !slices.Equal(header, []string{"r_adress", "r_name", "r_architect", "r_style", "r_years_string", "lat", "lon"}) {
 		return nil, errors.New("unexpected house dataset columns")
 	}
-	index := &Index{byWord: make(map[string][]*entry)}
+	index := &Index{byWord: make(map[string][]*entry), photos: make(map[string]*Photo, len(photos))}
+	for _, photo := range photos {
+		index.photos[photo.ID] = photo
+	}
 	for {
 		row, err := reader.Read()
 		if err == io.EOF {
@@ -76,6 +86,7 @@ func readIndex(source io.Reader) (*Index, error) {
 			Address: row[0], Name: row[1], Architect: optional(row[2]),
 			Style: optional(row[3]), Years: optional(row[4]),
 			Lat: coordinate(row[5]), Lon: coordinate(row[6]),
+			Photo: photos[photoKey(row[0], row[5], row[6])],
 		}}
 		index.entries = append(index.entries, item)
 		for _, word := range parsed.street {
@@ -102,6 +113,12 @@ func coordinate(value string) *float64 {
 		return nil
 	}
 	return &number
+}
+
+// Photo returns the photo with the given ID.
+func (index *Index) Photo(id string) (*Photo, bool) {
+	photo, ok := index.photos[id]
+	return photo, ok
 }
 
 func (index *Index) Find(text string) (House, bool) {

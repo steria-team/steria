@@ -1,0 +1,184 @@
+package httpapi
+
+import (
+	"container/list"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/steria-team/steria/internal/houses"
+)
+
+const (
+	photoCacheBytes = 64 << 20
+	photoMaxBytes   = 4 << 20
+	// How many photos to load from Wikimedia at a time.
+	photoLoads   = 3
+	photoTimeout = 12 * time.Second
+	// Generic on purpose: names neither the project nor its owner.
+	photoUserAgent = "building-photo-proxy/1.0"
+)
+
+type photoFile struct {
+	id, contentType string
+	body            []byte
+}
+
+// photoProxy serves photos from Wikimedia Commons, which often refuses the
+// requests of browsers and apps. It only loads the photos of known houses.
+type photoProxy struct {
+	find   func(id string) (*houses.Photo, bool)
+	client *http.Client
+	slots  chan struct{}
+	limit  int
+
+	mutex   sync.Mutex
+	size    int
+	files   map[string]*list.Element
+	recent  *list.List // of *photoFile, the last used first
+	loading map[string]*photoLoad
+}
+
+type photoLoad struct {
+	done chan struct{}
+	file *photoFile
+	err  error
+}
+
+func newPhotoProxy(find func(id string) (*houses.Photo, bool)) *photoProxy {
+	return &photoProxy{
+		find:    find,
+		client:  &http.Client{},
+		slots:   make(chan struct{}, photoLoads),
+		limit:   photoCacheBytes,
+		files:   map[string]*list.Element{},
+		recent:  list.New(),
+		loading: map[string]*photoLoad{},
+	}
+}
+
+func (proxy *photoProxy) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	photo, ok := proxy.find(request.PathValue("id"))
+	if !ok {
+		writeError(writer, http.StatusNotFound, "No such photo")
+		return
+	}
+	file, err := proxy.get(request.Context(), photo)
+	if err != nil {
+		if request.Context().Err() == nil {
+			log.Printf("photo %s: %v", photo.Page, err)
+		}
+		writer.Header().Set("Cache-Control", "no-store")
+		writeError(writer, http.StatusBadGateway, "Could not load the photo")
+		return
+	}
+	header := writer.Header()
+	header.Set("Content-Type", file.contentType)
+	header.Set("Content-Length", strconv.Itoa(len(file.body)))
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("Link", "<"+photo.Page+`>; rel="license"`)
+	// The ID changes together with the photo.
+	header.Set("Cache-Control", "public, max-age=2592000, immutable")
+	writer.Write(file.body)
+}
+
+// get returns the photo from memory or loads it, once for all who wait for it.
+func (proxy *photoProxy) get(ctx context.Context, photo *houses.Photo) (*photoFile, error) {
+	proxy.mutex.Lock()
+	if element, ok := proxy.files[photo.ID]; ok {
+		proxy.recent.MoveToFront(element)
+		proxy.mutex.Unlock()
+		return element.Value.(*photoFile), nil
+	}
+	load, ok := proxy.loading[photo.ID]
+	if !ok {
+		load = &photoLoad{done: make(chan struct{})}
+		proxy.loading[photo.ID] = load
+		// Goes on without the first visitor: others may wait for it too.
+		go proxy.run(load, photo)
+	}
+	proxy.mutex.Unlock()
+	select {
+	case <-load.done:
+		return load.file, load.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (proxy *photoProxy) run(load *photoLoad, photo *houses.Photo) {
+	ctx, cancel := context.WithTimeout(context.Background(), photoTimeout)
+	defer cancel()
+	load.file, load.err = proxy.fetch(ctx, photo)
+
+	proxy.mutex.Lock()
+	defer proxy.mutex.Unlock()
+	delete(proxy.loading, photo.ID)
+	if load.err == nil {
+		proxy.files[photo.ID] = proxy.recent.PushFront(load.file)
+		proxy.size += len(load.file.body)
+		for proxy.size > proxy.limit {
+			oldest := proxy.recent.Remove(proxy.recent.Back()).(*photoFile)
+			delete(proxy.files, oldest.id)
+			proxy.size -= len(oldest.body)
+		}
+	}
+	close(load.done)
+}
+
+// fetch loads the photo and, when asked to come back in a moment, does so once.
+func (proxy *photoProxy) fetch(ctx context.Context, photo *houses.Photo) (*photoFile, error) {
+	select {
+	case proxy.slots <- struct{}{}:
+		defer func() { <-proxy.slots }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	file, wait, err := proxy.request(ctx, photo)
+	if err == nil || wait <= 0 || wait > 5*time.Second {
+		return file, err
+	}
+	select {
+	case <-time.After(wait):
+	case <-ctx.Done():
+		return nil, err
+	}
+	file, _, err = proxy.request(ctx, photo)
+	return file, err
+}
+
+func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*photoFile, time.Duration, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, photo.Source, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	request.Header.Set("User-Agent", photoUserAgent)
+	response, err := proxy.client.Do(request)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		seconds, _ := strconv.Atoi(response.Header.Get("Retry-After"))
+		return nil, time.Duration(seconds) * time.Second, fmt.Errorf("status %d", response.StatusCode)
+	}
+	contentType := response.Header.Get("Content-Type")
+	if !strings.HasPrefix(contentType, "image/") {
+		return nil, 0, fmt.Errorf("not an image: %q", contentType)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, photoMaxBytes+1))
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(body) > photoMaxBytes {
+		return nil, 0, errors.New("photo is too large")
+	}
+	return &photoFile{photo.ID, contentType, body}, 0, nil
+}
