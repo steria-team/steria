@@ -46,6 +46,8 @@ type Index struct {
 	suggest suggester
 	photos  map[string]*Photo
 	byID    map[string]*entry
+	// By architectKey.
+	byArchitect map[string][]*entry
 }
 
 func Load() (*Index, error) {
@@ -71,7 +73,7 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 	if !slices.Equal(header, []string{"r_adress", "r_name", "r_architect", "r_style", "r_years_string", "lat", "lon"}) {
 		return nil, errors.New("unexpected house dataset columns")
 	}
-	index := &Index{byWord: make(map[string][]*entry), photos: make(map[string]*Photo, len(photos)), byID: make(map[string]*entry)}
+	index := &Index{byWord: make(map[string][]*entry), photos: make(map[string]*Photo, len(photos)), byID: make(map[string]*entry), byArchitect: make(map[string][]*entry)}
 	for _, photo := range photos {
 		index.photos[photo.ID] = photo
 	}
@@ -94,6 +96,7 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 			Photo: photos[photoKey(row[0], row[5], row[6])],
 		}}
 		index.entries = append(index.entries, item)
+		index.addArchitects(item)
 		if id := item.house.ID(); index.byID[id] == nil {
 			index.byID[id] = item
 		}
