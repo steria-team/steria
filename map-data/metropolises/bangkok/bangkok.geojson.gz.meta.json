@@ -1,0 +1,40 @@
+{
+  "replication": {
+    "osmosis_replication_timestamp": "2026-12-26T00:00:00Z",
+    "osmosis_replication_sequence_number": "",
+    "osmosis_replication_base_url": ""
+  },
+  "source_md5": "af39e66be7462cd5b6389858283f8f48",
+  "region": "bangkok",
+  "snapshot_date": "2026-12-26",
+  "download_url": "https://download.bbbike.org/osm/bbbike/Bangkok/Bangkok.osm.pbf",
+  "source_bytes": 43696284,
+  "attribution": "© OpenStreetMap contributors; source extract processed by BBBike",
+  "license": "ODbL-1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "mask_id": "osm:bangkok:historic-river-core",
+  "mask_retrieved_at": "2026-12-26T00:00:00Z",
+  "mask_bbox_wgs84": [
+    100.4616116,
+    13.7051524,
+    100.5444745,
+    13.7728868
+  ],
+  "filter": "point on source footprint within exact mask; full source shape retained",
+  "output_sha256": "004e6956d390ad69c96b1e9bd6de5b9b5279ac670b09d2c33d9ec3130ad80f4b",
+  "uncompressed_sha256": "edf8ffe0c066b7ea45f4f01a5afe669d3a82ee74ee88af74d0fa85f2b04ab4f1",
+  "counts": {
+    "country_building_areas_seen": 497592,
+    "bbox_candidates": 48437,
+    "outside_mask": 27634,
+    "partly_outside_mask": 17,
+    "features": 20803,
+    "named": 1386,
+    "addressed": 3853,
+    "housenumber": 2292,
+    "wikidata": 24,
+    "architect": 0,
+    "start_date": 0
+  },
+  "output_bytes": 1063680
+}

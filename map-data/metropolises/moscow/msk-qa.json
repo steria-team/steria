@@ -1,0 +1,107 @@
+{
+  "geometry": {
+    "features": 290204,
+    "named": 9091,
+    "addressed": 156363
+  },
+  "historical_matched": 41248,
+  "historical_ids_unique": true,
+  "source_ids_unique": true,
+  "valid_mask": true,
+  "geometry_validated": true,
+  "examples": [
+    {
+      "feature_id": "msk-osm-relation-11214113",
+      "iou": 0.953652,
+      "match": "exact_address_geometry",
+      "r_adress": "Попов проезд, дом 4",
+      "r_architect": "С.Б. Ткаченко, С.А. Ануфриев, Г.В. Николашина, С.Я. Белянина, Е. Капалина, Е. Маруха",
+      "r_name": "ЖК \"Солнечная арка\"",
+      "r_style": "Рациональный контекстуализм",
+      "r_year_int": 2009,
+      "r_years_string": "строение 2009 года",
+      "source_fid": 3019420,
+      "year_precision": "approximate_or_sentinel"
+    },
+    {
+      "feature_id": "msk-osm-relation-11352001",
+      "iou": 0.832059,
+      "match": "exact_address_geometry",
+      "r_adress": "Новая Басманная улица, дом 9",
+      "r_architect": "Казаков, Матвей Фёдорович",
+      "r_years_string": "конец XVIII в., арх. М. Ф.Казаков",
+      "source_fid": 3019761,
+      "year_precision": "approximate_or_sentinel"
+    },
+    {
+      "feature_id": "msk-osm-relation-11871339",
+      "iou": 0.796383,
+      "match": "exact_address_geometry",
+      "r_adress": "Комсомольская площадь, дом 6",
+      "r_architect": "Александр Рочегов, Олег Гридасов",
+      "r_year_int": 1984,
+      "r_years_string": "1984",
+      "source_fid": 3021295,
+      "year_precision": "source_text"
+    },
+    {
+      "feature_id": "msk-osm-relation-12271607",
+      "iou": 0.741266,
+      "match": "exact_address_geometry",
+      "r_adress": "Делегатская улица, дом 3, строение 1",
+      "r_architect": "В.Г. Гельфрейх, В.Я. Кабанов",
+      "r_name": "Административное здание Совмина РСФСР, 1950-1953 гг. (бывш. Особняк графа Остермана)",
+      "r_style": "Классицизм",
+      "r_year_int": 1953,
+      "r_years_string": "конец 18в., 19в., 1950-1953 гг.",
+      "source_fid": 3098853,
+      "year_precision": "approximate_or_sentinel"
+    },
+    {
+      "feature_id": "msk-osm-relation-1252758",
+      "iou": 0.927083,
+      "match": "exact_address_geometry",
+      "r_adress": "улица Правды, дом 24, строение 2",
+      "r_architect": "Пантелеймон Александрович Голосов",
+      "r_name": "Комбинат газеты «Правда»",
+      "r_style": "конструктивизм",
+      "r_year_int": 1933,
+      "r_years_string": "1933",
+      "source_fid": 2968811,
+      "year_precision": "source_text"
+    },
+    {
+      "feature_id": "msk-osm-relation-12550190",
+      "iou": 0.74934,
+      "match": "exact_address_geometry",
+      "r_adress": "Гончарная улица, дом 35/5, строение 1",
+      "r_architect": "Адамович, Владимир Дмитриевич",
+      "r_years_string": "XIX в.",
+      "source_fid": 3018512,
+      "year_precision": "approximate_or_sentinel"
+    },
+    {
+      "feature_id": "msk-osm-relation-1266607",
+      "iou": 0.741895,
+      "match": "exact_address_geometry",
+      "r_adress": "Большой Черкасский переулок, дом 6/7, строение 1",
+      "r_architect": "Фёдор Осипович Шехтель",
+      "r_style": "модерн",
+      "r_year_int": 1899,
+      "r_years_string": "1899 г.",
+      "source_fid": 3016569,
+      "year_precision": "approximate_or_sentinel"
+    },
+    {
+      "feature_id": "msk-osm-relation-1275698",
+      "iou": 0.699213,
+      "match": "exact_address_geometry",
+      "r_adress": "Ленинградский проспект, дом 32/2",
+      "r_architect": "Эрихсон, Адольф Эрнестович",
+      "r_year_int": 1949,
+      "r_years_string": "XIX в., 1910-е гг., 1930-е гг., 1949 г., 1941 г., 1969 г.",
+      "source_fid": 3015942,
+      "year_precision": "approximate_or_sentinel"
+    }
+  ]
+}

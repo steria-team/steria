@@ -154,17 +154,19 @@ func (m *Map) EnableOSMEnrichment(dir string) error {
 			identity.Reason = "private_or_residential"
 		case ambiguous[id] || len(pois) != 1:
 			identity.Reason = "ambiguous_poi"
+		case !publicOSMName(pois[0].Name):
+			identity.Reason = "anonymous_building_label"
 		case !compatibleOSMBuilding(typ, pois[0].Kind):
 			identity.Reason = "incompatible_building_type"
 		default:
 			poi := pois[0]
-			if f.Properties.Name != "" && !osmNameMatches(f.Properties.Name, poi) {
+			if publicOSMName(f.Properties.Name) && !osmNameMatches(f.Properties.Name, poi) {
 				identity.Reason = "name_conflict"
 			} else if osmAddressConflict(f.Properties.Address, poi.Address) {
 				identity.Reason = "address_conflict"
 			} else {
 				identity.Name, identity.Address, identity.Locality = poi.Name, poi.Address, poi.Locality
-				identity.Aliases = append([]string(nil), poi.Aliases...)
+				identity.Aliases = publicOSMAliases(poi.Aliases)
 				identity.SourceID, identity.SourceURL, identity.SourceVersion = poi.SourceID, "https://www.openstreetmap.org/"+poi.SourceID, poi.SourceVersion
 				identity.Purpose = poi.Kind
 				identity.Decision = "accepted"
@@ -195,6 +197,14 @@ func (m *Map) EnableOSMEnrichment(dir string) error {
 		if f == nil || !publicOSMBuilding(typ) || !validOSMBuildingMeta(f, meta) {
 			return errors.New("invalid explicit OSM building metadata")
 		}
+		if !publicOSMName(meta.Name) {
+			// Keep any independently named public POI as a site, but never
+			// turn the building's anonymous label into a public identity.
+			if _, ok := results.results[id]; !ok {
+				results.results[id] = OSMIdentity{Snapshot: sidecar.Snapshot, Provenance: "osm", BuildingType: typ, Purpose: "building:" + typ, Decision: "rejected", Scope: "site", Reason: "anonymous_building_label"}
+			}
+			continue
+		}
 		if !m.uniqueFeature(f) {
 			continue
 		}
@@ -207,7 +217,7 @@ func (m *Map) EnableOSMEnrichment(dir string) error {
 		if slices.Contains([]string{"hotel", "temple", "school", "public", "sports_centre"}, typ) {
 			scope = "site"
 		}
-		results.results[id] = OSMIdentity{Name: meta.Name, Aliases: append([]string(nil), meta.Aliases...), Address: meta.Address, Locality: meta.Locality,
+		results.results[id] = OSMIdentity{Name: meta.Name, Aliases: publicOSMAliases(meta.Aliases), Address: meta.Address, Locality: meta.Locality,
 			Scope: scope, Decision: "accepted", SourceID: meta.SourceID, SourceURL: f.Properties.SourceURL, SourceVersion: meta.SourceVersion, BuildingType: typ, Purpose: "building:" + typ,
 			Snapshot: sidecar.Snapshot, Provenance: "osm", Reason: "explicit_named_public_footprint"}
 	}
@@ -391,12 +401,18 @@ func osmFootprints(idx *cityIndex, x, y float64) ([]*Feature, error) {
 }
 
 func (m *Map) OSMEnabled() bool { return m != nil && m.osm != nil }
+func (m *Map) OSMEnabledForCity(city string) bool {
+	if city == "bangkok" {
+		return m != nil && m.metro[city] != nil
+	}
+	return city == "samui" && m.OSMEnabled()
+}
 
 // OSMIdentity is used by the optional retrieval adapter. A rejected candidate
 // is never promoted to a research anchor.
 func (m *Map) OSMIdentity(city, id string) (*OSMIdentity, bool) {
 	result, ok := m.OSMDetail(city, id)
-	if !ok || result.Decision != "accepted" {
+	if !ok || result.Decision != "accepted" || city == "samui" && !publicOSMName(result.Name) {
 		return nil, false
 	}
 	return &result, true
@@ -404,6 +420,20 @@ func (m *Map) OSMIdentity(city, id string) (*OSMIdentity, bool) {
 
 // OSMDetail is read-only and returns no candidate name on rejected matches.
 func (m *Map) OSMDetail(city, id string) (OSMIdentity, bool) {
+	if city == "bangkok" {
+		d := m.metro[city]
+		if d == nil {
+			return OSMIdentity{}, false
+		}
+		f, ok := d.byID(id)
+		if !ok {
+			return OSMIdentity{}, false
+		}
+		if f.Properties.SiteIdentity != nil {
+			return *f.Properties.SiteIdentity, true
+		}
+		return OSMIdentity{Scope: "site", Decision: "rejected", Snapshot: d.manifest.Snapshot, Provenance: "osm", Reason: "no_unique_public_poi"}, true
+	}
 	if !m.OSMEnabled() || city != "samui" {
 		return OSMIdentity{}, false
 	}
@@ -411,6 +441,9 @@ func (m *Map) OSMDetail(city, id string) (OSMIdentity, bool) {
 		return OSMIdentity{}, false
 	}
 	if result, ok := m.osm.results[id]; ok {
+		if result.Decision == "accepted" && !publicOSMName(result.Name) {
+			return OSMIdentity{Snapshot: result.Snapshot, Provenance: "osm", Scope: "site", Decision: "rejected", BuildingType: result.BuildingType, Reason: "anonymous_building_label"}, true
+		}
 		result.Aliases = append([]string(nil), result.Aliases...)
 		return result, true
 	}
@@ -427,6 +460,9 @@ type OSMSearchResult struct {
 }
 
 func (m *Map) OSMSearch(city, q string, limit int) []OSMSearchResult {
+	if city == "bangkok" && m.metro[city] != nil {
+		return m.metro[city].siteSearch(q, limit)
+	}
 	out := []OSMSearchResult{}
 	if !m.OSMEnabled() || city != "samui" || utf8.RuneCountInString(strings.TrimSpace(q)) < 2 {
 		return out
@@ -441,7 +477,7 @@ func (m *Map) OSMSearch(city, q string, limit int) []OSMSearchResult {
 	}
 	var candidates []ranked
 	for id, x := range m.osm.results {
-		if x.Decision != "accepted" {
+		if x.Decision != "accepted" || !publicOSMName(x.Name) {
 			continue
 		}
 		rank := 3

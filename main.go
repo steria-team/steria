@@ -67,6 +67,11 @@ func run(ctx context.Context) error {
 	}
 	maps, mapErr := citymap.Load(os.Getenv("MAP_DATA_DIR"), index, os.Getenv("MAP_DATA_CACHE_DIR"))
 	defer maps.Close()
+	if os.Getenv("MAP_METROPOLISES_ENABLED") == "true" {
+		if e := maps.EnableMetropolises(os.Getenv("MAP_DATA_DIR")); e != nil {
+			log.Printf("metropolis packs unavailable: %v", e)
+		}
+	}
 	if mapErr != nil {
 		log.Printf("map snapshots unavailable: %v", mapErr)
 	}
