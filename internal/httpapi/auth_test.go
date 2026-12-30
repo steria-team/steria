@@ -21,7 +21,8 @@ import (
 type provider struct{}
 
 func (provider) RoundTrip(request *http.Request) (*http.Response, error) {
-	answer := `{"id":"` + strings.TrimPrefix(request.Header.Get("Authorization"), "OAuth ") + `"}`
+	person := strings.TrimPrefix(request.Header.Get("Authorization"), "OAuth ")
+	answer := `{"id":"` + person + `","login":"` + person + `"}`
 	if request.URL.Path == "/token" {
 		body, _ := io.ReadAll(request.Body)
 		form, _ := url.ParseQuery(string(body))
@@ -42,7 +43,7 @@ func TestSignInToDraw(test *testing.T) {
 	house, _ := index.Find("проспект Медиков10 к2")
 	target := illustrationPath + house.ID()
 	visitors, err := auth.New([]auth.Provider{auth.Yandex("id", "secret")},
-		"https://api.example"+CallbackPath, "https://app.example/", 2)
+		"https://api.example"+CallbackPath, "https://app.example/", 2, "owner")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -108,6 +109,16 @@ func TestSignInToDraw(test *testing.T) {
 		test.Errorf("another person: got %d", response.Code)
 	}
 
+	owner := signIn("owner")
+	for range 3 {
+		if response := draw(owner); response.Code != 202 || !fake.unlimited {
+			test.Errorf("the owner: got %d, unlimited %v", response.Code, fake.unlimited)
+		}
+	}
+	if draw(signIn("3")); fake.unlimited {
+		test.Error("a visitor has no limits")
+	}
+
 	if response := request(handler, "POST", "/v1/auth/session", `{"ticket":"x","verifier":"y"}`); response.Code != 403 {
 		test.Errorf("got %d for a forged ticket", response.Code)
 	}
@@ -120,14 +131,16 @@ func TestSignInToDraw(test *testing.T) {
 // drawer has the state that the test gives it.
 type drawer struct {
 	fakeIllustrator
-	now pictures.Status
+	now       pictures.Status
+	unlimited bool
 }
 
 func (fake *drawer) Look(houses.House) (pictures.Picture, error) {
 	return pictures.Picture{Status: fake.now, Stage: pictures.Queued}, nil
 }
 
-func (fake *drawer) Start(houses.House) (pictures.Picture, error) {
+func (fake *drawer) Start(_ houses.House, unlimited bool) (pictures.Picture, error) {
+	fake.unlimited = unlimited
 	fake.started++
 	return pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}, nil
 }

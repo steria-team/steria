@@ -45,6 +45,7 @@ type Service struct {
 	callback  string
 	app       string
 	perDay    int
+	owner     string
 	key       []byte
 	now       func() time.Time
 
@@ -57,12 +58,14 @@ type claims struct {
 	Provider  string `json:"p,omitempty"`
 	Challenge string `json:"c,omitempty"`
 	User      string `json:"u,omitempty"`
+	Login     string `json:"l,omitempty"`
 	Expires   int64  `json:"e"`
 }
 
 // New needs the address of the page that Finish is served at, the address of
-// the app to return to, and how many drawings a visitor may start a day.
-func New(providers []Provider, callback, app string, perDay int) (*Service, error) {
+// the app to return to, and how many drawings a visitor may start a day. The
+// owner, a login at Yandex, has no limits; it may be empty.
+func New(providers []Provider, callback, app string, perDay int, owner string) (*Service, error) {
 	if len(providers) == 0 {
 		return nil, errors.New("no providers")
 	}
@@ -79,7 +82,7 @@ func New(providers []Provider, callback, app string, perDay int) (*Service, erro
 		return nil, err
 	}
 	return &Service{
-		providers: providers, callback: callback, app: app, perDay: perDay,
+		providers: providers, callback: callback, app: app, perDay: perDay, owner: plain(owner),
 		key: key, now: time.Now, used: map[string]int{},
 	}, nil
 }
@@ -130,13 +133,17 @@ func (service *Service) Finish(ctx context.Context, query url.Values) (string, e
 	if !ok {
 		return service.back("signin_error", "expired"), ErrInvalid
 	}
-	id, err := provider.identify(ctx, code, service.callback)
+	id, login, err := provider.identify(ctx, code, service.callback)
 	if err != nil {
 		return service.back("signin_error", "failed"), err
 	}
 	// Enough to tell visitors apart, and says nothing about who they are.
 	user := hex.EncodeToString(service.mac("user", provider.Name+":"+id)[:16])
-	return service.back("signin", service.sign(forTicket, claims{User: user, Challenge: started.Challenge}, ticketLife)), nil
+	ticket := claims{User: user, Challenge: started.Challenge}
+	if login != "" {
+		ticket.Login = service.login(provider.Name, login)
+	}
+	return service.back("signin", service.sign(forTicket, ticket, ticketLife)), nil
 }
 
 func (service *Service) back(key, value string) string {
@@ -158,13 +165,31 @@ func (service *Service) Exchange(ticket, verifier string) (string, error) {
 	if subtle.ConstantTimeCompare([]byte(challenge), []byte(granted.Challenge)) != 1 {
 		return "", ErrInvalid
 	}
-	return service.sign(forSession, claims{User: granted.User}, SessionLife), nil
+	return service.sign(forSession, claims{User: granted.User, Login: granted.Login}, SessionLife), nil
 }
 
 // User returns whose session it is.
 func (service *Service) User(session string) (string, bool) {
 	known, err := service.verify(forSession, session)
 	return known.User, err == nil
+}
+
+// Owner tells whether it is a session of the owner. A change of the owner works
+// at once, also for those who have already signed in.
+func (service *Service) Owner(session string) bool {
+	known, err := service.verify(forSession, session)
+	return err == nil && service.owner != "" && known.Login == service.login("yandex", service.owner)
+}
+
+func (service *Service) login(provider, login string) string {
+	return hex.EncodeToString(service.mac("login", provider+":"+plain(login))[:16])
+}
+
+// plain gives one spelling to a login at Yandex, where Ivan.Petrov,
+// ivan-petrov and ivan-petrov@yandex.ru are the same person.
+func plain(login string) string {
+	login, _, _ = strings.Cut(strings.ToLower(strings.TrimSpace(login)), "@")
+	return strings.ReplaceAll(login, ".", "-")
 }
 
 // Allowed tells whether the visitor may start one more drawing today (UTC). The

@@ -167,7 +167,8 @@ func (service *Service) look(id string) (Picture, *record, error) {
 
 // Start draws a house that has no picture yet. This is the only place that
 // spends money. When there is nothing to start, it does the same as Look.
-func (service *Service) Start(house houses.House) (Picture, error) {
+// An unlimited drawing starts in any case and does not count.
+func (service *Service) Start(house houses.House, unlimited bool) (Picture, error) {
 	id := house.ID()
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -175,16 +176,18 @@ func (service *Service) Start(house houses.House) (Picture, error) {
 	if err != nil || picture.Status != Absent {
 		return picture, err
 	}
-	if today := service.today(); service.day != today {
-		service.day, service.started = today, 0
+	if !unlimited {
+		if today := service.today(); service.day != today {
+			service.day, service.started = today, 0
+		}
+		if service.started >= service.perDay {
+			return Picture{Status: Limited}, nil
+		}
+		if err := write(service.counter(), fmt.Appendf(nil, "%s %d\n", service.day, service.started+1)); err != nil {
+			return Picture{Status: Failed}, err
+		}
+		service.started++
 	}
-	if service.started >= service.perDay {
-		return Picture{Status: Limited}, nil
-	}
-	if err := write(service.counter(), fmt.Appendf(nil, "%s %d\n", service.day, service.started+1)); err != nil {
-		return Picture{Status: Failed}, err
-	}
-	service.started++
 	service.drawing[id] = Queued
 	// Goes on without the visitor: the picture is for everyone.
 	go service.run(id, house, known)

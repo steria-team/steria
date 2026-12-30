@@ -24,7 +24,7 @@ var wrongCodePause = time.Second
 type Illustrator interface {
 	// Look never starts a drawing, Start does.
 	Look(house houses.House) (pictures.Picture, error)
-	Start(house houses.House) (pictures.Picture, error)
+	Start(house houses.House, unlimited bool) (pictures.Picture, error)
 	Story(house houses.House) (*pictures.Story, error)
 	Reset() (int, error)
 }
@@ -48,11 +48,13 @@ func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
 		}
-		get := illustrator.Look
+		var picture pictures.Picture
+		var err error
 		if request.Method == http.MethodPost {
-			get = illustrator.Start
+			picture, err = illustrator.Start(house, false)
+		} else {
+			picture, err = illustrator.Look(house)
 		}
-		picture, err := get(house)
 		writeIllustration(writer, request, house, picture, err)
 	}
 }
