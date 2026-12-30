@@ -136,6 +136,9 @@ func TestRoutes(test *testing.T) {
 		{"POST", "/v1/house", 405},
 		{"GET", "/v1/house", 400},
 		{"OPTIONS", "/v1/house", 204},
+		{"GET", "/v1/suggest", 200},
+		{"POST", "/v1/suggest", 405},
+		{"OPTIONS", "/v1/suggest", 204},
 		{"OPTIONS", "/", 204},
 	} {
 		response := request(handler, route.method, route.path, "")
@@ -145,5 +148,13 @@ func TestRoutes(test *testing.T) {
 		if route.method == "OPTIONS" && response.Header().Get("Access-Control-Allow-Methods") == "" {
 			test.Error("missing preflight methods")
 		}
+	}
+}
+
+func TestSuggest(test *testing.T) {
+	response := request(New(&houses.Index{}), "GET", "/v1/suggest?q=x", "")
+	checkJSON(test, response, 200, `{"suggestions":[]}`)
+	if response.Header().Get("X-Data-Attribution") == "" || response.Header().Get("Cache-Control") == "" {
+		test.Errorf("missing headers: %v", response.Header())
 	}
 }

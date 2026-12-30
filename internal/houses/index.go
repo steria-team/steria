@@ -31,7 +31,8 @@ type entry struct {
 }
 
 type Index struct {
-	byWord map[string][]*entry
+	byWord  map[string][]*entry
+	suggest suggester
 }
 
 func Load() (*Index, error) {
@@ -54,6 +55,7 @@ func readIndex(source io.Reader) (*Index, error) {
 		return nil, errors.New("unexpected house dataset columns")
 	}
 	index := &Index{byWord: make(map[string][]*entry)}
+	var entries []*entry
 	for {
 		row, err := reader.Read()
 		if err == io.EOF {
@@ -70,6 +72,7 @@ func readIndex(source io.Reader) (*Index, error) {
 			Address: row[0], Name: row[1], Architect: optional(row[2]),
 			Style: optional(row[3]), Years: optional(row[4]),
 		}}
+		entries = append(entries, item)
 		for _, word := range parsed.street {
 			index.byWord[word] = append(index.byWord[word], item)
 		}
@@ -77,6 +80,7 @@ func readIndex(source io.Reader) (*Index, error) {
 	if len(index.byWord) == 0 {
 		return nil, errors.New("no searchable houses in dataset")
 	}
+	index.suggest = newSuggester(entries)
 	return index, nil
 }
 

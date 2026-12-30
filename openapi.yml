@@ -73,6 +73,39 @@ paths:
                         type: string
                         example: 'Could not get information at this address: Большой проспект 10'
 
+  /v1/suggest:
+    get:
+      summary: Подсказать улицы и здания по началу ввода
+      description: |
+        До шести вариантов, лучшие первыми. Ищет по адресу и по названию здания.
+        Если ничего не подошло, список пуст.
+      parameters:
+        - name: q
+          in: query
+          description: Введённый текст. Больше 100 символов подсказок не дают.
+          schema:
+            type: string
+          example: невский 2
+      responses:
+        '200':
+          description: Подсказки
+          headers:
+            X-Data-Attribution:
+              description: Источник данных и лицензия
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suggestions]
+                properties:
+                  suggestions:
+                    type: array
+                    maxItems: 6
+                    items:
+                      $ref: '#/components/schemas/Suggestion'
+
   /:
     post:
       summary: Обработать запрос Dialogflow
@@ -151,3 +184,23 @@ components:
           type: string
           nullable: true
           example: '1908'
+    Suggestion:
+      type: object
+      required: [type, title, subtitle, query]
+      properties:
+        type:
+          type: string
+          enum: [street, house]
+        title:
+          type: string
+          example: Невский проспект, 28
+        subtitle:
+          type: string
+          description: Название или адрес здания, пригород; может быть пустым
+          example: Дом компании "Зингер" - Дом книги
+        query:
+          type: string
+          description: |
+            Для улицы — текст для поля поиска, к нему дописывается номер дома.
+            Для здания — точный адрес для /v1/house.
+          example: г.Санкт-Петербург, Невский проспект, дом 28, литера А
