@@ -82,3 +82,47 @@ or evidence quality. Do not reserialize or change frozen fixtures.
 * [Локальный профиль поиска и карты](city-catalog-performance-2026-12-30.md)
   — восстановленный отчёт измерений 0.21.2; нет изменения production,
   не доказано стабильное ускорение альтернативной test-only проекции.
+
+* [Moscow photo, tranche 3](moscow-photo-audit-2026-12-30-tranche3.md) —
+  rows 16–21, exact frozen sample. Report SHA256
+  `c081d500a58517e71c73c35da2397e64f13e4312d22c0517e435bf383b05ee6b`.
+  No new strict current or historic full-building photo and no new
+  generation-eligible reference. An exact older cropped fragment remains
+  a separate candidate for a possible future explicitly labelled display
+  tier; it does not change the stringent coverage metric or licensing gate.
+* [Samui, round 7](samui-independent-2026-12-30-round7.md) — eight previously
+  unresolved accepted rows, in their original order. Report SHA256
+  `d831f07e6ae89af2f83d60d8f8d3ccdba5bed968009ca0f875d22290f20616a2`.
+  No new confirmed names or purposes, no building/year verified. Official
+  branch codes, brand matches and adjacent businesses do not establish
+  precise physical-building identity.
+
+These reports preserve independent source-review evidence, not paid-model
+replay, algorithm improvement, resampling or promotion approval. Source
+citations are evidence/discovery links only; no images, source dumps,
+provider traces, private-person records or authorization details are copied.
+Public licensed photographer attribution is retained for rights assessment.
+
+For future independently reviewed observations use the optional offline
+[`score.py` scoring protocol](scoring.md). It requires complete exact frozen
+ID lists and separate observed versus independent evidence files, rejects
+missing/repeated IDs or changed fixture hashes, separates site/physical
+building and strict/broader scope, and reports full-cohort coverage,
+resolved precision and unresolved results separately. No benchmark was
+re-run to create it.
+
+* [Дополнение о правах и возможных источниках фото Москвы](moscow-photo-source-rights-appendix-2026-12-30.md) — предварительное публичное обнаружение условий mos.ru/foto.mos.ru и ограничений доступа Mapillary; отдельный файл, не изменение замороженного протокола. Ни одного нового принятого изображения или подтверждённого прироста benchmark.
+
+* [Офлайн-прототип ранжирования геометрии уличных фотографий](street-photo-geometry/README.md)
+  — только синтетические геометрические кандидаты, не точные найденные
+  фасады: положение, направление камеры/FoV, неопределённость, возможное
+  перекрытие и ручная проверка. 22 синтетических regression tests,
+  никаких реальных кадров, API, допущения в генератор или изменения
+  метрик frozen96/80. Проверка исходников: README SHA256
+  `f00d3061b390f66e95ef08d7702ed1da3b63de3a3b80a4ee038e0d68a87e1d17`,
+  Python ranker `25078b49892b2dea35c83b7f74a4dfe2e5af8ab57763d437e09b626179729c41`,
+  tests `9f81a491b333981775218c4b4a24edcf5edbada571f592bff61e33de00069ee6`.
+* [Самуи: возможные официальные источники](samui-official-source-discovery-2026-12-30.md)
+  — каталожные сведения, не полученные датасеты; 403/access-token
+  restrictions и неуточнённые лицензии сохраняются как блокеры, без
+  обхода доступа, импорта или нового подтверждённого результата.
