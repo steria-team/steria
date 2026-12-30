@@ -70,14 +70,15 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 			// Source-dataset flags in the old pack were shared with historical
 			// facts, but raw map labels are a distinct lower-precision category.
 			f.Confidence = "map_derived"
-			f.CheckedAt = ""
 			f.Evidence = "map_label"
 			if f.Source.Snapshot == "" {
 				f.Source.Snapshot = mapSource.Snapshot
 			}
+			// This is a real map snapshot date, not an independent verification.
+			f.CheckedAt = f.Source.Snapshot
 			base[field] = f
 		} else {
-			claims = houses.MergeBuildingClaims(claims, map[string]Fact{field: {Value: value, Source: mapSource, Confidence: "map_derived", Evidence: "map_label"}})
+			claims = houses.MergeBuildingClaims(claims, map[string]Fact{field: {Value: value, Source: mapSource, Confidence: "map_derived", Evidence: "map_label", CheckedAt: mapSource.Snapshot}})
 		}
 	}
 	// A managed building-anchor mismatch invalidates that record's claims.
