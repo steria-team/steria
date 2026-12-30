@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.19.1
+  version: 0.20.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -343,6 +343,10 @@ paths:
           in: query
           required: true
           schema: {type: string, enum: [samui, msk, bangkok]}
+        - name: discovery
+          in: query
+          description: Опциональный платный Яндекс discovery только для владельца в фиксированном пилоте; без параметра бесплатный Commons.
+          schema: {type: string, enum: [yandex]}
       responses:
         '200':
           description: Результат или уже сохранённое состояние
@@ -355,6 +359,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/MapDetail'}
         '401': {description: Требуется вход}
+        '403': {description: Платный Яндекс пилот доступен только владельцу и утверждённому неиспользованному контуру}
         '404': {description: Контур не найден}
         '429': {description: Квота исчерпана или работники заняты}
         '503': {description: Поиск фото недоступен}
@@ -369,13 +374,13 @@ paths:
           schema: {type: string}
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui], default: spb}
+          schema: {type: string, enum: [spb, samui, msk], default: spb}
         - name: algorithm
           in: query
           schema: {type: string, enum: [classic, managed], default: classic}
         - name: accuracy
           in: query
-          description: Только для managed, по умолчанию balanced
+          description: Только для managed; Самуи balanced по умолчанию, Москва только strict и фиксированный ограниченный пилот владельца
           schema: {type: string, enum: [strict, balanced, expanded]}
       responses:
         '400':
@@ -405,7 +410,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MapDetail'
         '503':
-          description: Поиск или эксперимент отключён (Москва и Бангкок только чтение; city_research_not_enabled)
+          description: Поиск или эксперимент отключён (неподключённый московский пилот или Бангкок только чтение; city_research_not_enabled)
           content:
             application/json:
               schema:
@@ -1363,7 +1368,7 @@ components:
               items:
                 type: object
                 properties:
-                  language: {type: string, enum: [en, th]}
+                  language: {type: string, enum: [en, th, ru]}
                   query: {type: string}
                   duration_ms: {type: integer}
                   status: {type: string, enum: [completed, failed]}
@@ -1429,7 +1434,10 @@ components:
         enabled: {type: boolean}
         unlimited: {type: boolean}
         managed_retrieval_available: {type: boolean, description: Владелец и настроенный эксперимент}
-        pilot_remaining: {type: integer, minimum: 0, maximum: 10, description: Остаток однократных платных пилотных резерваций разных контуров}
+        pilot_remaining: {type: integer, minimum: 0, maximum: 10, description: Остаток пилота Самуи}
+        moscow_managed_retrieval_available: {type: boolean, description: Отдельный настроенный московский пилот владельца}
+        moscow_pilot_remaining: {type: integer, minimum: 0, maximum: 10}
+        moscow_pilot_reserved_milli_rub: {type: integer, minimum: 0, maximum: 40000, description: Общая консервативная резервация рублей в тысячных долях для фактов и фото}
         personal_remaining: {type: integer, minimum: 0}
         global_remaining: {type: integer, minimum: 0}
         reset_at: {type: string, format: date-time, description: Следующая полночь UTC}
@@ -1485,6 +1493,7 @@ components:
         purpose_stage: {type: string, enum: [research, checking_sources, saving]}
         purpose_reason: {type: string}
         photo_search_available: {type: boolean}
+        yandex_photo_search_available: {type: boolean, description: Доступен отдельный платный поиск в фиксированном пилоте для владельца}
         auto_photo_available: {type: boolean}
         photo_retry_at: {type: string, format: date-time}
         photo_stage: {type: string, enum: [photos, saving]}
@@ -1711,6 +1720,8 @@ components:
         identity_basis: {type: string, enum: [reviewed_exact_subject], description: Проверенная вручную привязка точного фасада}
         subject_id: {type: string, description: Идентификатор проверенного контура}
         source_sha1: {type: string, description: SHA1 точного проверенного исходного файла Commons}
+        usage: {type: string, enum: [display_only], description: Подлинное фото только для отображения; ИИ не использует}
+        generation_eligible: {type: boolean, description: false для display-only; новое рисование запрещено}
     Suggestion:
       type: object
       required: [type, title, subtitle, query]

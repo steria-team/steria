@@ -183,6 +183,10 @@ func addressAppears(target, evidence string) bool {
 }
 func cityMention(city, text string) bool {
 	text = cleanFeatureText(text)
+	if city == "msk" {
+		text = normalizeEvidence(text)
+		return (phraseContains(text, "москва") || phraseContains(text, "москве") || phraseContains(text, "москвы") || phraseContains(text, "moscow")) && !phraseContains(text, "idaho") && !phraseContains(text, "айдахо")
+	}
 	for _, term := range map[string][]string{"spb": {"санкт-петербург", "st petersburg", "st. petersburg", "saint petersburg", "петербург"}, "samui": {"samui", "самуи", "สมุย"}}[city] {
 		if strings.Contains(text, term) {
 			return true

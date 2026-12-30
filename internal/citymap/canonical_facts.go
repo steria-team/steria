@@ -106,6 +106,23 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 			}
 		}
 	}
+	if d.City == "msk" && m.research != nil {
+		rec := m.research.read(d.City, d.ID)
+		if rec.PhotoIdentity != "" {
+			req, reason := m.moscowIdentity(d)
+			if reason == "" && rec.PhotoIdentity == photoIdentityFingerprint(req) {
+				claims = houses.MergeBuildingClaims(claims, rec.Info)
+				for field, values := range rec.FactClaims {
+					if houses.BuildingField(field) {
+						if claims == nil {
+							claims = map[string][]Fact{}
+						}
+						claims[field] = append(claims[field], values...)
+					}
+				}
+			}
+		}
+	}
 	claims = houses.MergeBuildingClaims(claims, base)
 	// The independent purpose record may present stronger evidence or a real
 	// disagreement even when the old card had already filled that field.

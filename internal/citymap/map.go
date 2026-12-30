@@ -503,7 +503,11 @@ func (m *Map) Cities() []City {
 	for i := range result {
 		if licensedCity(result[i].ID) {
 			enabled := m.research != nil && m.research.photoBackfill
-			purposeEnabled := enabled && m.research.purposeEnabled
+			purposeEnabled := enabled && m.research.purposeEnabled && !(result[i].ID == "msk" && m.research.moscowEnabled)
+			if result[i].ID == "msk" && enabled && m.research.moscowEnabled {
+				on := true
+				result[i].ResearchEnabled = &on
+			}
 			result[i].PurposeSearchEnabled = &purposeEnabled
 			autoEnabled := enabled && autoPhotoEnabled()
 			result[i].AutoPhotoEnabled = &autoEnabled

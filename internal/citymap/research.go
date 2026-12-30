@@ -63,6 +63,8 @@ type Detail struct {
 	ResearchAlgorithm        string                         `json:"research_algorithm,omitempty"`
 	ManagedRefreshAvailable  bool                           `json:"managed_refresh_available,omitempty"`
 	Quota                    *ResearchQuota                 `json:"quota,omitempty"`
+
+	YandexPhotoSearchAvailable *bool `json:"yandex_photo_search_available,omitempty"`
 }
 type Researcher func(context.Context, string, string, string) (map[string]Fact, error)
 
@@ -89,6 +91,11 @@ type ResearchRequest struct {
 	Accuracy                string
 	PhotoSourceURL          string `json:",omitempty"`
 	PhotoSnapshot           string `json:",omitempty"`
+	PhotoCandidateTitle     string `json:"-"` // discovery only, never a cached identity change
+
+	AllowYandexPhotoDiscovery bool `json:"-"` // owner explicit reserved attempt only
+	YandexPhotoReserved       bool `json:"-"`
+	YandexPhotoSkipFree       bool `json:"-"` // exact completed free no-match, distinct Yandex attempt only
 }
 type LicensedPhoto struct {
 	Source         string   `json:"source"`
@@ -105,6 +112,7 @@ type LicensedPhoto struct {
 	SourceSHA1     string   `json:"source_sha1,omitempty"`
 	CameraLat      *float64 `json:"camera_lat,omitempty"`
 	CameraLon      *float64 `json:"camera_lon,omitempty"`
+	Usage          string   `json:"usage,omitempty"`
 }
 type ResearchResult struct {
 	Claims         map[string][]Fact
@@ -137,21 +145,27 @@ type record struct {
 	TraceCommitted    bool              `json:"trace_committed,omitempty"`
 	TraceFinishedAt   time.Time         `json:"trace_finished_at,omitzero"`
 	TraceErrorStage   string            `json:"trace_error_stage,omitempty"`
+
+	YandexPhotoAttempted bool `json:"yandex_photo_attempted,omitempty"`
 }
 type journal struct {
-	AutoPhotoDay      string            `json:"auto_photo_day,omitempty"`
-	AutoPhotoTotal    int               `json:"auto_photo_total,omitempty"`
-	AutoPhotoUsers    map[string]int    `json:"auto_photo_users,omitempty"`
-	AutoPhotoLastAt   time.Time         `json:"auto_photo_last_at,omitzero"`
-	Version           int               `json:"version"`
-	Day               string            `json:"day"`
-	Total             int               `json:"total"`
-	OwnerTotal        int               `json:"owner_total,omitempty"`
-	Users             map[string]int    `json:"users"`
-	Records           map[string]record `json:"records"`
-	PilotReservations map[string]bool   `json:"managed_pilot_reservations,omitempty"`
+	MoscowPhotoReservations map[string]bool   `json:"moscow_photo_reservations,omitempty"`
+	MoscowReservations      map[string]bool   `json:"moscow_research_reservations,omitempty"`
+	AutoPhotoDay            string            `json:"auto_photo_day,omitempty"`
+	AutoPhotoTotal          int               `json:"auto_photo_total,omitempty"`
+	AutoPhotoUsers          map[string]int    `json:"auto_photo_users,omitempty"`
+	AutoPhotoLastAt         time.Time         `json:"auto_photo_last_at,omitzero"`
+	Version                 int               `json:"version"`
+	Day                     string            `json:"day"`
+	Total                   int               `json:"total"`
+	OwnerTotal              int               `json:"owner_total,omitempty"`
+	Users                   map[string]int    `json:"users"`
+	Records                 map[string]record `json:"records"`
+	PilotReservations       map[string]bool   `json:"managed_pilot_reservations,omitempty"`
 }
 type Research struct {
+	moscowEnabled  bool
+	moscowLimit    int
 	revision       uint64
 	mu             sync.Mutex
 	filename       string
@@ -206,6 +220,12 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	}
 	if r.db.Version != 1 || r.db.Users == nil || r.db.Records == nil {
 		return errors.New("invalid research journal")
+	}
+	if r.db.MoscowPhotoReservations == nil {
+		r.db.MoscowPhotoReservations = map[string]bool{}
+	}
+	if r.db.MoscowReservations == nil {
+		r.db.MoscowReservations = map[string]bool{}
 	}
 	if r.db.PilotReservations == nil {
 		r.db.PilotReservations = map[string]bool{}
@@ -378,7 +398,7 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		if !ok {
 			return Detail{}, false
 		}
-		return m.canonicalDetail(m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)))), true
+		return m.canonicalDetail(m.attachPurpose(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, d.manifest.Snapshot))))), true
 	}
 	if MetroCity(city) {
 		return Detail{}, false
@@ -613,14 +633,17 @@ func mergeResearchFacts(old, found map[string]Fact) map[string]Fact {
 // ResearchQuota is a read-only snapshot of the paid text-research allowance.
 // Owner allowances are not charged to the visitor pool.
 type ResearchQuota struct {
-	Enabled                   bool      `json:"enabled"`
-	PilotRemaining            *int      `json:"pilot_remaining,omitempty"`
-	ManagedRetrievalAvailable bool      `json:"managed_retrieval_available"`
-	Unlimited                 bool      `json:"unlimited"`
-	PersonalRemaining         *int      `json:"personal_remaining,omitempty"`
-	GlobalRemaining           *int      `json:"global_remaining,omitempty"`
-	ResetAt                   time.Time `json:"reset_at"`
-	Busy                      bool      `json:"busy"`
+	MoscowManagedRetrievalAvailable bool      `json:"moscow_managed_retrieval_available,omitempty"`
+	MoscowPilotReservedMilliRub     *int      `json:"moscow_pilot_reserved_milli_rub,omitempty"`
+	MoscowPilotRemaining            *int      `json:"moscow_pilot_remaining,omitempty"`
+	Enabled                         bool      `json:"enabled"`
+	PilotRemaining                  *int      `json:"pilot_remaining,omitempty"`
+	ManagedRetrievalAvailable       bool      `json:"managed_retrieval_available"`
+	Unlimited                       bool      `json:"unlimited"`
+	PersonalRemaining               *int      `json:"personal_remaining,omitempty"`
+	GlobalRemaining                 *int      `json:"global_remaining,omitempty"`
+	ResetAt                         time.Time `json:"reset_at"`
+	Busy                            bool      `json:"busy"`
 }
 
 func nextUTCReset(now time.Time) time.Time {
@@ -636,6 +659,15 @@ func (m *Map) Quota(user string, owner bool) ResearchQuota {
 	defer r.mu.Unlock()
 	now := r.now().UTC()
 	q := ResearchQuota{Enabled: true, Unlimited: owner, ManagedRetrievalAvailable: owner && r.managedEnabled, ResetAt: nextUTCReset(now), Busy: len(r.slots) == cap(r.slots)}
+	if owner {
+		reserved := r.moscowReservedMilliRub()
+		q.MoscowPilotReservedMilliRub = &reserved
+	}
+	if owner && r.moscowEnabled {
+		q.MoscowManagedRetrievalAvailable = true
+		remaining := max(0, r.moscowLimit-len(r.db.MoscowReservations))
+		q.MoscowPilotRemaining = &remaining
+	}
 	if q.ManagedRetrievalAvailable {
 		remaining := max(0, r.pilotLimit-len(r.db.PilotReservations))
 		q.PilotRemaining = &remaining
@@ -677,6 +709,9 @@ func (m *Map) StartAlgorithm(ctx context.Context, city, id, user string, owner b
 	return m.StartAlgorithmAccuracy(ctx, city, id, user, owner, algorithm, "")
 }
 func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, owner bool, algorithm, accuracy string) (Detail, int, error) {
+	if city == "msk" {
+		return m.startMoscowResearch(city, id, user, owner, algorithm, accuracy)
+	}
 	if MetroCity(city) {
 		d, ok := m.Detail(city, id)
 		if !ok {
@@ -978,7 +1013,7 @@ func (r *Research) run(id string, req ResearchRequest) {
 		result.Photo = nil
 		result.PhotoAttempted = false
 	}
-	rec := record{AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
+	rec := record{PhotoIdentity: old.PhotoIdentity, AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
 	// A later text refresh cannot invalidate or replace an already checked
 	// licensed photo, nor repeat a completed no-match photo lookup.
 	if old.Photo != nil && req.Scope != "site" {
@@ -1098,7 +1133,7 @@ func samuiHouse(d Detail, photo *LicensedPhoto) houses.House {
 		h.Purpose = &houses.Purpose{Now: f.Value, AI: true, Sources: []string{f.Source.URL}}
 	}
 	if photo != nil && validLicensedPhoto(photo) && photoNear(d.Lat, d.Lon, photo) {
-		h.Photo = &houses.Photo{ID: h.ID(), Source: photo.Source, URL: houses.PhotoPath + h.ID(), Page: photo.Page, Author: photo.Author, License: photo.License, LicenseURL: photo.LicenseURL, CheckedAt: photo.CheckedAt}
+		h.Photo = &houses.Photo{ID: h.ID(), Source: photo.Source, URL: houses.PhotoPath + h.ID(), Page: photo.Page, Author: photo.Author, License: photo.License, LicenseURL: photo.LicenseURL, CheckedAt: photo.CheckedAt, Usage: photo.Usage, GenerationEligible: photoGenerationEligible(photo)}
 	}
 	return h
 }
@@ -1148,6 +1183,19 @@ func validLicensedPhoto(p *LicensedPhoto) bool {
 	if _, err := time.Parse(time.RFC3339, p.CheckedAt); err != nil {
 		return false
 	}
+	if p.Usage == houses.PhotoDisplayOnly {
+		if source.RawQuery != "" || source.Fragment != "" || page.RawQuery != "" || page.Fragment != "" || license.RawQuery != "" || license.Fragment != "" {
+			return false
+		}
+		switch p.License {
+		case "CC BY-SA 1.0", "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0":
+			return path == "/licenses/by-sa/"+strings.TrimPrefix(p.License, "CC BY-SA ")
+		}
+		return false
+	}
+	if p.Usage != "" {
+		return false
+	}
 	switch p.License {
 	case "CC0":
 		return path == "/publicdomain/zero/1.0"
@@ -1157,6 +1205,14 @@ func validLicensedPhoto(p *LicensedPhoto) bool {
 		return path == "/licenses/by/"+strings.TrimPrefix(p.License, "CC BY ")
 	}
 	return false
+}
+
+func photoGenerationEligible(p *LicensedPhoto) *bool {
+	if p != nil && p.Usage == houses.PhotoDisplayOnly {
+		eligible := false
+		return &eligible
+	}
+	return nil
 }
 
 // HouseByID resolves only the city-specific map identifier and never an SPB address.
