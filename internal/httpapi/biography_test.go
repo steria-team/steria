@@ -33,7 +33,7 @@ func TestBiography(test *testing.T) {
 	}
 	fake := &fakeBiographer{now: pictures.Ready}
 	target := "/v1/architect/biography?name=" + url.QueryEscape("Сюзор П. Ю.")
-	open := New(index, nil, fake, "", nil)
+	open := New(index, nil, fake, nil, "", nil)
 	checkJSON(test, request(open, "GET", target, ""), 200, `{"full_name":"Имя","text":"Текст","sources":["https://a.example/"]}`)
 	for status, code := range map[pictures.Status]int{
 		pictures.Absent: 204, pictures.Drawing: 202, pictures.Unknown: 404, pictures.Limited: 429, pictures.Failed: 502,
@@ -49,7 +49,7 @@ func TestBiography(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if response := request(New(index, nil, fake, "", visitors), "POST", target, ""); response.Code != 401 || fake.started != 0 {
+	if response := request(New(index, nil, fake, nil, "", visitors), "POST", target, ""); response.Code != 401 || fake.started != 0 {
 		test.Errorf("without a sign-in: got %d, %d started", response.Code, fake.started)
 	}
 	if response := request(open, "POST", target, ""); response.Code != 202 || fake.started != 1 {
@@ -64,7 +64,7 @@ func TestBiography(test *testing.T) {
 	if response := request(open, "OPTIONS", target, ""); !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "POST") {
 		test.Error("browsers cannot ask for a biography")
 	}
-	if response := request(New(index, nil, nil, "", nil), "GET", target, ""); response.Code != 404 {
+	if response := request(New(index, nil, nil, nil, "", nil), "GET", target, ""); response.Code != 404 {
 		test.Errorf("without a biographer: got %d", response.Code)
 	}
 }

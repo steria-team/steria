@@ -9,11 +9,11 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-// New needs neither an illustrator nor a biographer: without them, houses only
-// have photos and architects only have works. The code of
-// the owner allows to remove all drawings. Without visitors anyone can start a
-// drawing.
-func New(index *houses.Index, illustrator Illustrator, biographer Biographer, ownerCode string, visitors *auth.Service) http.Handler {
+// New works without an illustrator, a biographer and purposes: houses then only
+// have photos and what their names tell, and architects only have works. The
+// code of the owner allows to remove all drawings. Without visitors anyone can
+// start a drawing.
+func New(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("test"))
@@ -38,7 +38,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, ow
 			return
 		}
 		attribute(writer)
-		writeJSON(writer, http.StatusOK, illustrate(illustrator, house))
+		writeJSON(writer, http.StatusOK, describe(illustrator, purposes, house))
 	})
 	mux.HandleFunc("GET /v1/suggest", func(writer http.ResponseWriter, request *http.Request) {
 		attribute(writer)
@@ -48,8 +48,8 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, ow
 			"suggestions": index.Suggest(request.URL.Query().Get("q")),
 		})
 	})
-	mux.HandleFunc("GET /v1/house/nearby", nearby(index, illustrator))
-	mux.HandleFunc("GET /v1/architect", architect(index, illustrator))
+	mux.HandleFunc("GET /v1/house/nearby", nearby(index, illustrator, purposes))
+	mux.HandleFunc("GET /v1/architect", architect(index, illustrator, purposes))
 	mux.HandleFunc("GET /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("POST /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
@@ -63,6 +63,9 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, ow
 	mux.HandleFunc("OPTIONS /v1/illustrations/stats", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/mine", userIllustrations(index, illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/mine", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("GET "+purposePath+"{id}", purpose(index, purposes))
+	mux.HandleFunc("POST "+purposePath+"{id}", startPurpose(index, purposes, visitors))
+	mux.HandleFunc("OPTIONS "+purposePath+"{id}", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
 	addAuth(mux, visitors)
 	mux.HandleFunc("POST /{$}", dialogflow)

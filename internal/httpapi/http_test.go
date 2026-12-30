@@ -48,7 +48,7 @@ func TestHouse(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	handler := New(index, nil, nil, "", nil)
+	handler := New(index, nil, nil, nil, "", nil)
 	get := func(address string) *httptest.ResponseRecorder {
 		return request(handler, "GET", "/v1/house?address="+url.QueryEscape(address), "")
 	}
@@ -64,7 +64,8 @@ func TestHouse(test *testing.T) {
 			"url":"/v1/photo/efa30a00f833405a",
 			"page":"https://commons.wikimedia.org/wiki/File:Kamennoostrovsky59.jpg",
 			"author":"Potekhin","license":"CC BY-SA 3.0"
-		}
+		},
+		"purpose":{"was":"Доходный дом"}
 	}`)
 	checkJSON(test, request(handler, "GET", "/v1/house", ""), 400, `{
 		"message":{"address":"Missing required parameter in the JSON body or the post body or the query string"}
@@ -122,7 +123,7 @@ func TestHouseMissLog(test *testing.T) {
 	test.Cleanup(func() { log.SetOutput(original) })
 
 	address := "Невский 9999\n" + strings.Repeat("а", 300) + "end"
-	request(New(&houses.Index{}, nil, nil, "", nil), "GET", "/v1/house?address="+url.QueryEscape(address), "")
+	request(New(&houses.Index{}, nil, nil, nil, "", nil), "GET", "/v1/house?address="+url.QueryEscape(address), "")
 	line := output.String()
 	if !strings.Contains(line, `address="Невский 9999\n`) || strings.Count(line, "\n") != 1 || strings.Contains(line, "end") {
 		test.Errorf("unexpected log entry: %q", line)
@@ -130,7 +131,7 @@ func TestHouseMissLog(test *testing.T) {
 }
 
 func TestRoutes(test *testing.T) {
-	handler := New(&houses.Index{}, nil, nil, "", nil)
+	handler := New(&houses.Index{}, nil, nil, nil, "", nil)
 	response := request(handler, "GET", "/test", "")
 	if response.Code != 200 || response.Body.String() != "test" {
 		test.Fatalf("unexpected probe response: %d %s", response.Code, response.Body)
@@ -166,7 +167,7 @@ func TestRoutes(test *testing.T) {
 }
 
 func TestSuggest(test *testing.T) {
-	response := request(New(&houses.Index{}, nil, nil, "", nil), "GET", "/v1/suggest?q=x", "")
+	response := request(New(&houses.Index{}, nil, nil, nil, "", nil), "GET", "/v1/suggest?q=x", "")
 	checkJSON(test, response, 200, `{"suggestions":[]}`)
 	if response.Header().Get("X-Data-Attribution") == "" || response.Header().Get("Cache-Control") == "" {
 		test.Errorf("missing headers: %v", response.Header())
