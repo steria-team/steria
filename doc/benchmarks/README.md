@@ -65,3 +65,20 @@
 Run `python3 doc/benchmarks/verify.py` locally. It checks only immutable
 integrity, IDs, count, rank order and versioned digests; not model accuracy
 or evidence quality. Do not reserialize or change frozen fixtures.
+
+
+## Дополнительные независимые наблюдения 30.12.2026
+
+* [Samui, rounds 5–6](samui-independent-2026-12-30-rounds5-6.md) — отдельные
+  строгий и расширенный уровни ручной проверки места; не подтверждают
+  отдельное здание и не измеряют прирост алгоритма. Неразрешённые ответы
+  остаются неразрешёнными, замороженные 80 строк не меняются.
+* [Moscow photo, tranche 1](moscow-photo-audit-2026-12-30-tranche1.md) и
+  [tranche 2](moscow-photo-audit-2026-12-30-tranche2.md) — ручная проверка
+  лицензии, вида и точной идентичности последующих исходных строк. Всего
+  3 current appearance из 96 (2 generation-eligible, 1 display-only),
+  2 historic из 96; вторая часть не прибавила строгих попаданий. Не
+  результат backend-поиска или выполнение 95%, фото не импортированы.
+* [Локальный профиль поиска и карты](city-catalog-performance-2026-12-30.md)
+  — восстановленный отчёт измерений 0.21.2; нет изменения production,
+  не доказано стабильное ускорение альтернативной test-only проекции.
