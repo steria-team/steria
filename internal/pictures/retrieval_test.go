@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -362,5 +363,113 @@ func TestManagedReviewedBilingualTempleDefinition(t *testing.T) {
 	})
 	if e != nil || !got["purpose"].IsVerified() || got["purpose"].Value != "buddhist temple" || got["years"].Value != "" || fake.calls > 3 {
 		t.Fatal(got, e, fake.calls)
+	}
+}
+
+func TestManagedWatSilaNguDistinctLanguageQueriesAndRecovery(t *testing.T) {
+	const article = "https://en.wikipedia.org/wiki/Wat_Sila_Ngu"
+	const quote = "Wat Sila Ngu (Thai: วัดศิลางู, literally meaning snake stone temple) is a Buddhist temple in Ko Samui."
+	req := citymap.ResearchRequest{
+		City: "samui", Name: "วัดศิลางู", Scope: "site", Accuracy: "strict",
+		RetrievalIdentity: &citymap.RetrievalIdentity{
+			Name: "วัดศิลางู", Scope: "site", Aliases: []string{"Wat Sila Ngu"}, Locality: "มะเร็ต, 84320",
+		},
+	}
+	want := []string{`"Wat Sila Ngu" Koh Samui site:en.wikipedia.org`, `"วัดศิลางู" เกาะสมุย มะเร็ต, 84320 site:th.wikipedia.org`, `"Wat Sila Ngu" site:en.wikipedia.org`}
+	for _, code := range []int{1, 400, 503} {
+		t.Run(fmt.Sprint(code), func(t *testing.T) {
+			var calls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				i := int(calls.Add(1)) - 1
+				var body struct{ Query struct{ QueryText string } }
+				if json.NewDecoder(r.Body).Decode(&body) != nil || i >= len(want) || body.Query.QueryText != want[i] {
+					t.Errorf("unexpected search %d: %v", i, body)
+				}
+				var xml string
+				switch i {
+				case 0:
+					xml = `<yandexsearch><response><error code="15">No results</error></response></yandexsearch>`
+				case 1:
+					if code == 1 {
+						xml = `<yandexsearch><response><error code="1">SECRET body</error></response></yandexsearch>`
+					} else {
+						w.WriteHeader(code)
+						io.WriteString(w, `{"code":"invalid_argument","message":"SECRET body"}`)
+						return
+					}
+				default:
+					xml = `<yandexsearch><response><results><grouping><group><doc><url>` + article + `</url></doc></group></grouping></results></response></yandexsearch>`
+				}
+				json.NewEncoder(w).Encode(map[string]any{"rawData": []byte(xml)})
+			}))
+			defer srv.Close()
+			y := NewYandex("folder", "test-key")
+			y.searchURL = srv.URL
+			y.client = srv.Client()
+			reads, extracts := 0, 0
+			retriever := &managedRetrieval{search: y, sourceHosts: map[string]bool{"en.wikipedia.org": true, "th.wikipedia.org": true}, wait: func(context.Context) error { return nil }, read: func(_ context.Context, u string) (string, error) {
+				reads++
+				if u != article {
+					t.Fatal(u)
+				}
+				return quote, nil
+			}}
+			got, e := retriever.research(context.Background(), req, func(string) {}, func(_ context.Context, prompt string) (string, error) {
+				extracts++
+				if !strings.Contains(prompt, article) || strings.Contains(prompt, "SECRET") {
+					t.Fatal(prompt)
+				}
+				b, _ := json.Marshal(map[string]any{"facts": []proposedFact{{Field: "purpose", Value: "Buddhist temple", URL: article, Excerpt: quote}}})
+				return string(b), nil
+			})
+			if e != nil || calls.Load() != 3 || reads != 1 || extracts != 1 || !got["purpose"].IsVerified() {
+				t.Fatal(got, e, calls.Load(), reads, extracts)
+			}
+		})
+	}
+}
+
+func TestManagedSearchFatalCodesNeverContinue(t *testing.T) {
+	for _, tc := range []struct {
+		err          error
+		http, xml    int
+		reason, code string
+	}{
+		{&searchXMLFailure{31}, 200, 31, "provider_auth", ""},
+		{&searchXMLFailure{32}, 200, 32, "rate_limited", ""},
+		{&searchXMLFailure{42}, 200, 42, "provider_auth", ""},
+		{&searchXMLFailure{55}, 200, 55, "rate_limited", ""},
+		{&searchXMLFailure{100}, 200, 100, "refused", ""},
+		{&searchXMLFailure{37}, 200, 37, "provider_request", ""},
+		{&searchXMLFailure{999}, 200, 999, "provider_request", ""},
+		{&statusError{code: 401, providerCode: "unauthenticated"}, 401, 0, "provider_auth", "unauthenticated"},
+		{&statusError{code: 429, providerCode: "resource_exhausted"}, 429, 0, "rate_limited", "resource_exhausted"},
+		{&statusError{code: 400, providerCode: "content_filter"}, 400, 0, "refused", "content_filter"},
+		{&statusError{code: 400}, 400, 0, "provider_request", ""},
+		{&statusError{code: 500, providerCode: "failed_precondition"}, 500, 0, "provider_request", "failed_precondition"},
+	} {
+		f := &managedFake{err: tc.err}
+		r := &managedRetrieval{search: f, sourceHosts: map[string]bool{"en.wikipedia.org": true, "th.wikipedia.org": true}, wait: func(context.Context) error { return nil }}
+		got, e := r.research(context.Background(), citymap.ResearchRequest{City: "samui", Name: "Wat Sila Ngu"}, func(string) {}, func(context.Context, string) (string, error) { t.Fatal("unexpected extraction"); return "", nil })
+		if len(got) != 0 || e == nil || f.calls != 1 {
+			t.Fatal(tc.err, got, e, f.calls)
+		}
+		var tr citymap.TraceRetrieval
+		if searchFailure(tc.err, &tr) || tr.HTTPStatus != tc.http || tr.SearchXMLCode != tc.xml || tr.ProviderCode != tc.code || tr.Reason != tc.reason {
+			t.Fatal(tc.err, tr)
+		}
+	}
+}
+
+func TestManagedSearchRecoverableAllFailedNotNoMatch(t *testing.T) {
+	f := &managedFake{err: &searchXMLFailure{1}}
+	r := &managedRetrieval{search: f, sourceHosts: map[string]bool{"en.wikipedia.org": true, "th.wikipedia.org": true}, wait: func(context.Context) error { return nil }}
+	got, e := r.research(context.Background(), citymap.ResearchRequest{City: "samui", Name: "Wat Sila Ngu"}, func(string) {}, func(context.Context, string) (string, error) { t.Fatal("unexpected extraction"); return "", nil })
+	if len(got) != 0 || e == nil || f.calls != 3 {
+		t.Fatal(got, e, f.calls)
+	}
+	var tr citymap.TraceRetrieval
+	if !searchFailure(e, &tr) || tr.SearchXMLCode != 1 || tr.HTTPStatus != 200 || tr.Reason != "invalid_prompt" {
+		t.Fatal(tr)
 	}
 }

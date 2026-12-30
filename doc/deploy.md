@@ -415,3 +415,28 @@ map-data/metropolises/moscow/*.json.
 непосредственный предикат назначения обязательны; соседний объект,
 корпус, другое поле или выдуманный перевод не принимаются. Лимит
 платного пилота не меняется. Новая платная проверка не проводилась.
+
+### Managed search: bilingual query plan and query-local failures
+
+Samui English queries prefer the exact trusted Latin-script OSM alias when
+available; Thai queries prefer a trusted Thai name, never an invented
+translation. The short final variant uses the same English alias. A location
+or address written in the other script is not forced into the query.
+The reviewed host hint `site:` is a documented [Yandex search operator](https://yandex.com/support/search/en/query-language/qlanguage);
+it never substitutes for the URL allowlist, robots policy or exact evidence
+checks. No expansion of approved hosts.
+
+Search XML [documented codes](https://staging.aistudio.yandex.cloud/en/docs/search-api/reference/error-codes):
+15 is no results, 1/2/10002 are query-specific failures. A documented
+query-local code, structured HTTP400 invalid query, HTTP408/5xx or individual
+query timeout/network failure can advance to the next **distinct preplanned**
+variant, within the unchanged maximum of 3 search calls. The same call is
+never retried. Auth, quota (including XML32/55), CAPTCHA (XML100), moderation,
+configuration and unknown XML/request failures stop the job. If no source is
+found and at least one recoverable call failed, report failure, not proven
+absence. No extra extraction if no selected evidence, unchanged max 3 source
+reads and 1 extraction, no new job reservation, no automatic replay of a failed
+paid attempt. Owner trace stores only a sanitized HTTP status, allowlisted REST
+code and bounded numeric XML code; no provider body/text, headers or secrets.
+Actual paid failure XML code before this fix is unknown: previous code
+discarded it. Tests use local mock provider responses, not real paid calls.

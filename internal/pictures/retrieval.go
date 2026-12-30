@@ -101,6 +101,10 @@ func (r *managedRetrieval) waitSearch(ctx context.Context) error {
 }
 
 func queryText(s string) string {
+	// A double slash is a documented invalid search-query token.
+	for strings.Contains(s, "//") {
+		s = strings.ReplaceAll(s, "//", " ")
+	}
 	s = strings.Map(func(c rune) rune {
 		if unicode.IsControl(c) || unicode.In(c, unicode.Cf) || strings.ContainsRune("\"<>:|()!&", c) {
 			return ' '
@@ -113,9 +117,16 @@ func queryText(s string) string {
 	}
 	return string(runes)
 }
+func containsThai(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Thai, r) })
+}
+func containsLatin(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Latin, r) })
+}
+
 func retrievalQueries(req citymap.ResearchRequest, sourceHosts map[string]bool) []retrievalQuery {
 	name, addr, local := queryText(req.Name), queryText(req.Address), ""
-	thaiName := ""
+	thaiName, latinName := "", ""
 	if x := req.RetrievalIdentity; x != nil && (x.Scope == "building" || x.Scope == "site") {
 		if name == "" {
 			name = queryText(x.Name)
@@ -124,10 +135,12 @@ func retrievalQueries(req citymap.ResearchRequest, sourceHosts map[string]bool) 
 			addr = queryText(x.Address)
 		}
 		local = queryText(x.Locality)
-		for _, a := range append([]string{x.Name}, x.Aliases...) {
-			if strings.ContainsFunc(a, func(r rune) bool { return unicode.Is(unicode.Thai, r) }) {
+		for _, a := range append([]string{name, x.Name}, x.Aliases...) {
+			if thaiName == "" && containsThai(a) {
 				thaiName = queryText(a)
-				break
+			}
+			if latinName == "" && containsLatin(a) && !containsThai(a) {
+				latinName = queryText(a)
 			}
 		}
 	}
@@ -137,6 +150,11 @@ func retrievalQueries(req citymap.ResearchRequest, sourceHosts map[string]bool) 
 	exact := name
 	if exact == "" {
 		exact = addr
+	}
+	// Prefer an actual imported Latin-script name for English queries, not
+	// a translation fabricated by the model. Keep canonical name for verification.
+	if latinName != "" {
+		exact = latinName
 	}
 	// The production allowlist is intentionally narrow. A broad search
 	// followed by rejecting all non-approved hosts wastes the paid budget.
@@ -171,10 +189,10 @@ func retrievalQueries(req citymap.ResearchRequest, sourceHosts map[string]bool) 
 	// search terms, not the trusted host or evidence checks.
 	q := func(lang, anchor, location, host string) retrievalQuery {
 		text := "\"" + anchor + "\" " + location
-		if local != "" && len(strings.Fields(text+" "+local)) <= 35 && utf8.RuneCountInString(text+" "+local+" site:"+host) <= 400 {
+		if local != "" && (lang != "en" || !containsThai(local)) && (lang != "th" || !containsLatin(local)) && len(strings.Fields(text+" "+local)) <= 35 && utf8.RuneCountInString(text+" "+local+" site:"+host) <= 400 {
 			text += " " + local
 		}
-		if addr != "" && addr != anchor && len(strings.Fields(text+" "+addr)) <= 35 && utf8.RuneCountInString(text+" "+addr+" site:"+host) <= 400 {
+		if addr != "" && addr != anchor && (lang != "en" || !containsThai(addr)) && (lang != "th" || !containsLatin(addr)) && len(strings.Fields(text+" "+addr)) <= 35 && utf8.RuneCountInString(text+" "+addr+" site:"+host) <= 400 {
 			text += " " + addr
 		}
 		return retrievalQuery{lang, strings.TrimSpace(text) + " site:" + host}
@@ -202,7 +220,7 @@ func safeRetrievalURL(target string) (*url.URL, bool) {
 	if strings.ContainsAny(u.Path, "@") || strings.ContainsFunc(u.Path, unicode.IsControl) {
 		return nil, false
 	}
-	if strings.EqualFold(u.Hostname(), "en.wikipedia.org") || strings.EqualFold(u.Hostname(), "th.wikipedia.org") {
+	if strings.EqualFold(u.Hostname(), "en.wikipedia.org") || strings.EqualFold(u.Hostname(), "th.wikipedia.org") || strings.EqualFold(u.Hostname(), "ru.wikipedia.org") {
 		article, ok := strings.CutPrefix(u.Path, "/wiki/")
 		if !ok || article == "" || article == "." || article == ".." || strings.ContainsAny(article, ":/\\") || strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || strings.Contains(strings.ToLower(u.EscapedPath()), "%5c") {
 			return nil, false
@@ -234,6 +252,9 @@ func (yandex *Yandex) SearchWeb(ctx context.Context, query string) ([]webSearchR
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, e := client.Do(req)
 	if e != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, &statusError{operation: "research"}
 	}
 	defer res.Body.Close()
@@ -265,7 +286,10 @@ func (yandex *Yandex) SearchWeb(ctx context.Context, query string) ([]webSearchR
 	if found.Response.Error.Code == 15 && len(found.Response.Docs) == 0 {
 		return []webSearchResult{}, nil
 	}
-	if found.Response.Error.Code != 0 || found.Response.Error.Text != "" {
+	if found.Response.Error.Code != 0 {
+		return nil, &searchXMLFailure{code: found.Response.Error.Code}
+	}
+	if found.Response.Error.Text != "" {
 		return nil, errProviderInvalidSchema
 	}
 	out := []webSearchResult{}
@@ -694,6 +718,72 @@ func managedQuoteIdentity(req citymap.ResearchRequest, f proposedFact) bool {
 	}
 	return true
 }
+
+// Keep the documented XML code only, never the error text. XML error 15
+// remains an ordinary no-results response. Unknown codes stop the job.
+type searchXMLFailure struct{ code int }
+
+func (e *searchXMLFailure) Error() string { return fmt.Sprintf("search XML code %d", e.code) }
+func (e *searchXMLFailure) category() string {
+	switch e.code {
+	case 1, 2, 10002:
+		return "invalid_prompt"
+	case 32, 55:
+		return "rate_limited"
+	case 31, 33, 42, 44, 48:
+		return "provider_auth"
+	case 100:
+		return "refused"
+	default:
+		return "provider_request"
+	}
+}
+
+func searchFailure(err error, tr *citymap.TraceRetrieval) bool {
+	tr.Status, tr.Reason = "failed", category(err)
+	var xmlErr *searchXMLFailure
+	if errors.As(err, &xmlErr) {
+		tr.HTTPStatus, tr.SearchXMLCode = http.StatusOK, xmlErr.code
+		tr.Reason = xmlErr.category()
+		// Query syntax, empty query, or too many words only. Quota, access,
+		// CAPTCHA, configuration, and unknown XML codes stop the job.
+		return xmlErr.code == 1 || xmlErr.code == 2 || xmlErr.code == 10002
+	}
+	var status *statusError
+	if errors.As(err, &status) {
+		tr.HTTPStatus, tr.ProviderCode = status.code, status.providerCode
+		switch status.providerCode {
+		case "permission_denied", "unauthenticated":
+			tr.Reason = "provider_auth"
+			return false
+		case "resource_exhausted", "rate_limit_exceeded", "insufficient_quota":
+			tr.Reason = "rate_limited"
+			return false
+		case "failed_precondition", "unimplemented", "out_of_range", "not_found":
+			tr.Reason = "provider_request"
+			return false
+		}
+		if status.contentFiltered() || status.code == 401 || status.code == 403 || status.code == 429 {
+			return false
+		}
+		if status.code == 0 {
+			tr.Reason = "network"
+			return true
+		}
+		if status.code == 400 {
+			// A structured query-local bad request may permit a different
+			// variant; unknown 400s need diagnosis before further paid calls.
+			switch status.providerCode {
+			case "invalid_argument", "invalid_request_error", "invalid_prompt":
+				return true
+			}
+		}
+		return status.code == 408 || status.code >= 500 && status.code <= 599
+	}
+	// Timeout of one distinct query is not an instruction to retry it.
+	return errors.Is(err, context.DeadlineExceeded)
+}
+
 func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchRequest, stage func(string), extract func(context.Context, string) (string, error)) (map[string]citymap.Fact, error) {
 	stage("searching_web")
 	queries := retrievalQueries(req, r.sourceHosts)
@@ -702,6 +792,7 @@ func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchReq
 	selected := map[string]string{}
 	var sources []managedSource
 	reads := 0
+	var queryFailure error
 	for _, q := range queries[:min(retrievalLimit, len(queries))] {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -716,10 +807,16 @@ func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchReq
 		cancel()
 		tr := citymap.TraceRetrieval{Language: q.Language, Query: q.Text, DurationMS: time.Since(started).Milliseconds(), Results: []citymap.TraceRetrievalResult{}}
 		if e != nil {
-			tr.Status = "failed"
-			tr.Reason = category(e)
+			canContinue := searchFailure(e, &tr)
 			req.Trace.Retrieval(tr)
-			return nil, e
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if !canContinue {
+				return nil, e
+			}
+			queryFailure = e
+			continue
 		}
 		tr.Status = "completed"
 		if len(docs) == 0 {
@@ -773,7 +870,8 @@ func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchReq
 	}
 	if len(sources) == 0 {
 		stage("checking_sources")
-		return nil, nil
+		// A partially failed search is not a demonstrated absence of sources.
+		return nil, queryFailure
 	}
 	stage("extracting")
 	req.Trace.ExtractionStarted()

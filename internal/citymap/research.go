@@ -2,6 +2,7 @@ package citymap
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,10 @@ type Detail struct {
 	DistrictID               string          `json:"district_id,omitempty"`
 	Status                   string          `json:"status"`
 	Stage                    string          `json:"stage,omitempty"`
+	PurposeSearchAvailable   *bool           `json:"purpose_search_available,omitempty"`
+	PurposeStatus            string          `json:"purpose_status,omitempty"`
+	PurposeStage             string          `json:"purpose_stage,omitempty"`
+	PurposeReason            string          `json:"purpose_reason,omitempty"`
 	PhotoSearchAvailable     *bool           `json:"photo_search_available,omitempty"`
 	PhotoStage               string          `json:"photo_stage,omitempty"`
 	PhotoReason              string          `json:"photo_reason,omitempty"`
@@ -67,6 +72,7 @@ type RetrievalIdentity struct {
 type ResearchRequest struct {
 	City, ID, Name, Address string
 	Lat, Lon                float64
+	PurposeOnly             bool
 	ExplicitPhoto           bool
 	PhotoOnly               bool
 	Refresh                 bool
@@ -77,16 +83,24 @@ type ResearchRequest struct {
 	Scope                   string
 	AnchorID                string
 	Accuracy                string
+	PhotoSourceURL          string `json:",omitempty"`
+	PhotoSnapshot           string `json:",omitempty"`
 }
 type LicensedPhoto struct {
-	Source     string  `json:"source"`
-	Page       string  `json:"page"`
-	Author     string  `json:"author"`
-	License    string  `json:"license"`
-	LicenseURL string  `json:"license_url,omitempty"`
-	CheckedAt  string  `json:"checked_at"`
-	Lat        float64 `json:"lat"`
-	Lon        float64 `json:"lon"`
+	Source         string   `json:"source"`
+	Page           string   `json:"page"`
+	Author         string   `json:"author"`
+	License        string   `json:"license"`
+	LicenseURL     string   `json:"license_url,omitempty"`
+	CheckedAt      string   `json:"checked_at"`
+	Lat            float64  `json:"lat"`
+	Lon            float64  `json:"lon"`
+	CoordinateKind string   `json:"coordinate_kind,omitempty"`
+	IdentityBasis  string   `json:"identity_basis,omitempty"`
+	SubjectID      string   `json:"subject_id,omitempty"`
+	SourceSHA1     string   `json:"source_sha1,omitempty"`
+	CameraLat      *float64 `json:"camera_lat,omitempty"`
+	CameraLon      *float64 `json:"camera_lon,omitempty"`
 }
 type ResearchResult struct {
 	Facts          map[string]Fact
@@ -135,6 +149,7 @@ type Research struct {
 	slots          chan struct{}
 	now            func() time.Time
 	photoBackfill  bool
+	purposeEnabled bool
 	managedEnabled bool
 	pilotLimit     int
 	policyVersion  int
@@ -213,6 +228,9 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 			rec.Status = "failed"
 			rec.Stage = "failed"
 			rec.Reason = "interrupted"
+			if strings.HasPrefix(id, "purpose/") {
+				rec.Reason = "purpose_search_interrupted"
+			}
 			rec.At = r.now().UTC()
 			r.db.Records[id] = rec
 		}
@@ -344,20 +362,20 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		if !ok {
 			return Detail{}, false
 		}
-		return m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)), true
+		return m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot))), true
 	}
 	if MetroCity(city) {
 		return Detail{}, false
 	}
 	d, ok := m.detailWithSite(city, id, false)
-	return m.attachPhoto(d), ok
+	return m.attachPurpose(m.attachPhoto(d)), ok
 }
 func (m *Map) EnrichedDetail(city, id string) (Detail, bool) {
 	if MetroCity(city) {
 		return m.Detail(city, id)
 	}
 	d, ok := m.detailWithSite(city, id, true)
-	return m.attachPhoto(d), ok
+	return m.attachPurpose(m.attachPhoto(d)), ok
 }
 func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	d, ok := m.detailBuilding(city, id)
@@ -734,7 +752,7 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 		idKey, otherKey = otherKey, idKey
 	}
 	r.mu.Lock()
-	if r.db.Records[otherKey].Status == "researching" || r.db.Records[photoKey(city, id)].Status == "researching" {
+	if r.db.Records[otherKey].Status == "researching" || (r.db.Records[photoKey(city, id)].Status == "researching" || r.db.Records[purposeKey(city, id)].Status == "researching") {
 		r.mu.Unlock()
 		d, _ = responseDetail(city, id)
 		d.Reason = "busy"
@@ -1069,6 +1087,17 @@ func photoNear(lat, lon float64, p *LicensedPhoto) bool {
 // Validate cached source data as well as new research. Only Commons image
 // files and explicit permissive licenses are accepted by the proxy.
 func validLicensedPhoto(p *LicensedPhoto) bool {
+	if p == nil {
+		return false
+	}
+	if p.CoordinateKind != "" || p.IdentityBasis != "" || p.SourceSHA1 != "" || p.SubjectID != "" {
+		if p.CoordinateKind != "building_subject" || p.IdentityBasis != "reviewed_exact_subject" || len(p.SourceSHA1) != 40 || p.SubjectID == "" {
+			return false
+		}
+		if _, e := hex.DecodeString(p.SourceSHA1); e != nil {
+			return false
+		}
+	}
 	source, err := url.Parse(p.Source)
 	if err != nil || source.Scheme != "https" || (source.Hostname() != "upload.wikimedia.org" && source.Hostname() != "thumb.wikimedia.org") || source.User != nil || source.Port() != "" || !strings.HasPrefix(source.Path, "/wikipedia/commons/") || source.Hostname() == "thumb.wikimedia.org" && (!strings.HasPrefix(source.Path, "/wikipedia/commons/thumb/") || source.RawQuery != "" || source.Fragment != "") {
 		return false

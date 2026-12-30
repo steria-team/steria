@@ -119,7 +119,19 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 					writeError(writer, 404, "city unavailable")
 					return
 				}
+				if request.URL.Path == "/v1/architect/biography" && (request.Method == http.MethodGet || request.Method == http.MethodHead || request.Method == http.MethodPost) {
+					cityArchitectBiography(writer, request)
+					return
+				}
 				if request.Method == http.MethodGet || request.Method == http.MethodHead {
+					if request.URL.Path == "/v1/architect" {
+						var cityMap *citymap.Map
+						if len(maps) > 0 {
+							cityMap = maps[0]
+						}
+						cityArchitect(cityMap, illustrator, purposes)(writer, request)
+						return
+					}
 					if request.URL.Path == "/v1/house/nearby" {
 						var cityMap *citymap.Map
 						if len(maps) > 0 {

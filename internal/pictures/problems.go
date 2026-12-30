@@ -73,6 +73,10 @@ func category(err error) string {
 	if err == nil {
 		return "unknown"
 	}
+	var searchXML *searchXMLFailure
+	if errors.As(err, &searchXML) {
+		return searchXML.category()
+	}
 	switch {
 	case errors.Is(err, errProviderEmpty):
 		return "provider_empty_answer"

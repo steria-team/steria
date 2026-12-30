@@ -33,6 +33,7 @@ COPY --from=build /map-data /map-data
 ENV GOMEMLIMIT=300MiB
 ENV MAP_DATA_CACHE_DIR=/pictures/catalog
 ENV MAP_RESEARCH_DIR=/pictures/catalog
+ENV MAP_CITY_PURPOSE_ENABLED=true
 ENV MAP_DATA_DIR=/map-data
 ENV MAP_OSM_ENRICHMENT_ENABLED=true
 # New city packs can be independently disabled without changing SPB/Samui.
