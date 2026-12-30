@@ -44,11 +44,13 @@ func New(index *houses.Index) http.Handler {
 		})
 	})
 	mux.HandleFunc("GET /v1/house/nearby", nearby(index))
+	mux.HandleFunc("GET /v1/version", version)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house/nearby", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/suggest", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS /v1/version", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /{$}", preflight("POST, OPTIONS"))
 
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

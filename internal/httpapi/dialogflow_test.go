@@ -14,7 +14,7 @@ func TestDialogflow(test *testing.T) {
 		return request(handler, "POST", "/", body)
 	}
 	checkJSON(test, post(`{"queryResult":{"intent":{"displayName":"Version"}}}`), 200,
-		`{"fulfillmentMessages":[{"text":{"text":["0.0.3"]}}]}`)
+		`{"fulfillmentMessages":[{"text":{"text":["`+Version+`"]}}]}`)
 	checkJSON(test, post(`{"queryResult":{"intent":{"displayName":"Other"}}}`), 200,
 		`{"fulfillmentMessages":[{"text":{"text":["testing 4.0"]}}]}`)
 	checkJSON(test, post(`{"queryResult":{"intent":{"displayName":"ErrorHelp"},
