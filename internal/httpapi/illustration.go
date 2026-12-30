@@ -1,9 +1,15 @@
 package httpapi
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
 	"log"
 	"net/http"
-	"strconv"
+	"sync"
+	"time"
 
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/pictures"
@@ -11,43 +17,61 @@ import (
 
 const illustrationPath = "/v1/illustration/"
 
-// Illustrator draws houses that have no photo.
+// wrongCodePause slows down guessing. Tests shorten it.
+var wrongCodePause = time.Second
+
+// Illustrator draws houses.
 type Illustrator interface {
-	Get(house houses.House) ([]byte, pictures.Status, error)
+	// Look never starts a drawing, Start does.
+	Look(house houses.House) (pictures.Picture, error)
+	Start(house houses.House) (pictures.Picture, error)
+	Story(house houses.House) (*pictures.Story, error)
+	Reset() (int, error)
 }
 
-// illustrate adds the address of the drawing to a house without a photo.
+// illustrate adds the address of the drawing to a house. The edition makes
+// browsers forget the previous drawing.
 func illustrate(illustrator Illustrator, house houses.House) houses.House {
-	if illustrator != nil && house.Photo == nil {
-		house.Illustration = illustrationPath + house.ID()
+	if illustrator != nil {
+		house.Illustration = illustrationPath + house.ID() + "?v=" + pictures.Edition
 	}
 	return house
 }
 
-// illustration answers 202 while the picture is being drawn.
+// illustration answers 202 while the picture is being drawn and 204 when nobody
+// has asked for it. Only POST starts a drawing, which costs money.
 func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		header := writer.Header()
 		header.Set("Cache-Control", "no-store")
 		house, ok := index.ByID(request.PathValue("id"))
-		if !ok || house.Photo != nil || illustrator == nil {
+		if !ok || illustrator == nil {
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
 		}
-		picture, status, err := illustrator.Get(house)
+		get := illustrator.Look
+		if request.Method == http.MethodPost {
+			get = illustrator.Start
+		}
+		picture, err := get(house)
 		if err != nil {
 			log.Printf("picture of %s: %v", house.Address, err)
 		}
-		switch status {
+		switch picture.Status {
 		case pictures.Ready:
 			header.Set("Content-Type", "image/jpeg")
-			header.Set("Content-Length", strconv.Itoa(len(picture)))
 			header.Set("X-Content-Type-Options", "nosniff")
-			header.Set("Cache-Control", "public, max-age=86400")
-			writer.Write(picture)
+			header.Set("Cache-Control", "no-cache")
+			// The same address gets a new drawing after a reset, so browsers ask
+			// each time, but load only what has changed.
+			sum := sha256.Sum256(picture.File)
+			header.Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
+			http.ServeContent(writer, request, "", time.Time{}, bytes.NewReader(picture.File))
 		case pictures.Drawing:
 			header.Set("Retry-After", "3")
-			writeJSON(writer, http.StatusAccepted, map[string]string{"status": "drawing"})
+			writeJSON(writer, http.StatusAccepted, map[string]string{"status": "drawing", "stage": string(picture.Stage)})
+		case pictures.Absent:
+			writer.WriteHeader(http.StatusNoContent)
 		case pictures.Unknown:
 			writeError(writer, http.StatusNotFound, "Too little is known about the house")
 		case pictures.Limited:
@@ -55,5 +79,63 @@ func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc
 		default:
 			writeError(writer, http.StatusBadGateway, "Could not draw the picture")
 		}
+	}
+}
+
+// illustrationStory tells how a finished drawing was made.
+func illustrationStory(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Cache-Control", "no-store")
+		house, ok := index.ByID(request.PathValue("id"))
+		if !ok || illustrator == nil {
+			writeError(writer, http.StatusNotFound, "No such picture")
+			return
+		}
+		story, err := illustrator.Story(house)
+		if err != nil {
+			log.Printf("story of %s: %v", house.Address, err)
+			writeError(writer, http.StatusInternalServerError, "Could not read the story")
+			return
+		}
+		if story == nil {
+			writeError(writer, http.StatusNotFound, "There is no drawing yet")
+			return
+		}
+		writeJSON(writer, http.StatusOK, story)
+	}
+}
+
+// resetIllustrations removes all drawings for whoever knows the code of the
+// owner. An empty code turns this off.
+func resetIllustrations(illustrator Illustrator, code string) http.HandlerFunc {
+	var guess sync.Mutex
+	return func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Cache-Control", "no-store")
+		if illustrator == nil || code == "" {
+			writeError(writer, http.StatusNotFound, "Reset is turned off")
+			return
+		}
+		var body struct{ Code string }
+		if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1<<10)).Decode(&body); err != nil {
+			writeError(writer, http.StatusBadRequest, "Expected JSON with a code")
+			return
+		}
+		given, want := sha256.Sum256([]byte(body.Code)), sha256.Sum256([]byte(code))
+		if subtle.ConstantTimeCompare(given[:], want[:]) != 1 {
+			// One wrong code a second for all visitors together.
+			guess.Lock()
+			time.Sleep(wrongCodePause)
+			guess.Unlock()
+			writeError(writer, http.StatusForbidden, "Wrong code")
+			return
+		}
+		removed, err := illustrator.Reset()
+		if err != nil {
+			log.Printf("reset of the drawings: %v", err)
+			writeError(writer, http.StatusInternalServerError, "Could not remove all drawings")
+			return
+		}
+		log.Printf("reset: %d drawings removed", removed)
+		writeJSON(writer, http.StatusOK, map[string]int{"removed": removed})
 	}
 }

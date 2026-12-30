@@ -9,7 +9,7 @@ import (
 )
 
 func TestDialogflow(test *testing.T) {
-	handler := New(&houses.Index{}, nil)
+	handler := New(&houses.Index{}, nil, "")
 	post := func(body string) *httptest.ResponseRecorder {
 		return request(handler, "POST", "/", body)
 	}
