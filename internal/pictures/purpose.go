@@ -159,7 +159,12 @@ func (service *PurposeService) run(house houses.House) {
 		job.note("назначение здания", err)
 	}
 
+	service.drawings.mutex.Lock()
+	service.drawings.settle("Назначение: "+house.Address, job, false, nil)
+	service.drawings.mutex.Unlock()
+
 	service.mutex.Lock()
+	defer service.mutex.Unlock()
 	delete(service.searching, id)
 	delete(service.failed, id)
 	if err != nil {
@@ -167,11 +172,6 @@ func (service *PurposeService) run(house houses.House) {
 	} else {
 		service.known[id] = record
 	}
-	service.mutex.Unlock()
-
-	service.drawings.mutex.Lock()
-	defer service.drawings.mutex.Unlock()
-	service.drawings.settle("Назначение: "+house.Address, job, false, nil)
 }
 
 // find returns an empty record when no page tells about the house.
