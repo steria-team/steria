@@ -134,11 +134,20 @@ func TestMetroPackFailureAndRecoveryOverHTTP(t *testing.T) {
 		t.Fatalf("nearby buildings after restoring the Bangkok pack: %s", r.Body)
 	}
 
-	for _, city := range []string{"msk", "bangkok"} {
-		path := "/v1/feature/" + city + "-osm-way-1/research?city=" + city
-		d := readAPIResponse[citymap.Detail](t, sessionRequest(app, "POST", path, owner), 503)
-		if d.ID != city+"-osm-way-1" || d.Reason != "city_research_not_enabled" || d.Quota == nil || !d.Quota.Unlimited {
-			t.Fatalf("research policy for %s: %+v", city, d)
+	for _, tc := range []struct {
+		city, query string
+		status      int
+		reason      string
+	}{
+		{"msk", "", 400, "moscow_managed_only"},
+		{"msk", "&algorithm=managed&accuracy=strict", 503, "city_research_not_enabled"},
+		{"bangkok", "", 503, "city_research_not_enabled"},
+	} {
+		id := tc.city + "-osm-way-1"
+		path := "/v1/feature/" + id + "/research?city=" + tc.city + tc.query
+		d := readAPIResponse[citymap.Detail](t, sessionRequest(app, "POST", path, owner), tc.status)
+		if d.City != tc.city || d.ID != id || d.Reason != tc.reason || d.Quota == nil || !d.Quota.Unlimited {
+			t.Fatalf("research policy for %s: %+v", path, d)
 		}
 	}
 	// The cafe names are advertised only by the POI endpoint. They do not
