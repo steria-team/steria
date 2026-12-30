@@ -22,20 +22,21 @@ import (
 // Scope site never asserts that the whole building shares the POI's name,
 // purpose, architect or construction date. No model or external API is used.
 type OSMIdentity struct {
-	Name          string   `json:"name,omitempty"`
-	Aliases       []string `json:"aliases,omitempty"`
-	Address       string   `json:"address,omitempty"`
-	Locality      string   `json:"locality,omitempty"`
-	Scope         string   `json:"scope"`
-	Decision      string   `json:"decision"`
-	SourceURL     string   `json:"source_url,omitempty"`
-	SourceID      string   `json:"source_id,omitempty"`
-	SourceVersion int      `json:"source_version,omitempty"`
-	BuildingType  string   `json:"building_type,omitempty"`
-	Purpose       string   `json:"purpose,omitempty"`
-	Snapshot      string   `json:"snapshot"`
-	Provenance    string   `json:"provenance"`
-	Reason        string   `json:"reason"`
+	Name          string               `json:"name,omitempty"`
+	Aliases       []string             `json:"aliases,omitempty"`
+	Address       string               `json:"address,omitempty"`
+	Locality      string               `json:"locality,omitempty"`
+	Scope         string               `json:"scope"`
+	Decision      string               `json:"decision"`
+	SourceURL     string               `json:"source_url,omitempty"`
+	SourceID      string               `json:"source_id,omitempty"`
+	SourceVersion int                  `json:"source_version,omitempty"`
+	BuildingType  string               `json:"building_type,omitempty"`
+	Purpose       string               `json:"purpose,omitempty"`
+	Snapshot      string               `json:"snapshot"`
+	Provenance    string               `json:"provenance"`
+	Reason        string               `json:"reason"`
+	SiteEvidence  *CuratedSiteEvidence `json:"site_evidence,omitempty"`
 }
 
 type osmPOI struct {
@@ -415,6 +416,7 @@ func (m *Map) OSMIdentity(city, id string) (*OSMIdentity, bool) {
 	if !ok || result.Decision != "accepted" || city == "samui" && !publicOSMName(result.Name) {
 		return nil, false
 	}
+	result.SiteEvidence = nil // Display evidence must never become AI input.
 	return &result, true
 }
 
@@ -445,6 +447,7 @@ func (m *Map) OSMDetail(city, id string) (OSMIdentity, bool) {
 			return OSMIdentity{Snapshot: result.Snapshot, Provenance: "osm", Scope: "site", Decision: "rejected", BuildingType: result.BuildingType, Reason: "anonymous_building_label"}, true
 		}
 		result.Aliases = append([]string(nil), result.Aliases...)
+		result.SiteEvidence = reviewedSiteEvidence(city, id, result)
 		return result, true
 	}
 	return OSMIdentity{Decision: "rejected", Scope: "site", Snapshot: m.osm.snapshot, Provenance: "osm", Reason: "no_unique_public_poi"}, true

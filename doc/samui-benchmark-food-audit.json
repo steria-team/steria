@@ -1,0 +1,666 @@
+{
+  "protocol": "Frozen OSM sample; candidate bounds only for comparison with independent sources; no OSM-derived claim as positive ground truth. Verified site rows use direct operator/merchant source or explicitly labelled mirrored operator content plus geographically independently corroborated site address; no building construction or photo claims. Distances to bounding box are approximate, not exact polygon centroid/pin proof.",
+  "review_date": "2026-12-30",
+  "sample_path": "samui-benchmark-candidates.json",
+  "rows": [
+    {
+      "row": 26,
+      "feature_id": "samui-osm-way-201742899",
+      "candidate_name": "Hachiya",
+      "candidate_category": "amenity:cafe",
+      "candidate_scope": "site",
+      "status": "verified",
+      "independent_review": "verified",
+      "verified_name": "Hachiya coffee roastery",
+      "verified_purpose": "cafe / coffee roastery",
+      "verified_address": "93/1 Moo 1, Tambon Mae Nam, Koh Samui 84330",
+      "scope": "site/business only",
+      "evidence": "Owner-published social posts syndicated in Foodyas describe artisan micro-roastery and downstairs cafe, display address and Nov 2026 activity. Independently Tripadvisor restaurant description and visitor accounts show a cafe in Mae Nam; Samui Map Info gives same 93/1 address. Syndicated map-link destination 9.5694,99.9975 is just north of the tiny candidate footprint. Treat as site, not verified whole footprint. Original Instagram and LINE unreachable in web tool; evidence of original self-description available through mirror only.",
+      "frozen_footprint_bounds_lonlat": [
+        99.9974653,
+        9.569246,
+        99.9975721,
+        9.5693372
+      ],
+      "sources": [
+        {
+          "url": "https://www.foodyas.com/TH/Amphoe-Koh-Sa-Mui/1063219847196295/Hachiya-coffee-roastery",
+          "kind": "first-party content via social mirror",
+          "evidence": "93/1 Mae Nam, cafe, roasting, 2026 dated posts; map link destination coordinates"
+        },
+        {
+          "url": "https://www.tripadvisor.com/Restaurant_Review-g1182465-d19329693-Reviews-Hachiya_Coffee_Roastery-Mae_Nam_Ko_Samui_Surat_Thani_Province.html",
+          "kind": "independent visitor review + business description",
+          "evidence": "Cafe and roastery, Mae Nam"
+        },
+        {
+          "url": "https://samui-map.info/listing/hachiya-coffee-roastery/",
+          "kind": "independent directory",
+          "evidence": "93/1 Mae Nam; links to official instagram"
+        },
+        {
+          "url": "https://instagram.com/hachiya_coffee",
+          "kind": "official social link not directly accessible",
+          "evidence": "linked by directory; not read"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.5694,
+        99.9975
+      ],
+      "pin_distance_to_bbox_m_approx": 6.9
+    },
+    {
+      "row": 27,
+      "feature_id": "samui-osm-way-528378498",
+      "candidate_name": "bamboo cafe",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "verified",
+      "independent_review": "verified",
+      "verified_name": "Bamboo Cafe & Shop",
+      "verified_purpose": "restaurant / cafe, food shop",
+      "verified_address": "199/2 Moo 1, Hua Thanon, Koh Samui 84310",
+      "scope": "site/business only",
+      "evidence": "Business social syndication lists address and self-described family restaurant with European homemade meals; Nov 2026 menu posts. Independent Tripadvisor listing with owner replies and reviews gives same precise address and food service. Syndicated map destination just SW of contour. Site-level match only; do not confuse with The Bamboo at Lamai.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0240421,
+        9.4442345,
+        100.0241635,
+        9.4443343
+      ],
+      "sources": [
+        {
+          "url": "https://www.foodyas.com/TH/Ko-Samui/891666744262450/Bamboo-Cafe-%26-Shop",
+          "kind": "first-party content via social mirror",
+          "evidence": "Family restaurant, address and dated menu posts; map link destination"
+        },
+        {
+          "url": "https://www.tripadvisor.ie/Restaurant_Review-g293918-d12661069-Reviews-Bamboo_Cafe_and_Shop-Ko_Samui_Surat_Thani_Province.html",
+          "kind": "independent visitor review and owner replies",
+          "evidence": "199/2 Moo 1 Hua Thanon and restaurant"
+        },
+        {
+          "url": "https://restaurantguru.com/Bamboo-Cafe-and-Shop-Ko-Samui",
+          "kind": "independent business listing",
+          "evidence": "address and meal service, Guan Yu nearby"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.44419,
+        100.024
+      ],
+      "pin_distance_to_bbox_m_approx": 6.8
+    },
+    {
+      "row": 28,
+      "feature_id": "samui-osm-way-199281323",
+      "candidate_name": "Babu's Indian Hot",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "cannot bind current restaurant to frozen polygon",
+      "evidence": "Business exists and new address 44/34 Mae Nam has an external pin 30+ m from candidate, which is tiny. Recent partner article dated Dec 24 2026 and customer reports explicitly indicate move to larger two-storey premises; older Tripadvisor address 110/1 Moo 4 near Shangrilah. Do not infer old polygon still restaurant. Current business only: Babu’s Indian Hot Restaurant, Indian restaurant, 44/34 Mae Nam.",
+      "frozen_footprint_bounds_lonlat": [
+        99.9899973,
+        9.5730697,
+        99.9900842,
+        9.5731489
+      ],
+      "sources": [
+        {
+          "url": "https://chillomsamui.com/guides/babus-indian-hot-maenam",
+          "kind": "event partner first-hand current guide",
+          "evidence": "Dec 24 2026, moved into larger two-storey location, Maenam Soi 34; current building photo"
+        },
+        {
+          "url": "https://www.myguidekohsamui.com/restaurants/babus-indian-hot-restaurant-samui",
+          "kind": "independent directory",
+          "evidence": "44 Maenam 34, external coordinates 9.572787,99.989876"
+        },
+        {
+          "url": "https://wanderlog.com/place/details/1257275",
+          "kind": "independent customer review",
+          "evidence": "reports moved to new two-story space"
+        },
+        {
+          "url": "https://www.tripadvisor.com/Restaurant_Review-g293918-d5494830-Reviews-Babu_s_Indian_Hot_Restaurant-Ko_Samui_Surat_Thani_Province.html",
+          "kind": "older directory",
+          "evidence": "110/1 Moo 4 near Shangrilah Bungalow"
+        },
+        {
+          "url": "https://www.facebook.com/babusindianhot/",
+          "kind": "linked official social, inaccessible",
+          "evidence": "not read"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.572787,
+        99.989876
+      ],
+      "pin_distance_to_bbox_m_approx": 34.0
+    },
+    {
+      "row": 29,
+      "feature_id": "samui-osm-way-1374473958",
+      "candidate_name": "ชาวเรือ",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "verified",
+      "independent_review": "verified",
+      "verified_name": "ร้านอาหารชาวเรือ (Chao Ruea Restaurant)",
+      "verified_purpose": "restaurant, Thai seafood",
+      "verified_address": "67/11 Bang Rak, Bo Phut, Ko Samui 84320",
+      "scope": "site/business only",
+      "evidence": "Merchant listing with address, restaurant services and map destination; independent Wanderlog lists exact Thai name, 67/11 and reviews at Bang Rak beach, matching public merchant contact. Owner social profile via mirror names Thai/European seafood on Bang Rak beach; older contact differs. Pin slightly beyond candidate boundary; verify site, not enclosed building.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0451043,
+        9.5590211,
+        100.045291,
+        9.5591646
+      ],
+      "sources": [
+        {
+          "url": "https://theslashapp.com/shop/dining/chao-ruea-restaurant_516",
+          "kind": "merchant listing",
+          "evidence": "67 Bangrak and seafood restaurant; exact Google map destination"
+        },
+        {
+          "url": "https://wanderlog.com/place/details/3455249/chao-ruea-restaurantsamui",
+          "kind": "independent review directory",
+          "evidence": "Thai name, 67/11, public listing contact matches merchant"
+        },
+        {
+          "url": "https://www.findglocal.com/TH/Amphoe-Koh-Sa-Mui/837661842970477/Chao-Ruea-Bar%26Resturant",
+          "kind": "owner social mirror",
+          "evidence": "Bang Rak seafood restaurant; older contact differs"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.5592371,
+        100.045082
+      ],
+      "pin_distance_to_bbox_m_approx": 8.4
+    },
+    {
+      "row": 30,
+      "feature_id": "samui-osm-way-528312959",
+      "candidate_name": "Food lab",
+      "candidate_category": "amenity:cafe",
+      "candidate_scope": "site",
+      "status": "incorrect",
+      "independent_review": "incorrect",
+      "verified_name": "Food Lab",
+      "verified_purpose": "restaurant (Italian trattoria), not cafe as principal purpose",
+      "verified_address": "139/10 Moo 4, Maret, Koh Samui 84310",
+      "scope": "site/business only; category discrepancy",
+      "evidence": "Owner social posts via mirror explicitly identify Italian trattoria and evening meal service; Samuist Sept 2026 Google listing confirms dinner restaurant, exact address/phone and map link 9.4704443,100.0480961 just outside footprint. Social mirror pin itself ~25m farther south, likely old/approximate location; no individual footprint truth. Wrong cafe category; expected restaurant site.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0478711,
+        9.4704655,
+        100.0480901,
+        9.4706801
+      ],
+      "sources": [
+        {
+          "url": "https://www.foodyas.com/TH/Ko-Samui/1723761364533358/FOOD-LAB",
+          "kind": "first-party content via social mirror",
+          "evidence": "Italian trattoria, 139/10 Moo 4, October 2026 posts; own link shows 9.47024,100.048"
+        },
+        {
+          "url": "https://samuist.com/restaurants/food-lab-lamai",
+          "kind": "independent map directory",
+          "evidence": "Sept 2026 verification, Italian restaurant, 139/10; Google embed coordinates"
+        },
+        {
+          "url": "https://wanderlog.com/place/details/375014/food-lab",
+          "kind": "independent restaurant directory",
+          "evidence": "same exact address, Italian restaurant"
+        },
+        {
+          "url": "https://www.facebook.com/samuilab/",
+          "kind": "linked official social inaccessible",
+          "evidence": "not read"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.4704443,
+        100.0480961
+      ],
+      "pin_distance_to_bbox_m_approx": 2.4
+    },
+    {
+      "row": 31,
+      "feature_id": "samui-osm-way-528378485",
+      "candidate_name": "Vitamin sea",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "historic restaurant only; current site identity not confirmed",
+      "evidence": "Historical Vitamin Sea restaurant documented at 195 Moo 1 Maret, Hua Thanon beachfront. Wanderlog explicitly permanently closed; Thai directory marked closed since 2022-10-31 (also stale hours contradiction). No accessible current owner statement or reliable exact independent pin (Thai directory map points to mainland provincial centroid). Strong stale-name warning, no replacement assigned and do not claim open restaurant.",
+      "frozen_footprint_bounds_lonlat": [
+        100.024305,
+        9.4441234,
+        100.0244685,
+        9.4442497
+      ],
+      "sources": [
+        {
+          "url": "https://wanderlog.com/place/details/2671688/vitamin-sea",
+          "kind": "independent directory",
+          "evidence": "195 Maret; permanently closed"
+        },
+        {
+          "url": "https://www.thaithurkic.com/vitamin-sea",
+          "kind": "business directory",
+          "evidence": "closure marked 2022-10-31; historic address 195; erroneous map pin rejected"
+        },
+        {
+          "url": "https://www.villa-finder.com/magazine/best-restaurants-in-koh-samui/",
+          "kind": "historic local guide",
+          "evidence": "Hua Thanon beachfront French-Thai restaurant, dated old article"
+        },
+        {
+          "url": "https://www.facebook.com/VitaminSeaResort",
+          "kind": "linked official social inaccessible",
+          "evidence": "not read"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null
+    },
+    {
+      "row": 32,
+      "feature_id": "samui-osm-way-545243745",
+      "candidate_name": "Seventy Fahrenheit",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "likely restaurant site, exact match/primary not established",
+      "evidence": "External restaurant listing matches name, Lamai road and near Google-derived pin 9.465929,100.044795 (~14m from bbox), but addresses conflict (124/314 vs 124/38), no accessible operator page. Cannot promote an adjacent small footprint to independent verified. Expected business-level category restaurant if confirmed.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0444293,
+        9.4656933,
+        100.0446772,
+        9.4658908
+      ],
+      "sources": [
+        {
+          "url": "https://www.myguidekohsamui.com/restaurants/seventy-fahrenheit",
+          "kind": "independent directory with coordinate",
+          "evidence": "124/314 Had Lamai Road; external pin"
+        },
+        {
+          "url": "https://wanderlog.com/place/details/1279692/seventy-fahrenheit",
+          "kind": "independent reviews",
+          "evidence": "124/314, restaurant"
+        },
+        {
+          "url": "https://mapstr.com/place/arwpQnZjKzg/seventy-fahrenheit-restaurant",
+          "kind": "directory",
+          "evidence": "124/38, restaurant"
+        },
+        {
+          "url": "https://m.facebook.com/SEVENTYRESTAURANTLAMAIKOHSAMUI/",
+          "kind": "linked official social inaccessible",
+          "evidence": "not read"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.465929,
+        100.044795
+      ],
+      "pin_distance_to_bbox_m_approx": 13.6
+    },
+    {
+      "row": 33,
+      "feature_id": "samui-osm-way-532746570",
+      "candidate_name": "Phensiri เพ็ญศิริ อาหารไทยพื้นบ้าน เกาะสมุย",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "verified",
+      "independent_review": "verified",
+      "verified_name": "Phensiri (เพ็ญศิริ)",
+      "verified_purpose": "restaurant (Southern Thai)",
+      "verified_address": "80/30 Moo 3, Suan Uthit Road, Chaweng Beach, Bo Phut, Ko Samui 84320",
+      "scope": "restaurant site only",
+      "evidence": "Direct official homepage and location page identify restaurant and precise address; its map iframe encodes 9.5117149,100.0549702 near candidate edge. TAT official Green Tourism ebook and Michelin guide independently give matching address/cuisine. 2012 opening/restaurant history not construction date.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0550359,
+        9.5116127,
+        100.055361,
+        9.5118331
+      ],
+      "sources": [
+        {
+          "url": "https://www.phensiri.com/",
+          "kind": "official first-party",
+          "evidence": "restaurant identity and Southern Thai cuisine"
+        },
+        {
+          "url": "https://www.phensiri.com/location/",
+          "kind": "official first-party",
+          "evidence": "address, Google map iframe with coordinates/name"
+        },
+        {
+          "url": "https://guide.michelin.com/en/cchanghwad-suraasdrthaanii/koh-samui_7770005/restaurant/phensiri",
+          "kind": "independent guide",
+          "evidence": "exact address and restaurant category"
+        },
+        {
+          "url": "https://api-tourismproduct.tourismthailand.org/uploads/2025/10/ebook/All_Eng_Green_Tourism_compress/file/10c2f106-3262-4f29-9477-2be9a055ae0e.pdf#page=253",
+          "kind": "official tourism authority",
+          "evidence": "same address, southern Thai cuisine"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.5117149,
+        100.0549702
+      ],
+      "pin_distance_to_bbox_m_approx": 7.2
+    },
+    {
+      "row": 34,
+      "feature_id": "samui-osm-way-236534919",
+      "candidate_name": "MuaiThai restaraunt",
+      "candidate_category": "amenity:cafe",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "no independent public identity",
+      "evidence": "Only OSM-derived clones for misspelled exact name. Samui.my explicitly uses OSM map; property guide explicitly uses OSM to locate nearby places; no operator source obtained. Do not conflate with Muay Thai gyms or other cafes.",
+      "frozen_footprint_bounds_lonlat": [
+        99.9693839,
+        9.5800576,
+        99.96951,
+        9.580192
+      ],
+      "sources": [
+        {
+          "url": "https://samui.my/places/muaithai-restaraunt",
+          "kind": "rejected OSM derivative",
+          "evidence": "states location on OSM, no postal address"
+        },
+        {
+          "url": "https://novasia.estate/en/projects/ban-tai-estate/",
+          "kind": "rejected OSM derivative",
+          "evidence": "explicit methodology uses OSM named points"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null
+    },
+    {
+      "row": 35,
+      "feature_id": "samui-osm-way-1144600432",
+      "candidate_name": "Uncle Don's",
+      "candidate_category": "amenity:cafe",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "historic cafe plausible; current building association unresolved",
+      "evidence": "Seller listing (2025) says Uncle Don’s ice cream cafe next to Shamrock Irish Pub and for sale. Independent directory lists 124/5 Had Lamai Rd. However external pin for neighboring Shamrock (9.463978,100.043617) lies inside candidate bbox itself; cannot rule out a neighboring/multi-tenant polygon or changed business after sale. No current primary source with exact pin for Uncle Don’s.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0433974,
+        9.46386,
+        100.0436313,
+        9.4640503
+      ],
+      "sources": [
+        {
+          "url": "https://www.bahtsold.com/view/ice-cream-shop-532360",
+          "kind": "seller first-party advertisement",
+          "evidence": "2025 sale; cafe, next to Shamrock"
+        },
+        {
+          "url": "https://wanderlog.com/list/geoCategory/361484/best-desserts-and-snacks-in-surat-thani-province",
+          "kind": "independent directory",
+          "evidence": "124/5 Had Lamai Road; coffee/ice cream"
+        },
+        {
+          "url": "https://www.myguidekohsamui.com/nightlife/shamrock-irish-pub",
+          "kind": "neighbor location directory",
+          "evidence": "Shamrock pin inside candidate bbox, ambiguity"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.463978,
+        100.043617
+      ],
+      "pin_distance_to_bbox_m_approx": 0.0
+    },
+    {
+      "row": 36,
+      "feature_id": "samui-osm-way-666648871",
+      "candidate_name": "My Thai Food restaurant",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "possible local restaurant not independently linked to frozen geometry",
+      "evidence": "Generic name. Samui Map Info and recent Koh Samui Eats list Thai restaurant in Lamai, but no precise independent primary owner address/pin; another same-name entry at Fisherman Village 79/7 shows ambiguity. Do not attribute Bophut business to Lamai contour.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0409295,
+        9.4646168,
+        100.0410374,
+        9.4647139
+      ],
+      "sources": [
+        {
+          "url": "https://samui-map.info/listing/my-thai-food-restaurant/",
+          "kind": "independent directory",
+          "evidence": "Maret, Lamai; no exact postal address"
+        },
+        {
+          "url": "https://kohsamuieats.com/guides/cheap-thai-food-lamai/",
+          "kind": "independent review ranking",
+          "evidence": "My Thai Food restaurant in Lamai"
+        },
+        {
+          "url": "https://untappd.com/v/my-thai-food-restaurant/13222370",
+          "kind": "counterexample directory",
+          "evidence": "same name at 79/7 Moo 1 Fisherman Village"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null
+    },
+    {
+      "row": 37,
+      "feature_id": "samui-osm-way-169729164",
+      "candidate_name": "Link Cuisine & Lounge, Italian Restaurant",
+      "candidate_category": "amenity:restaurant",
+      "candidate_scope": "site",
+      "status": "verified",
+      "independent_review": "verified",
+      "verified_name": "LINK Cuisine & Lounge",
+      "verified_purpose": "restaurant and rooftop lounge",
+      "verified_address": "Fisherman’s Village, Bophut, Koh Samui 84320; 79/1 or 79/3 Moo 1 (inconsistent)",
+      "scope": "site/business only",
+      "evidence": "Direct business website gives same name and Bophut address, owner social mirror Oct 2026 explicitly restaurant/lounge and phone matches official site, third-party Samui Beach Club directory confirms and Google map link pin (9.5601758,100.0296926) within candidate bbox. Street number differs 79/1 vs official old 79/3, keep area and not fabricate definitive number; scope site/restaurant not architecture.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0296104,
+        9.5601744,
+        100.0297612,
+        9.5603554
+      ],
+      "sources": [
+        {
+          "url": "https://linkcuisine.com/",
+          "kind": "official first-party",
+          "evidence": "name LINK Cuisine & Lounge"
+        },
+        {
+          "url": "https://linkcuisine.com/contact/",
+          "kind": "official first-party",
+          "evidence": "79/3 Moo1 and contact"
+        },
+        {
+          "url": "https://www.findglocal.com/TH/Ko-Samui/1692851810937804/LINK-Cuisine",
+          "kind": "first-party content via social mirror",
+          "evidence": "79/1, active October 2026, restaurant/lounge"
+        },
+        {
+          "url": "https://www.samuibeachclub.com/venues/link-cuisine",
+          "kind": "independent directory",
+          "evidence": "79/1, contact matches official, Google map link inside bbox"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null,
+      "external_pin_latlon": [
+        9.5601758,
+        100.0296926
+      ],
+      "pin_distance_to_bbox_m_approx": 0.0
+    },
+    {
+      "row": 44,
+      "feature_id": "samui-osm-way-189844300",
+      "candidate_name": "Lakchame Boutique",
+      "candidate_category": "shop:clothes",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "no independent current public identity",
+      "evidence": "Only OSM-based directory and Maps.me references to clothing store, no verified official page, address or current operator.",
+      "frozen_footprint_bounds_lonlat": [
+        100.0384032,
+        9.4544833,
+        100.0386003,
+        9.4546534
+      ],
+      "sources": [
+        {
+          "url": "https://maps.me/maps/country-praethsaithy/city-baanlaaim-416647459/",
+          "kind": "rejected OSM derivative",
+          "evidence": "lists Lakchame Boutique as clothes shop, no independent operator"
+        },
+        {
+          "url": "https://thailand-streets.openalfa.com/ko-samui/shopping",
+          "kind": "rejected OSM derivative",
+          "evidence": "lists name only"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null
+    },
+    {
+      "row": 45,
+      "feature_id": "samui-osm-way-545470144",
+      "candidate_name": "Family Markt",
+      "candidate_category": "shop:supermarket",
+      "candidate_scope": "site",
+      "status": "unresolved",
+      "independent_review": "unresolved",
+      "verified_name": null,
+      "verified_purpose": null,
+      "verified_address": null,
+      "scope": "likely stale chain name; exact current shop unknown",
+      "evidence": "FamilyMart Thailand rebranded to Tops Daily / withdrew 2023 (operator 2023 business model and NACS trade association 2024 report); if typo Family Markt refers to FamilyMart, current name is stale. Official Tops Bophut Beach Road and Samui Road branches have distinct pins ~0.5–0.9 km away, so cannot silently assign either to this contour. Specific tenant unverified; no current name or purpose accepted.",
+      "frozen_footprint_bounds_lonlat": [
+        100.018402,
+        9.5636938,
+        100.0186887,
+        9.5639095
+      ],
+      "sources": [
+        {
+          "url": "https://www.centralretail.com/en/newsroom/news-and-activities/677/tops-unveils-new-tops-daily-joy-venience-store-model-filling-market-gaps-with-the-4-joy-strategy-and-everydayforeveryone-concept-discover-daily-delights-now-in-525-branches-nationwide",
+          "kind": "official retailer announcement",
+          "evidence": "2023 Tops Daily convenience store rollout"
+        },
+        {
+          "url": "https://www.convenience.org/stay-current/press-releases/2024-press-releases/tops-daily-named-asia-pacific-convenience-retailer",
+          "kind": "independent industry association",
+          "evidence": "FamilyMart locations rebranded in 2023"
+        },
+        {
+          "url": "https://www.thephuketnews.com/no-more-familymart-for-thailand-as-retailer-withdraws-from-market-89197.php",
+          "kind": "independent news",
+          "evidence": "2023 chain withdrawal"
+        },
+        {
+          "url": "https://corporate.tops.co.th/store-branch/tops-daily-bophut-beach-road/",
+          "kind": "official branch locator",
+          "evidence": "coordinates 9.5595242,100.0250776, not this contour"
+        },
+        {
+          "url": "https://corporate.tops.co.th/store-branch/tops-daily-samui-road/",
+          "kind": "official branch locator",
+          "evidence": "coordinates 9.5655,100.014379, not this contour"
+        }
+      ],
+      "build_year": null,
+      "architect": null,
+      "architectural_style": null,
+      "photo": null
+    }
+  ]
+}
