@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -149,23 +148,34 @@ func reviewExterior(ctx context.Context, req citymap.ResearchRequest, client *ht
 	}, nil
 }
 
-func commonsExactDepicts(ctx context.Context, client *http.Client, pageID int, qid string) (bool, error) {
+func commonsExactDepicts(ctx context.Context, client *http.Client, pageID int, qid string) (matched bool, err error) {
+	const operation = "depicts"
+	finish, blocked := beginCommons(ctx, operation, false)
+	if blocked.Code != "" {
+		return false, blocked
+	}
+	defer func() {
+		f := finish(citymap.PhotoFailureFor(err), err == nil)
+		if f.Code != "" {
+			err = f
+		}
+	}()
 	id := fmt.Sprintf("M%d", pageID)
 	params := url.Values{"action": {"wbgetentities"}, "format": {"json"}, "ids": {id}, "props": {"claims"}, "maxlag": {"5"}}
 	request, e := http.NewRequestWithContext(ctx, http.MethodGet, "https://commons.wikimedia.org/w/api.php?"+params.Encode(), nil)
 	if e != nil {
-		return false, citymap.NewPhotoFailure("commons_http_error", 0)
+		return false, citymap.PhotoFailure{Code: "commons_http_error", Detail: "request", Operation: operation}
 	}
 	request.Header.Set("User-Agent", "Steria/1.0 (building architecture research; https://github.com/steria-team/steria)")
 	copy := *client
 	copy.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, e := copy.Do(request)
 	if e != nil {
-		return false, citymap.PhotoFailureFor(e)
+		return false, commonsTransportFailure(e, operation)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return false, commonsHTTPFailure(resp.StatusCode)
+		return false, commonsResponseError(resp, operation)
 	}
 	var data struct {
 		Error    json.RawMessage
@@ -174,14 +184,14 @@ func commonsExactDepicts(ctx context.Context, client *http.Client, pageID int, q
 			Statements map[string]json.RawMessage
 		}
 	}
-	if e = json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&data); e != nil {
-		if ctx.Err() != nil {
-			return false, citymap.PhotoFailureFor(ctx.Err())
-		}
-		return false, citymap.NewPhotoFailure("commons_invalid_response", resp.StatusCode)
+	if f := decodeCommonsMetadata(ctx, resp, operation, &data); f.Code != "" {
+		return false, f
 	}
 	if len(data.Error) > 0 && string(data.Error) != "null" {
-		return false, commonsAPIFailure(data.Error, resp.StatusCode)
+		return false, commonsObservedFailure(commonsAPIFailure(data.Error, resp.StatusCode), resp, operation)
+	}
+	if data.Entities == nil {
+		return false, invalidCommonsResponse(resp, operation)
 	}
 	entity, ok := data.Entities[id]
 	if !ok || len(data.Entities) != 1 || entity.Type != "mediainfo" || entity.ID != id {

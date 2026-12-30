@@ -68,60 +68,10 @@ func moscowQueries(req citymap.ResearchRequest) []retrievalQuery {
 	}
 }
 
-// Keep house fractions and корпус/строение suffixes. Normalize only a known
-// address formatting variation; never strip house digits or use a nearby
-// street match. The raw numbered address still has to appear on the source.
-func normalizeMoscowAddress(raw string) string {
-	tokens := strings.Fields(photoAddressText(raw))
-	out := make([]string, 0, len(tokens))
-	for _, w := range tokens {
-		if len(w) > len("с") && (strings.HasPrefix(w, "с") || strings.HasPrefix(w, "к")) {
-			prefix := string([]rune(w)[0])
-			rest := strings.TrimPrefix(w, prefix)
-			if rest != "" && strings.Trim(rest, "0123456789") == "" {
-				if prefix == "с" {
-					out = append(out, "строение", rest)
-				} else {
-					out = append(out, "корпус", rest)
-				}
-				continue
-			}
-		}
-		switch w {
-		case "москва", "россия", "г", "город", "дом", "д":
-			continue
-		case "ул":
-			w = "улица"
-		case "просп", "пр-т":
-			w = "проспект"
-		case "пер":
-			w = "переулок"
-		case "наб":
-			w = "набережная"
-		case "пл":
-			w = "площадь"
-		case "корп", "к":
-			w = "корпус"
-		case "стр", "с":
-			w = "строение"
-		}
-		// Postcode is not a house number.
-		if len(w) == 6 && strings.Trim(w, "0123456789") == "" {
-			continue
-		}
-		out = append(out, w)
-	}
-	return strings.Join(out, " ")
-}
+// Compare the exact typed building address, not punctuation or a numeric
+// prefix. The shared research matcher also handles street type ordering.
 func moscowAddressMatch(target, excerpt string) bool {
-	if exactNumberedPhotoAddress(target, excerpt) {
-		return true
-	}
-	target = normalizeMoscowAddress(target)
-	// Do not normalize the complete source page indiscriminately; this helper
-	// is for bounded literal quotes/windows. exactNumberedPhotoAddress still
-	// rejects adjacent corpus suffix and a different number.
-	return exactNumberedPhotoAddress(target, normalizeMoscowAddress(excerpt))
+	return researchRussianAddressMatch(target, excerpt)
 }
 func moscowSourceEvidence(req citymap.ResearchRequest, raw string) string {
 	text := cleanFeatureText(raw)

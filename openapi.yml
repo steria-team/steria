@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.21.1
+  version: 0.21.2
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1814,9 +1814,15 @@ components:
         photo_failure_code:
           type: string
           description: Последняя сохранённая безопасная категория сбоя поиска фото; не текущий статус
-          enum: [commons_maxlag, commons_rate_limited, commons_unavailable, commons_auth, commons_api_error, commons_http_error, commons_invalid_response, commons_redirect_denied, photo_timeout, photo_cancelled, photo_network, photo_search_other]
+          enum: [commons_maxlag, commons_rate_limited, commons_unavailable, commons_auth, commons_api_error, commons_http_error, commons_invalid_response, commons_redirect_denied, commons_request_invalid, commons_backoff, photo_timeout, photo_cancelled, photo_network, photo_search_other]
         photo_failure_status: {type: integer, minimum: 100, maximum: 599, description: HTTP-статус последнего сбоя если известен}
         photo_failure_at: {type: string, format: date-time, description: Время последнего сохранённого сбоя UTC}
+        photo_failure_api_code: {type: string, description: Только проверенный MediaWiki code либо other}
+        photo_failure_operation: {type: string, enum: [geosearch, named_search, exact_title, depicts, discovery]}
+        photo_failure_detail: {type: string, enum: [dns, timeout, cancelled, tls, network, json, api_code, http, redirect, request, circuit_open, manual_probe_required, probe_busy, storage, other]}
+        photo_failure_retry_at: {type: string, format: date-time, description: Историческая безопасная дата паузы при сбое}
+        photo_attempt_origin: {type: string, enum: [automatic, manual, research, night_research, paid_discovery, night_discovery]}
+        photo_attempt_count: {type: integer, minimum: 1, maximum: 1000000, description: Число принятых задач поиска фото в записи, не число сетевых вызовов}
         research_scope: {type: string, enum: [site, building]}
         building_status: {type: string}
         building_stage: {type: string}

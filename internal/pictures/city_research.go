@@ -60,11 +60,19 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		stage("photos")
 		// Commons serves a free, license-aware metadata API. Do not scrape
 		// Google Images, booking websites or official hotel photos.
+		photoCtx, scope := withCommonsGate(ctx, req)
 		var photo *citymap.LicensedPhoto
 		var photoErr error
 		if req.ExplicitPhoto {
 			if req.AllowYandexPhotoDiscovery && req.City == "msk" {
-				photo, photoErr = findCommonsBuildingPhoto(ctx, req, publicClient(), func(ctx context.Context, query string) ([]WebPhoto, error) {
+				photo, photoErr = findCommonsBuildingPhoto(photoCtx, req, publicClient(), func(ctx context.Context, query string) ([]WebPhoto, error) {
+					// Never enter the separately authorized paid discovery while the
+					// Commons gate is open or awaits a manual free probe, including skipFree.
+					release, blocked := beginCommons(ctx, "discovery", true)
+					if blocked.Code != "" {
+						return nil, blocked
+					}
+					defer release(citymap.PhotoFailure{}, false)
 					j := &job{Studio: service.studio, safeNotes: true}
 					// Call provider exactly once; never use job.FindPhotos retry wrapper.
 					found, e := service.studio.FindPhotos(ctx, query)
@@ -75,7 +83,7 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 					return found, e
 				})
 			} else {
-				photo, photoErr = findCommonsBuildingPhoto(ctx, req, publicClient())
+				photo, photoErr = findCommonsBuildingPhoto(photoCtx, req, publicClient())
 			}
 		} else if req.Managed {
 			hints := CommonsPhotoHints{}
@@ -83,12 +91,15 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 				hints.Scope = "building"
 				hints.Aliases = append([]string(nil), req.RetrievalIdentity.Aliases...)
 			}
-			photo, photoErr = findCommonsPhotoManaged(ctx, req, publicClient(), hints)
+			photo, photoErr = findCommonsPhotoManaged(photoCtx, req, publicClient(), hints)
 		} else {
-			photo, photoErr = findCommonsPhoto(ctx, req, publicClient())
+			photo, photoErr = findCommonsPhoto(photoCtx, req, publicClient())
 		}
-		if photoErr != nil {
-			result.PhotoFailure = citymap.PhotoFailureFor(photoErr)
+		if photoErr != nil || scope.last.Code != "" {
+			result.PhotoFailure = scope.last
+			if result.PhotoFailure.Code == "" {
+				result.PhotoFailure = citymap.PhotoFailureFor(photoErr)
+			}
 			req.Trace.Error("photos", result.PhotoFailure.Code)
 			req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: result.PhotoFailure.Code}})
 		}

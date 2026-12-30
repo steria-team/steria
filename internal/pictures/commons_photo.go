@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -53,7 +52,7 @@ func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *
 		return nil, nil
 	}
 	params := url.Values{
-		"action": {"query"}, "format": {"json"}, "formatversion": {"2"},
+		"action": {"query"}, "format": {"json"}, "formatversion": {"2"}, "maxlag": {"5"},
 		"generator": {"geosearch"}, "ggscoord": {fmt.Sprintf("%.6f|%.6f", req.Lat, req.Lon)},
 		"ggsradius": {"100"}, "ggsnamespace": {"6"}, "ggslimit": {"12"},
 		"prop": {"coordinates|imageinfo"}, "iiprop": {"url|size|mime|mediatype|extmetadata"},
@@ -66,63 +65,95 @@ func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *
 	return chooseCommonsPhoto(req, pages), nil
 }
 
-func queryCommonsPhotos(ctx context.Context, client *http.Client, params url.Values) ([]commonsPage, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://commons.wikimedia.org/w/api.php?"+params.Encode(), nil)
-	if err != nil {
-		return nil, citymap.NewPhotoFailure("commons_http_error", 0)
+func queryCommonsPhotos(ctx context.Context, client *http.Client, params url.Values) (pages []commonsPage, err error) {
+	operation := commonsOperation(params)
+	finish, blocked := beginCommons(ctx, operation, false)
+	if blocked.Code != "" {
+		return nil, blocked
+	}
+	defer func() {
+		f := finish(citymap.PhotoFailureFor(err), err == nil)
+		if f.Code != "" {
+			err = f
+		}
+	}()
+	request, e := http.NewRequestWithContext(ctx, http.MethodGet, "https://commons.wikimedia.org/w/api.php?"+params.Encode(), nil)
+	if e != nil {
+		return nil, citymap.PhotoFailure{Code: "commons_http_error", Detail: "request", Operation: operation}
 	}
 	request.Header.Set("User-Agent", "Steria/1.0 (building architecture research; https://github.com/steria-team/steria)")
 	copy := *client
 	copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 3 || req.URL.Scheme != "https" || req.URL.Hostname() != "commons.wikimedia.org" || req.URL.Port() != "" {
-			return citymap.NewPhotoFailure("commons_redirect_denied", 0)
+			return citymap.PhotoFailure{Code: "commons_redirect_denied", Detail: "redirect", Operation: operation}
 		}
 		return nil
 	}
-	response, err := copy.Do(request)
-	if err != nil {
-		return nil, citymap.PhotoFailureFor(err)
+	response, e := copy.Do(request)
+	if e != nil {
+		return nil, commonsTransportFailure(e, operation)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != 200 {
-		return nil, commonsHTTPFailure(response.StatusCode)
+		return nil, commonsResponseError(response, operation)
 	}
 	var payload struct {
-		Query struct{ Pages []commonsPage }
-		Error json.RawMessage
+		Query         *struct{ Pages json.RawMessage }
+		Error         json.RawMessage
+		BatchComplete json.RawMessage `json:"batchcomplete"`
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&payload); err != nil {
-		if ctx.Err() != nil {
-			return nil, citymap.PhotoFailureFor(ctx.Err())
-		}
-		return nil, citymap.NewPhotoFailure("commons_invalid_response", response.StatusCode)
+	if f := decodeCommonsMetadata(ctx, response, operation, &payload); f.Code != "" {
+		return nil, f
 	}
 	if len(payload.Error) > 0 && string(payload.Error) != "null" {
-		return nil, commonsAPIFailure(payload.Error, response.StatusCode)
+		return nil, commonsObservedFailure(commonsAPIFailure(payload.Error, response.StatusCode), response, operation)
 	}
-	return payload.Query.Pages, nil
+	// MediaWiki can report a valid empty result using batchcomplete:true or
+	// the legacy empty string with no query object. Null/arbitrary envelopes
+	// are not a confirmed healthy metadata response.
+	if payload.Query == nil {
+		if string(payload.BatchComplete) == "true" || string(payload.BatchComplete) == `""` {
+			return nil, nil
+		}
+		return nil, invalidCommonsResponse(response, operation)
+	}
+	if len(payload.Query.Pages) == 0 {
+		return nil, nil
+	}
+	if string(payload.Query.Pages) == "null" || json.Unmarshal(payload.Query.Pages, &pages) != nil {
+		return nil, invalidCommonsResponse(response, operation)
+	}
+	return pages, nil
 }
 
-// Only the structured, reviewed MediaWiki error.code is interpreted.
+// Interpret an exact allowlisted structured MediaWiki error.code only.
 func commonsAPIFailure(raw json.RawMessage, status int) citymap.PhotoFailure {
 	var e struct {
 		Code string `json:"code"`
 	}
 	if json.Unmarshal(raw, &e) != nil {
-		return citymap.NewPhotoFailure("commons_invalid_response", status)
+		return citymap.PhotoFailure{Code: "commons_invalid_response", Status: status, Detail: "json"}
 	}
 	code := "commons_api_error"
+	api := "other"
 	switch e.Code {
 	case "maxlag":
 		code = "commons_maxlag"
+		api = e.Code
 	case "ratelimited", "throttled":
 		code = "commons_rate_limited"
+		api = e.Code
 	case "readapidenied", "permissiondenied", "badtoken", "notloggedin":
 		code = "commons_auth"
+		api = e.Code
 	case "readonly", "internal_api_error", "backend-failure":
 		code = "commons_unavailable"
+		api = e.Code
+	case "badvalue", "missingparam", "invalidparammix", "invalidtitle", "unknown_action", "paramvalidator-badvalue":
+		code = "commons_request_invalid"
+		api = e.Code
 	}
-	return citymap.NewPhotoFailure(code, status)
+	return citymap.PhotoFailure{Code: code, Status: status, APICode: api, Detail: "api_code"}
 }
 
 func commonsHTTPFailure(status int) citymap.PhotoFailure {
@@ -137,7 +168,7 @@ func commonsHTTPFailure(status int) citymap.PhotoFailure {
 	case status >= 300 && status <= 399:
 		code = "commons_redirect_denied"
 	}
-	return citymap.NewPhotoFailure(code, status)
+	return citymap.PhotoFailure{Code: code, Status: status, Detail: "http"}
 }
 
 func distanceMeters(lat1, lon1, lat2, lon2 float64) float64 {

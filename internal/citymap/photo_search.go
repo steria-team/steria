@@ -194,6 +194,23 @@ func (m *Map) attachPhoto(d Detail) Detail {
 		yandexAvailable = !r.db.MoscowPhotoReservations[photoKey(d.City, d.ID)] && len(r.db.MoscowPhotoReservations) < 10 && r.moscowReservedMilliRub()+moscowPhotoReserveMilliRub <= moscowTotalReserveMilliRub
 		r.mu.Unlock()
 	}
+	// Do not disable a ready photo or hide its provenance; only admission
+	// for a new provider request is affected by the shared health gate.
+	if failure := r.commons.Availability(true); failure.Code != "" {
+		available = false
+		autoAvailable = false
+		yandexAvailable = false
+		d.PhotoReason = "commons_backoff"
+		if !failure.RetryAt.IsZero() && (d.PhotoRetryAt == nil || failure.RetryAt.After(*d.PhotoRetryAt)) {
+			d.PhotoRetryAt = &failure.RetryAt
+		}
+	} else if failure := r.commons.Availability(false); failure.Code != "" {
+		autoAvailable = false
+		yandexAvailable = false
+		if d.PhotoReason == "" {
+			d.PhotoReason = "commons_manual_probe_required"
+		}
+	}
 	return d
 }
 
@@ -233,6 +250,18 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	if !licensedCity(d.City) || m.research == nil || !m.research.photoBackfill {
 		d.PhotoReason = "photo_search_disabled"
 		return d, 503, nil
+	}
+	if d.PhotoStatus != "ready" && d.PhotoStatus != "searching" {
+		if failure := m.research.commons.Availability(!automatic && !yandex); failure.Code != "" {
+			d.PhotoReason = "commons_backoff"
+			if !failure.RetryAt.IsZero() && (d.PhotoRetryAt == nil || failure.RetryAt.After(*d.PhotoRetryAt)) {
+				d.PhotoRetryAt = &failure.RetryAt
+			}
+			if automatic {
+				return d, 200, nil
+			}
+			return d, 429, nil
+		}
 	}
 	if yandex && (!owner || d.YandexPhotoSearchAvailable == nil || !*d.YandexPhotoSearchAvailable) {
 		d.PhotoReason = "yandex_photo_pilot_unavailable"
@@ -277,7 +306,7 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	if automatic {
 		// No auto revalidation/retry, even after a stale fingerprint or cooldown.
 		old := r.db.Records[key(city, id)]
-		if prior.Status != "" || old.Photo != nil || !old.PhotoCheckedAt.IsZero() {
+		if prior.Status != "" || !prior.PhotoFailureAt.IsZero() || prior.PhotoAttemptCount > 0 || old.Photo != nil || !old.PhotoCheckedAt.IsZero() || !old.PhotoFailureAt.IsZero() {
 			r.mu.Unlock()
 			d, _ = m.Detail(city, id)
 			return d, 200, nil
@@ -345,7 +374,16 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	if stale {
 		historical = record{}
 	}
-	r.db.Records[k] = record{PhotoFailureCode: historical.PhotoFailureCode, PhotoFailureStatus: historical.PhotoFailureStatus, PhotoFailureAt: historical.PhotoFailureAt, Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
+	pending := record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
+	copyPhotoDiagnostics(&pending, historical)
+	origin := "manual"
+	if automatic {
+		origin = "automatic"
+	} else if req.AllowYandexPhotoDiscovery {
+		origin = "paid_discovery"
+	}
+	photoAttempt(&pending, origin)
+	r.db.Records[k] = pending
 	lastAuto := r.db.AutoPhotoLastAt
 	if automatic {
 		r.db.AutoPhotoTotal++
@@ -388,6 +426,15 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 
 func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic bool) {
 	defer func() { <-r.slots }()
+	req.CommonsGate = r.commons
+	req.PhotoOrigin = "manual"
+	if automatic {
+		req.PhotoOrigin = "automatic"
+	} else if req.NightExperiment {
+		req.PhotoOrigin = "night_discovery"
+	} else if req.AllowYandexPhotoDiscovery {
+		req.PhotoOrigin = "paid_discovery"
+	}
 	ctx, cancel := nightWorkerContext(req, 45*time.Second)
 	defer cancel()
 	res, err := r.researcher(ctx, req, func(stage string) {
@@ -398,7 +445,8 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 	r.setStage(k, "saving")
 	now := r.now().UTC()
 	prior := r.readKey(k)
-	rec := record{PhotoFailureCode: prior.PhotoFailureCode, PhotoFailureStatus: prior.PhotoFailureStatus, PhotoFailureAt: prior.PhotoFailureAt, Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
+	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
+	copyPhotoDiagnostics(&rec, prior)
 	if err != nil {
 		rec.Status = "failed"
 		rec.Stage = "failed"
@@ -408,6 +456,9 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 			failure = PhotoFailureFor(err)
 		}
 		setPhotoFailure(&rec, failure, now)
+	}
+	if err == nil && res.PhotoFailure.Code != "" {
+		setPhotoFailure(&rec, res.PhotoFailure, now)
 	}
 	if err == nil && res.Photo != nil && validLicensedPhoto(res.Photo) && reviewedPhotoCurrent(req, res.Photo, now) && photoNear(req.Lat, req.Lon, res.Photo) {
 		rec.Status = "known"
