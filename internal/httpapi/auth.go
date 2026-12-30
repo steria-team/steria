@@ -1,0 +1,113 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"strings"
+	"sync"
+
+	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/houses"
+	"github.com/steria-team/steria/internal/pictures"
+)
+
+// CallbackPath is registered with the providers as the redirect address.
+const CallbackPath = "/v1/auth/callback"
+
+// addAuth serves the sign-in. Without a service there are no providers and
+// everything is open.
+func addAuth(mux *http.ServeMux, visitors *auth.Service) {
+	mux.HandleFunc("GET /v1/auth", func(writer http.ResponseWriter, request *http.Request) {
+		names := []string{}
+		if visitors != nil {
+			names = visitors.Providers()
+		}
+		writer.Header().Set("Cache-Control", "no-cache")
+		writeJSON(writer, http.StatusOK, map[string]any{"providers": names})
+	})
+	mux.HandleFunc("OPTIONS /v1/auth", preflight("GET, HEAD, OPTIONS"))
+	if visitors == nil {
+		return
+	}
+	mux.HandleFunc("GET /v1/auth/start", func(writer http.ResponseWriter, request *http.Request) {
+		query := request.URL.Query()
+		page, err := visitors.Start(query.Get("provider"), query.Get("challenge"))
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, "Expected a provider and a challenge")
+			return
+		}
+		redirect(writer, page)
+	})
+	mux.HandleFunc("GET "+CallbackPath, func(writer http.ResponseWriter, request *http.Request) {
+		page, err := visitors.Finish(request.Context(), request.URL.Query())
+		if err != nil {
+			log.Printf("sign-in: %v", err)
+		}
+		redirect(writer, page)
+	})
+	mux.HandleFunc("POST /v1/auth/session", func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Cache-Control", "no-store")
+		var body struct{ Ticket, Verifier string }
+		if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 4<<10)).Decode(&body); err != nil {
+			writeError(writer, http.StatusBadRequest, "Expected JSON with a ticket and a verifier")
+			return
+		}
+		session, err := visitors.Exchange(body.Ticket, body.Verifier)
+		if err != nil {
+			writeError(writer, http.StatusForbidden, "The ticket is not valid")
+			return
+		}
+		writeJSON(writer, http.StatusOK, map[string]string{"session": session})
+	})
+	mux.HandleFunc("OPTIONS /v1/auth/session", preflight("POST, OPTIONS"))
+}
+
+func redirect(writer http.ResponseWriter, page string) {
+	header := writer.Header()
+	header.Set("Cache-Control", "no-store")
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("Location", page)
+	writer.WriteHeader(http.StatusFound)
+}
+
+// startIllustration lets only signed-in visitors start a drawing, a few a day
+// each. What is already drawn or being drawn is open to everyone.
+func startIllustration(index *houses.Index, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
+	if illustrator == nil || visitors == nil {
+		return illustration(index, illustrator)
+	}
+	// Two requests at once must not get past the limit of a visitor.
+	var one sync.Mutex
+	return func(writer http.ResponseWriter, request *http.Request) {
+		house, ok := index.ByID(request.PathValue("id"))
+		if !ok {
+			illustration(index, illustrator)(writer, request)
+			return
+		}
+		one.Lock()
+		defer one.Unlock()
+		picture, err := illustrator.Look(house)
+		if err == nil && picture.Status == pictures.Absent {
+			writer.Header().Set("Cache-Control", "no-store")
+			token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
+			user, ok := visitors.User(token)
+			if !ok {
+				writeError(writer, http.StatusUnauthorized, "Sign in to draw the house")
+				return
+			}
+			if !visitors.Allowed(user) {
+				writeJSON(writer, http.StatusTooManyRequests, map[string]any{
+					"message": map[string]string{"Error": "No more pictures for you today"},
+					"limit":   "visitor",
+				})
+				return
+			}
+			picture, err = illustrator.Start(house)
+			if err == nil && picture.Status == pictures.Drawing {
+				visitors.Count(user)
+			}
+		}
+		writeIllustration(writer, request, house, picture, err)
+	}
+}

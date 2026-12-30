@@ -42,8 +42,7 @@ func illustrate(illustrator Illustrator, house houses.House) houses.House {
 // has asked for it. Only POST starts a drawing, which costs money.
 func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		header := writer.Header()
-		header.Set("Cache-Control", "no-store")
+		writer.Header().Set("Cache-Control", "no-store")
 		house, ok := index.ByID(request.PathValue("id"))
 		if !ok || illustrator == nil {
 			writeError(writer, http.StatusNotFound, "No such picture")
@@ -54,31 +53,37 @@ func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc
 			get = illustrator.Start
 		}
 		picture, err := get(house)
-		if err != nil {
-			log.Printf("picture of %s: %v", house.Address, err)
-		}
-		switch picture.Status {
-		case pictures.Ready:
-			header.Set("Content-Type", "image/jpeg")
-			header.Set("X-Content-Type-Options", "nosniff")
-			header.Set("Cache-Control", "no-cache")
-			// The same address gets a new drawing after a reset, so browsers ask
-			// each time, but load only what has changed.
-			sum := sha256.Sum256(picture.File)
-			header.Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
-			http.ServeContent(writer, request, "", time.Time{}, bytes.NewReader(picture.File))
-		case pictures.Drawing:
-			header.Set("Retry-After", "3")
-			writeJSON(writer, http.StatusAccepted, map[string]string{"status": "drawing", "stage": string(picture.Stage)})
-		case pictures.Absent:
-			writer.WriteHeader(http.StatusNoContent)
-		case pictures.Unknown:
-			writeError(writer, http.StatusNotFound, "Too little is known about the house")
-		case pictures.Limited:
-			writeError(writer, http.StatusTooManyRequests, "No more pictures today")
-		default:
-			writeError(writer, http.StatusBadGateway, "Could not draw the picture")
-		}
+		writeIllustration(writer, request, house, picture, err)
+	}
+}
+
+func writeIllustration(writer http.ResponseWriter, request *http.Request, house houses.House, picture pictures.Picture, err error) {
+	header := writer.Header()
+	header.Set("Cache-Control", "no-store")
+	if err != nil {
+		log.Printf("picture of %s: %v", house.Address, err)
+	}
+	switch picture.Status {
+	case pictures.Ready:
+		header.Set("Content-Type", "image/jpeg")
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Cache-Control", "no-cache")
+		// The same address gets a new drawing after a reset, so browsers ask
+		// each time, but load only what has changed.
+		sum := sha256.Sum256(picture.File)
+		header.Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
+		http.ServeContent(writer, request, "", time.Time{}, bytes.NewReader(picture.File))
+	case pictures.Drawing:
+		header.Set("Retry-After", "3")
+		writeJSON(writer, http.StatusAccepted, map[string]string{"status": "drawing", "stage": string(picture.Stage)})
+	case pictures.Absent:
+		writer.WriteHeader(http.StatusNoContent)
+	case pictures.Unknown:
+		writeError(writer, http.StatusNotFound, "Too little is known about the house")
+	case pictures.Limited:
+		writeError(writer, http.StatusTooManyRequests, "No more pictures today")
+	default:
+		writeError(writer, http.StatusBadGateway, "Could not draw the picture")
 	}
 }
 

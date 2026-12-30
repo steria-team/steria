@@ -13,7 +13,7 @@ func TestNearby(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	handler := New(index, nil, "")
+	handler := New(index, nil, "", nil)
 	response := request(handler, "GET", "/v1/house/nearby?address="+url.QueryEscape("Невский 28"), "")
 	var got struct {
 		House  houses.House

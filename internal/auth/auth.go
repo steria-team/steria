@@ -1,0 +1,216 @@
+// Package auth lets visitors sign in with an account they already have. The
+// server keeps nothing about them: whatever it has to remember travels in
+// signed tokens.
+//
+// The app makes a secret verifier and opens Start with its hash. After the
+// provider has recognised the visitor, Finish sends them back to the app with a
+// ticket. Only the app that has the verifier can exchange the ticket for a
+// session, so a ticket from someone else's browser is of no use.
+package auth
+
+import (
+	"context"
+	"crypto/hkdf"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	stateLife   = 15 * time.Minute
+	ticketLife  = 5 * time.Minute
+	SessionLife = 90 * 24 * time.Hour
+)
+
+// The purposes of tokens, so that one cannot be used in place of another.
+const (
+	forState   = "state"
+	forTicket  = "ticket"
+	forSession = "session"
+)
+
+var ErrInvalid = errors.New("invalid or expired")
+
+type Service struct {
+	providers []Provider
+	callback  string
+	app       string
+	perDay    int
+	key       []byte
+	now       func() time.Time
+
+	mutex sync.Mutex
+	day   string
+	used  map[string]int
+}
+
+type claims struct {
+	Provider  string `json:"p,omitempty"`
+	Challenge string `json:"c,omitempty"`
+	User      string `json:"u,omitempty"`
+	Expires   int64  `json:"e"`
+}
+
+// New needs the address of the page that Finish is served at, the address of
+// the app to return to, and how many drawings a visitor may start a day.
+func New(providers []Provider, callback, app string, perDay int) (*Service, error) {
+	if len(providers) == 0 {
+		return nil, errors.New("no providers")
+	}
+	if address, err := url.Parse(app); err != nil || address.Host == "" {
+		return nil, fmt.Errorf("invalid address of the app %q", app)
+	}
+	var secrets []string
+	for _, provider := range providers {
+		secrets = append(secrets, provider.Secret)
+	}
+	// Survives restarts without one more setting. A new secret signs everyone out.
+	key, err := hkdf.Key(sha256.New, []byte(strings.Join(secrets, "\n")), nil, "steria sign-in v1", sha256.Size)
+	if err != nil {
+		return nil, err
+	}
+	return &Service{
+		providers: providers, callback: callback, app: app, perDay: perDay,
+		key: key, now: time.Now, used: map[string]int{},
+	}, nil
+}
+
+// Providers lists the names to offer to the visitor.
+func (service *Service) Providers() []string {
+	var names []string
+	for _, provider := range service.providers {
+		names = append(names, provider.Name)
+	}
+	return names
+}
+
+func (service *Service) provider(name string) (Provider, bool) {
+	for _, provider := range service.providers {
+		if provider.Name == name {
+			return provider, true
+		}
+	}
+	return Provider{}, false
+}
+
+// Start returns the page of the provider to send the visitor to. The challenge
+// is the SHA-256 of the verifier in unpadded base64url.
+func (service *Service) Start(name, challenge string) (string, error) {
+	provider, ok := service.provider(name)
+	sum, err := base64.RawURLEncoding.DecodeString(challenge)
+	if !ok || err != nil || len(sum) != sha256.Size {
+		return "", ErrInvalid
+	}
+	state := service.sign(forState, claims{Provider: name, Challenge: challenge}, stateLife)
+	return provider.address(service.callback, state), nil
+}
+
+// Finish handles the return from the provider. It always gives an address in
+// the app, with an error for the log if the visitor is not signed in.
+func (service *Service) Finish(ctx context.Context, query url.Values) (string, error) {
+	started, err := service.verify(forState, query.Get("state"))
+	if err != nil {
+		return service.back("signin_error", "expired"), fmt.Errorf("state: %w", err)
+	}
+	code := query.Get("code")
+	if code == "" {
+		// The visitor pressed Cancel, or the client is set up wrong.
+		return service.back("signin_error", "denied"), fmt.Errorf("%s refused: %.100q", started.Provider, query.Get("error"))
+	}
+	provider, ok := service.provider(started.Provider)
+	if !ok {
+		return service.back("signin_error", "expired"), ErrInvalid
+	}
+	id, err := provider.identify(ctx, code, service.callback)
+	if err != nil {
+		return service.back("signin_error", "failed"), err
+	}
+	// Enough to tell visitors apart, and says nothing about who they are.
+	user := hex.EncodeToString(service.mac("user", provider.Name+":"+id)[:16])
+	return service.back("signin", service.sign(forTicket, claims{User: user, Challenge: started.Challenge}, ticketLife)), nil
+}
+
+func (service *Service) back(key, value string) string {
+	address, _ := url.Parse(service.app)
+	query := address.Query()
+	query.Set(key, value)
+	address.RawQuery = query.Encode()
+	return address.String()
+}
+
+// Exchange turns a ticket into a session.
+func (service *Service) Exchange(ticket, verifier string) (string, error) {
+	granted, err := service.verify(forTicket, ticket)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	if subtle.ConstantTimeCompare([]byte(challenge), []byte(granted.Challenge)) != 1 {
+		return "", ErrInvalid
+	}
+	return service.sign(forSession, claims{User: granted.User}, SessionLife), nil
+}
+
+// User returns whose session it is.
+func (service *Service) User(session string) (string, bool) {
+	known, err := service.verify(forSession, session)
+	return known.User, err == nil
+}
+
+// Allowed tells whether the visitor may start one more drawing today (UTC). The
+// count starts again when the server does; the limit for all visitors does not.
+func (service *Service) Allowed(user string) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	if today := service.now().UTC().Format(time.DateOnly); service.day != today {
+		service.day, service.used = today, map[string]int{}
+	}
+	return service.used[user] < service.perDay
+}
+
+// Count records a started drawing.
+func (service *Service) Count(user string) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	service.used[user]++
+}
+
+func (service *Service) mac(purpose, text string) []byte {
+	mac := hmac.New(sha256.New, service.key)
+	mac.Write([]byte(purpose + "\n" + text))
+	return mac.Sum(nil)
+}
+
+func (service *Service) sign(purpose string, content claims, life time.Duration) string {
+	content.Expires = service.now().Add(life).Unix()
+	data, _ := json.Marshal(content)
+	text := base64.RawURLEncoding.EncodeToString(data)
+	return text + "." + base64.RawURLEncoding.EncodeToString(service.mac(purpose, text))
+}
+
+func (service *Service) verify(purpose, token string) (claims, error) {
+	text, signature, _ := strings.Cut(token, ".")
+	given, err := base64.RawURLEncoding.DecodeString(signature)
+	if err != nil || !hmac.Equal(given, service.mac(purpose, text)) {
+		return claims{}, ErrInvalid
+	}
+	data, err := base64.RawURLEncoding.DecodeString(text)
+	if err != nil {
+		return claims{}, ErrInvalid
+	}
+	var content claims
+	if json.Unmarshal(data, &content) != nil || service.now().Unix() >= content.Expires {
+		return claims{}, ErrInvalid
+	}
+	return content, nil
+}

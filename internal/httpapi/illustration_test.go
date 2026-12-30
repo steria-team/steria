@@ -42,7 +42,7 @@ func TestIllustration(test *testing.T) {
 		test.Fatal(err)
 	}
 	fake := &fakeIllustrator{}
-	handler := New(index, fake, "")
+	handler := New(index, fake, "", nil)
 	house := func(address string) (found houses.House) {
 		response := request(handler, "GET", "/v1/house?address="+url.QueryEscape(address), "")
 		if err := json.Unmarshal(response.Body.Bytes(), &found); err != nil {
@@ -121,7 +121,7 @@ func TestIllustration(test *testing.T) {
 	}
 
 	// Without a key the server neither offers drawings nor serves them.
-	handler = New(index, nil, "")
+	handler = New(index, nil, "", nil)
 	if off := house("проспект Медиков10 к2"); off.Illustration != "" {
 		test.Errorf("unexpected drawing %q", off.Illustration)
 	}
@@ -136,13 +136,13 @@ func TestResetIllustrations(test *testing.T) {
 	wrongCodePause = 0
 	const path = "/v1/illustrations/reset"
 	fake := &fakeIllustrator{}
-	handler := New(&houses.Index{}, fake, "секрет")
+	handler := New(&houses.Index{}, fake, "секрет", nil)
 	for body, code := range map[string]int{`{"code":"не тот"}`: 403, `{"code":""}`: 403, `{}`: 403, `code`: 400} {
 		if response := request(handler, "POST", path, body); response.Code != code {
 			test.Errorf("%s: got %d, want %d", body, response.Code, code)
 		}
 	}
-	if response := request(New(&houses.Index{}, fake, ""), "POST", path, `{"code":""}`); response.Code != 404 {
+	if response := request(New(&houses.Index{}, fake, "", nil), "POST", path, `{"code":""}`); response.Code != 404 {
 		test.Errorf("got %d without a code of the owner", response.Code)
 	}
 	if fake.resets != 0 {

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -215,7 +215,9 @@ paths:
       summary: Нарисовать здание
       description: |
         Запускает рисование, если рисунка ещё нет. Готовый рисунок хранится и
-        отдаётся всем. Остальные ответы как у GET.
+        отдаётся всем. Остальные ответы как у GET. Если на сервере настроен вход,
+        начать рисунок может только вошедший посетитель, с заголовком
+        Authorization: Bearer и сессией из /v1/auth/session.
       parameters:
         - name: id
           in: path
@@ -229,8 +231,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Drawing'
+        '401':
+          description: Нужно войти, сессии нет или она закончилась
         '429':
-          description: Сегодня новых рисунков больше не будет
+          description: |
+            Сегодня новых рисунков больше не будет. Поле limit со значением
+            visitor значит, что закончился лимит этого посетителя, а не общий.
 
   /v1/illustration/{id}/story:
     get:
@@ -292,6 +298,89 @@ paths:
           description: Неверный код
         '404':
           description: Сброс выключен
+
+  /v1/auth:
+    get:
+      summary: Узнать, через что можно войти
+      responses:
+        '200':
+          description: Пустой список значит, что вход не нужен
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [providers]
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      type: string
+                      enum: [google, yandex]
+
+  /v1/auth/start:
+    get:
+      summary: Перейти на страницу входа
+      description: |
+        Открывается в браузере. После входа посетитель возвращается в приложение
+        с параметром signin (билет на 5 минут) или signin_error (denied, expired,
+        failed).
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [google, yandex]
+        - name: challenge
+          in: query
+          required: true
+          description: SHA-256 секрета приложения в base64url без знаков =
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Страница входа
+        '400':
+          description: Неизвестный сервис или неверный challenge
+
+  /v1/auth/callback:
+    get:
+      summary: Адрес возврата для Google и Яндекса
+      responses:
+        '302':
+          description: Приложение
+
+  /v1/auth/session:
+    post:
+      summary: Обменять билет на сессию
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket, verifier]
+              properties:
+                ticket:
+                  type: string
+                verifier:
+                  type: string
+                  description: Секрет, хеш которого был передан в challenge
+      responses:
+        '200':
+          description: Сессия на 90 дней
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    type: string
+        '400':
+          description: Неверный JSON
+        '403':
+          description: Билет устарел или выдан другому браузеру
 
   /v1/version:
     get:
