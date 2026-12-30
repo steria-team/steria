@@ -30,7 +30,16 @@ func biography(index *houses.Index, biographer Biographer, visitors *auth.Servic
 		}
 		// Only names from the dataset, so that nobody orders other texts.
 		works := index.Works(name)
-		if len(works) == 0 || biographer == nil {
+		if len(works) == 0 {
+			writeError(writer, http.StatusNotFound, "No biography")
+			return
+		}
+		// A real, source-backed profile is available without generating anything.
+		if found := curatedBiography(name); found != nil {
+			writeJSON(writer, http.StatusOK, found)
+			return
+		}
+		if biographer == nil {
 			writeError(writer, http.StatusNotFound, "No biography")
 			return
 		}
