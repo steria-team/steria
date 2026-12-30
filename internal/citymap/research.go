@@ -101,7 +101,7 @@ type Research struct {
 	traces         *traceStore
 }
 
-const researchAlgorithmVersion = 2
+const researchAlgorithmVersion = 3
 
 func key(city, id string) string { return CityID(city) + "/" + id }
 func (m *Map) EnableResearch(dir string, limit, perUser int, fn Researcher) error {
