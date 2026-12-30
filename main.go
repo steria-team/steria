@@ -112,6 +112,7 @@ func run(ctx context.Context) error {
 	if drawings != nil {
 		if os.Getenv("MAP_NIGHT_EXPERIMENT_ENABLED") == "true" {
 			drawings.SetApproximateReservation(maps.ReserveNightDrawing, maps.FinishNightDrawing, citymap.NightExperimentDeadline())
+			drawings.SetGeometryCanaryStorageFailure(maps.FinishNightDrawingStorageFailure)
 		}
 		drawings.Resume(func(id string) (houses.House, bool) {
 			if houses.MapHouseID(id) {
@@ -168,6 +169,7 @@ func newIllustrator() (*pictures.Service, error) {
 		return nil, err
 	}
 	service.SetApproximateEnabled(os.Getenv("MAP_APPROXIMATE_ILLUSTRATION_ENABLED") == "true")
+	service.SetGeometryCanaryEnabled(os.Getenv("MAP_NIGHT_GEOMETRY_CANARY_ENABLED") == "true")
 	if os.Getenv("MAP_MANAGED_RETRIEVAL_ENABLED") == "true" {
 		pilot, e := strconv.Atoi(os.Getenv("MAP_MANAGED_RETRIEVAL_PILOT_LIMIT"))
 		if e != nil || pilot < 1 || pilot > 10 {

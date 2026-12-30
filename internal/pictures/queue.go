@@ -214,6 +214,12 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	for id, tries := range service.queue.Tries {
+		if strings.HasSuffix(id, geometryCanarySuffix) {
+			if _, active := service.drawing[id]; !active {
+				service.abandonCanary(id)
+			}
+			continue
+		}
 		if strings.HasSuffix(id, approximateSuffix) {
 			if _, running := service.drawing[id]; !running {
 				service.resumeApproximate(id, tries)

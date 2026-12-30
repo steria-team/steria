@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -238,5 +239,34 @@ func TestYandexPaintSafeParameterDiagnostics(t *testing.T) {
 		if d.providerParameter != tc.want || d.providerCode != "invalid_request_error" || d.category != "provider_request" || strings.Contains(err.Error(), "private content") {
 			t.Fatal(d, err)
 		}
+	}
+}
+
+func TestYandexExtractBuildingTypedRefusalNoRetry(t *testing.T) {
+	for _, tc := range []struct {
+		name, reply, cause string
+		status             int
+	}{
+		{"message", `{"choices":[{"message":{"refusal":"PRIVATE_REFUSAL_TEXT"},"finish_reason":"stop"}]}`, "message_refusal", 200},
+		{"finish", `{"choices":[{"message":{"content":"PRIVATE_PARTIAL_CONTENT"},"finish_reason":"content_filter"}]}`, "finish_reason_content_filter", 200},
+		{"http", `{"error":{"code":"content_policy_violation","message":"PRIVATE_PROVIDER_BODY"}}`, "provider_http_policy", 400},
+		{"both", `{"choices":[{"message":{"refusal":"PRIVATE_REFUSAL_TEXT"},"finish_reason":"content_filter"}]}`, "message_refusal", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.reply))
+			}))
+			defer server.Close()
+			y := NewYandex("folder", "key")
+			y.url = server.URL
+			got, err := y.ExtractBuilding(t.Context(), "PRIVATE_PROMPT")
+			var e *statusError
+			if got != "" || category(err) != "refused" || !errors.As(err, &e) || e.refusalCause != tc.cause || e.operation != "chat" || e.code != tc.status || calls.Load() != 1 || strings.Contains(err.Error(), "PRIVATE_") {
+				t.Fatalf("answer=%q err=%v status=%+v calls=%d", got, err, e, calls.Load())
+			}
+		})
 	}
 }

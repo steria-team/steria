@@ -821,6 +821,20 @@ func searchFailure(err error, tr *citymap.TraceRetrieval) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
+// Keep diagnostics for extraction errors structured and independent of retry
+// policy. A provider refusal remains fatal for the same research request.
+func traceExtractionError(trace *citymap.TraceRecorder, err error) {
+	d := citymap.TraceError{Stage: "extracting", Code: category(err)}
+	var status *statusError
+	if errors.As(err, &status) {
+		d.HTTPStatus = status.code
+		d.ProviderCode = status.providerCode
+		d.Operation = status.operation
+		d.RefusalCause = status.refusalCause
+	}
+	trace.ProviderError(d)
+}
+
 func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchRequest, stage func(string), extract func(context.Context, string) (string, error)) (map[string]citymap.Fact, error) {
 	stage("searching_web")
 	if req.Accuracy == "balanced" || req.Accuracy == "expanded" {
@@ -955,7 +969,7 @@ func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchReq
 	}
 	answer, e := extract(extractCtx, prompt)
 	if e != nil {
-		req.Trace.Error("extracting", category(e))
+		traceExtractionError(req.Trace, e)
 		return nil, e
 	}
 	req.Trace.RawAnswer(answer)

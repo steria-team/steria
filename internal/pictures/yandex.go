@@ -141,6 +141,7 @@ func (yandex *Yandex) chatWithLimit(ctx context.Context, model string, content a
 			}
 			FinishReason string `json:"finish_reason"`
 		}
+		Usage json.RawMessage `json:"usage"`
 	}
 	body := map[string]any{
 		"model": "gpt://" + yandex.Folder + "/" + model, "temperature": 0.2,
@@ -161,12 +162,20 @@ func (yandex *Yandex) chatWithLimit(ctx context.Context, model string, content a
 	if err != nil {
 		return "", err
 	}
+	if model == yandexEyeModel {
+		if e := reportCanaryVisionUsage(ctx, reply.Usage); e != nil {
+			return "", e
+		}
+	}
 	if len(reply.Choices) == 0 {
 		return "", responseIssue("chat", "empty_answer", errProviderEmpty)
 	}
 	choice := reply.Choices[0]
-	if strings.TrimSpace(choice.Message.Refusal) != "" || choice.FinishReason == "content_filter" {
-		return "", responseIssue("chat", "content_filter", errProviderFiltered)
+	if strings.TrimSpace(choice.Message.Refusal) != "" {
+		return "", chatRefusal("message_refusal")
+	}
+	if choice.FinishReason == "content_filter" {
+		return "", chatRefusal("finish_reason_content_filter")
 	}
 	switch choice.FinishReason {
 	case "length":
@@ -283,6 +292,7 @@ func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) 
 type statusError struct {
 	code         int
 	providerCode string
+	refusalCause string
 	parameter    string
 	operation    string
 	retryAfter   time.Duration
@@ -290,6 +300,13 @@ type statusError struct {
 
 func responseIssue(operation, code string, cause error) error {
 	return fmt.Errorf("%w: %w", cause, &statusError{code: http.StatusOK, operation: operation, providerCode: code})
+}
+
+// Only the structured presence of a refusal is retained, never its text.
+func chatRefusal(cause string) error {
+	return fmt.Errorf("%w: %w", errProviderFiltered, &statusError{
+		code: http.StatusOK, operation: "chat", providerCode: "content_filter", refusalCause: cause,
+	})
 }
 func (err *statusError) contentFiltered() bool {
 	switch err.providerCode {
@@ -430,6 +447,9 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 		// If reading failed, the rejection body is not trustworthy: no retry.
 		if err == nil && len(answer) <= maxAnswer {
 			failure.providerCode = safeProviderCode(answer)
+			if failure.contentFiltered() {
+				failure.refusalCause = "provider_http_policy"
+			}
 			if operation == "paint" {
 				failure.parameter = safeProviderParameter(answer)
 			}

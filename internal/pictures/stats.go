@@ -154,6 +154,9 @@ type job struct {
 	retryQuota                                     bool
 	retried                                        bool
 	currentStage                                   Stage
+	geometryCanary                                 bool
+	canaryStageErr                                 error
+	canaryStudies, canaryPaints                    int
 }
 
 func (job *job) note(what string, err error) {
@@ -208,7 +211,7 @@ func retryRejected[T any](ctx context.Context, job *job, call func() (T, error))
 }
 
 func (job *job) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
-	if job.licensedOnly {
+	if job.licensedOnly || job.geometryCanary {
 		return nil, nil
 	}
 	found, err := retryRejected(ctx, job, func() ([]WebPhoto, error) { return job.Studio.FindPhotos(ctx, query) })
@@ -216,11 +219,27 @@ func (job *job) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error
 	return found, err
 }
 func (job *job) Study(ctx context.Context, prompt string, photos [][]byte) (string, error) {
+	if job.geometryCanary {
+		if job.canaryStageErr != nil {
+			return "", job.canaryStageErr
+		}
+		if e := ctx.Err(); e != nil {
+			return "", e
+		}
+		if job.canaryStudies >= 2 || len(photos) != 1 {
+			return "", errCanaryCallLimit
+		}
+		job.canaryStudies++
+		job.retryQuota = false
+	}
 	answer, err := retryRejected(ctx, job, func() (string, error) { return job.Studio.Study(ctx, prompt, photos) })
 	job.pay(studyCost, err)
 	return answer, err
 }
 func (job *job) Research(ctx context.Context, prompt string) (string, []string, error) {
+	if job.geometryCanary {
+		return "", nil, errCanaryCallLimit
+	}
 	type result struct {
 		answer  string
 		sources []string
@@ -233,11 +252,28 @@ func (job *job) Research(ctx context.Context, prompt string) (string, []string, 
 	return reply.answer, reply.sources, err
 }
 func (job *job) Review(ctx context.Context, prompt string) (string, error) {
+	if job.geometryCanary {
+		return "", errCanaryCallLimit
+	}
 	answer, err := retryRejected(ctx, job, func() (string, error) { return job.Studio.Review(ctx, prompt) })
 	job.pay(reviewCost, err)
 	return answer, err
 }
 func (job *job) Paint(ctx context.Context, prompt string) ([]byte, error) {
+	if job.geometryCanary {
+		if job.canaryStageErr != nil {
+			return nil, job.canaryStageErr
+		}
+		if e := ctx.Err(); e != nil {
+			return nil, e
+		}
+		if job.canaryPaints >= 1 || job.canaryStudies != 2 {
+			return nil, errCanaryCallLimit
+		}
+		job.canaryPaints++
+		job.retryQuota = false
+	}
+
 	job.promptRunes = utf8.RuneCountInString(prompt)
 	job.promptUTF8Bytes = len(prompt)
 	job.promptUTF16Units = len(utf16.Encode([]rune(prompt)))

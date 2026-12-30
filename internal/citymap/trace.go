@@ -60,15 +60,21 @@ type TracePhoto struct {
 	DistanceM *int   `json:"distance_m,omitempty"`
 }
 type TraceError struct {
-	Stage string    `json:"stage"`
-	Code  string    `json:"code"`
-	At    time.Time `json:"at"`
+	Stage        string    `json:"stage"`
+	Code         string    `json:"code"`
+	At           time.Time `json:"at"`
+	HTTPStatus   int       `json:"http_status,omitempty"`
+	ProviderCode string    `json:"provider_code,omitempty"`
+	Operation    string    `json:"operation,omitempty"`
+	RefusalCause string    `json:"refusal_cause,omitempty"`
 }
 type TraceRetrievalResult struct {
-	URL        string `json:"url,omitempty"`
-	Decision   string `json:"decision"`
-	Reason     string `json:"reason"`
-	DurationMS int64  `json:"duration_ms,omitempty"`
+	URL          string `json:"url,omitempty"`
+	SourceOrigin string `json:"source_origin,omitempty"`
+	URLRedacted  bool   `json:"url_redacted,omitempty"`
+	Decision     string `json:"decision"`
+	Reason       string `json:"reason"`
+	DurationMS   int64  `json:"duration_ms,omitempty"`
 }
 type TraceRetrieval struct {
 	Language      string                 `json:"language"`
@@ -141,7 +147,7 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 		raw, err := io.ReadAll(io.LimitReader(file, maxTraceBytes+1))
 		file.Close()
 		var run TraceRun
-		if err != nil || len(raw) > maxTraceBytes || json.Unmarshal(raw, &run) != nil || run.RunID != id || !validID.MatchString(run.FeatureID) || run.City != "samui" && run.City != "spb" || !validTraceStage(run.Stage) || !validTraceStatus(run.Status) || run.StartedAt.IsZero() {
+		if err != nil || len(raw) > maxTraceBytes || json.Unmarshal(raw, &run) != nil || run.RunID != id || !validID.MatchString(run.FeatureID) || !validTraceCity(run.City) || !validTraceStage(run.Stage) || !validTraceStatus(run.Status) || run.StartedAt.IsZero() {
 			continue
 		}
 		// Only our sanitized versioned schema is read. Invalid files are not
@@ -183,11 +189,7 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 			run.Photos[i] = p
 		}
 		for i, e := range run.Errors {
-			if !validTraceStage(e.Stage) {
-				e.Stage = "research"
-			}
-			e.Code = safeTraceReason(e.Code)
-			run.Errors[i] = e
+			run.Errors[i] = sanitizeTraceError(e)
 		}
 		if run.ExtractionModel != "aliceai-llm-flash" {
 			run.ExtractionModel = ""
@@ -199,7 +201,7 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 		}
 		run.Retrieval = run.Retrieval[:min(3, len(run.Retrieval))]
 		for i, q := range run.Retrieval {
-			run.Retrieval[i] = sanitizeRetrieval(q)
+			run.Retrieval[i] = sanitizeStoredRetrieval(q)
 		}
 		s.runs[id] = run
 	}
@@ -418,6 +420,24 @@ func (r *TraceRecorder) Skip(stage string) {
 		}
 	})
 }
+func validTraceCity(city string) bool {
+	return city == "spb" || city == "samui" || city == "msk" || city == "bangkok"
+}
+
+// Persisted records already have their source paths removed. Revalidate
+// an origin label rather than trying to recover the omitted original URL.
+func sanitizeStoredRetrieval(q TraceRetrieval) TraceRetrieval {
+	old := slices.Clone(q.Results[:min(5, len(q.Results))])
+	q = sanitizeRetrieval(q)
+	for i, stored := range old {
+		if stored.URL == "" && stored.URLRedacted {
+			q.Results[i].URLRedacted = true
+			q.Results[i].SourceOrigin = safeStoredTraceOrigin(stored.SourceOrigin)
+		}
+	}
+	return q
+}
+
 func sanitizeRetrieval(q TraceRetrieval) TraceRetrieval {
 	if q.Language != "en" && q.Language != "th" && q.Language != "ru" {
 		q.Language = "unknown"
@@ -443,7 +463,15 @@ func sanitizeRetrieval(q TraceRetrieval) TraceRetrieval {
 	}
 	q.Results = q.Results[:min(5, len(q.Results))]
 	for i, result := range q.Results {
-		result.URL = safeTraceURL(result.URL)
+		raw := result.URL
+		result.URL = safeTraceURL(raw)
+		// Always derive these fields from the original candidate URL; never
+		// admit caller-supplied labels or origins into the durable trace.
+		result.SourceOrigin = ""
+		result.URLRedacted = raw != "" && result.URL == ""
+		if result.URLRedacted {
+			result.SourceOrigin = safeRedactedTraceOrigin(raw)
+		}
 		switch result.Decision {
 		case "selected", "discovery_only", "rejected":
 		default:
@@ -495,12 +523,14 @@ func (r *TraceRecorder) Photos(photos []TracePhoto) {
 	})
 }
 func (r *TraceRecorder) Error(stage, code string) {
-	if !validTraceStage(stage) {
-		stage = "research"
-	}
+	r.ProviderError(TraceError{Stage: stage, Code: code})
+}
+func (r *TraceRecorder) ProviderError(d TraceError) {
+	d = sanitizeTraceError(d)
 	r.update(func(run *TraceRun) {
 		if len(run.Errors) < 16 {
-			run.Errors = append(run.Errors, TraceError{Stage: stage, Code: safeTraceReason(code), At: r.store.now().UTC()})
+			d.At = r.store.now().UTC()
+			run.Errors = append(run.Errors, d)
 		}
 	})
 }

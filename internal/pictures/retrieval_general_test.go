@@ -6,8 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/steria-team/steria/internal/citymap"
 )
@@ -272,5 +276,73 @@ func TestGeneralSamuiPartialSiteAddressNotBuildingHistory(t *testing.T) {
 		if e != nil || (d[tc.field].Value != "") != tc.want {
 			t.Fatalf("%+v %v", d, e)
 		}
+	}
+}
+
+func TestGeneralRefusalPersistsTypedTraceAndNeverRetries(t *testing.T) {
+	dir := t.TempDir()
+	const id = "samui-osm-way-1"
+	const snapshot = `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-1","geometry":{"type":"Point","coordinates":[100,9.5]},"properties":{"name":"Island Temple","source":"OpenStreetMap"}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(snapshot), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := citymap.Load(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal := t.TempDir()
+	// The fake search allows exactly the same selected evidence shape as the
+	// real provider, but no network/provider requests are made.
+	url := "https://property.example/" + strings.Repeat("long-public-property-slug-", 3)
+	fake := &managedFake{docs: []webSearchResult{{URL: url, Passages: [3]string{"Island Temple is a Buddhist temple in Koh Samui."}}}}
+	r := &managedRetrieval{search: fake, wait: func(context.Context) error { return nil }, read: func(context.Context, string) (string, error) {
+		t.Error("unapproved page fetched")
+		return "", errors.New("unexpected page")
+	}}
+	var extracts atomic.Int32
+	extracts.Store(0)
+	fn := func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+		req.Accuracy, req.Scope = "expanded", "site"
+		facts, e := r.research(ctx, req, stage, func(context.Context, string) (string, error) {
+			extracts.Add(1)
+			return "", chatRefusal("finish_reason_content_filter")
+		})
+		return citymap.ResearchResult{Facts: facts}, e
+	}
+	if err := m.EnableFullResearch(journal, 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, err := m.Start(t.Context(), "samui", id, "u"); code != 202 || err != nil {
+		t.Fatal(code, err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		p, _ := m.TraceList("samui", id, 0, 10)
+		if p.Total == 1 && p.Runs[0].Status == "failed" {
+			runID := p.Runs[0].RunID
+			run, ok := m.TraceDetail("samui", id, runID)
+			var refused bool
+			for _, e := range run.Errors {
+				if e.Stage == "extracting" && e.Code == "refused" && e.RefusalCause == "finish_reason_content_filter" && e.HTTPStatus == 200 && e.Operation == "chat" && e.ProviderCode == "content_filter" {
+					refused = true
+				}
+			}
+			if !ok || !refused || extracts.Load() != 1 || len(run.SavedFacts) != 0 || len(run.SavedSiteFacts) != 0 || len(run.Retrieval) == 0 {
+				t.Fatal(run, extracts.Load())
+			}
+			got := run.Retrieval[0].Results[0]
+			if got.URL != "" || got.SourceOrigin != "https://property.example" || !got.URLRedacted || got.Decision != "selected" {
+				t.Fatal(got)
+			}
+			raw, err := os.ReadFile(filepath.Join(journal, "research-traces", runID+".json"))
+			if err != nil || strings.Contains(string(raw), "long-public-property-slug") || strings.Contains(string(raw), "Buddhist temple") {
+				t.Fatal("private/unaccepted evidence persisted", err)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(p)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.21.0
+  version: 0.21.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1089,6 +1089,114 @@ paths:
                             url: {type: string}
                             title: {type: string}
         '404': {description: Готового рисунка нет}
+  /v1/illustration/{id}/geometry-canary:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, enum: [bangkok-5f96b0b469ce9d70]}
+      - name: city
+        in: query
+        required: true
+        schema: {type: string, enum: [bangkok]}
+      - name: feature_id
+        in: query
+        required: true
+        schema: {type: string, enum: [bangkok-osm-way-231293478]}
+    get:
+      summary: Закрытый контрольный рисунок геометрии ИИ Бета
+      description: Только владелец. Не запускает работу. Ревизия отделена от существующих изображений, после дедлайна готовый результат остаётся доступен.
+      responses:
+        '200':
+          description: Готовый контрольный рисунок
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '202':
+          description: Текущий реальный этап
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Drawing'}
+        '204': {description: Ещё не запускали, доступен кандидат}
+        '401': {description: Нужна сессия}
+        '403': {description: Только владелец}
+        '404': {description: Неподходящий кандидат, отключено, нет подтверждённой геометрии или недоступна новая попытка}
+        '502': {description: Контрольная попытка завершилась с ошибкой, повтор отсутствует}
+    post:
+      summary: Один явный эксперимент владельца на точном GPO
+      description: До 110000 мРуб в долговременном ночном резерве. Только проверенное целое CC BY 4.0 фото. До двух vision-запросов capped4096 и один ART; нет поиска, пары, автоматических повторов или replay. Дедлайн 21:10 UTC 30.12.2026.
+      responses:
+        '200': {description: Готовый контрольный рисунок уже есть}
+        '202':
+          description: Запуск или существующая задача
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Drawing'}
+        '401': {description: Нужна сессия}
+        '403': {description: Только владелец}
+        '404': {description: Неподходящий кандидат или неподтверждённая геометрия}
+        '429': {description: Недоступен бюджет/дедлайн или эксперимент отключён}
+        '502': {description: Ошибка, повтор запрещён}
+  /v1/illustration/{id}/geometry-canary/status:
+    get:
+      summary: Только владелец, текущая доступность контрольного запуска
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, enum: [bangkok-5f96b0b469ce9d70]}}
+        - {name: city, in: query, required: true, schema: {type: string, enum: [bangkok]}}
+        - {name: feature_id, in: query, required: true, schema: {type: string, enum: [bangkok-osm-way-231293478]}}
+      responses:
+        '200':
+          description: Состояние и остаточная доступность; запрос не резервирует средства
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, status, reserve_milli_rub, deadline]
+                properties:
+                  available: {type: boolean}
+                  status: {type: string, enum: [absent, drawing, ready, failed, unknown]}
+                  stage: {type: string, enum: [queued, searching, studying, reviewing, painting]}
+                  reason: {type: string}
+                  reserve_milli_rub: {type: integer, enum: [110000]}
+                  deadline: {type: string, format: date-time}
+        '401': {description: Нужна сессия}
+        '403': {description: Только владелец}
+        '404': {description: Неверный кандидат}
+  /v1/illustration/{id}/geometry-canary/story:
+    get:
+      summary: Только владелец, подтверждённые признаки, источники и результат контрольного запуска
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, enum: [bangkok-5f96b0b469ce9d70]}}
+        - {name: city, in: query, required: true, schema: {type: string, enum: [bangkok]}}
+        - {name: feature_id, in: query, required: true, schema: {type: string, enum: [bangkok-osm-way-231293478]}}
+      responses:
+        '200':
+          description: Итог, исходный промпт при наличии, точное лицензированное фото и численные usage модели при наличии; не сырой ответ или счёт
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [geometry_canary, outcome, photos, prompt, unique]
+                properties:
+                  geometry_canary: {type: boolean, enum: [true]}
+                  outcome: {type: string, enum: [ready, failed, unknown]}
+                  reason: {type: string}
+                  prompt: {type: string}
+                  unique: {type: string}
+                  photos: {type: integer, enum: [0, 1]}
+                  photo: {$ref: '#/components/schemas/Photo'}
+                  sources: {type: array, items: {type: string, format: uri}}
+                  canary_usage:
+                    type: object
+                    properties:
+                      vision_calls: {type: integer, minimum: 0, maximum: 2}
+                      vision_usage_reports: {type: integer, minimum: 0, maximum: 2}
+                      input_tokens: {type: integer, minimum: 0, maximum: 524288}
+                      output_tokens: {type: integer, minimum: 0, maximum: 8192}
+                      art_calls: {type: integer, minimum: 0, maximum: 1}
+        '401': {description: Нужна сессия}
+        '403': {description: Только владелец}
+        '404': {description: Итога пока нет}
   /v1/illustrations/mine:
     get:
       summary: Узнать, как идут рисунки посетителя
@@ -1178,7 +1286,7 @@ paths:
       parameters:
         - name: algorithm
           in: query
-          schema: {type: string, enum: [classic, beta, approximate]}
+          schema: {type: string, enum: [classic, beta, approximate, geometry_canary]}
         - name: status
           in: query
           schema: {type: string, enum: [failed, recovered, unknown]}
@@ -1208,7 +1316,7 @@ paths:
                       properties:
                         house_id: {type: string}
                         city: {type: string, enum: [spb, samui, msk, bangkok]}
-                        algorithm: {type: string, enum: [classic, beta, approximate]}
+                        algorithm: {type: string, enum: [classic, beta, approximate, geometry_canary]}
                         edition: {type: string}
                         stage: {type: string}
                         category: {type: string, description: Безопасная диагностическая категория; beta_no_geometry_candidate / beta_review_no_verified_geometry означают отсутствие общей подтверждённой геометрии, beta_geometry_prompt_limit — недостаточный бюджет промпта для всех обязательных признаков}
@@ -1582,6 +1690,8 @@ components:
                       type: object
                       properties:
                         url: {type: string}
+                        source_origin: {type: string, description: Только безопасный HTTPS origin если путь ссылки скрыт; не восстанавливать путь.}
+                        url_redacted: {type: boolean}
                         decision: {type: string, enum: [selected, discovery_only, rejected]}
                         reason: {type: string}
                         duration_ms: {type: integer}
@@ -1618,6 +1728,10 @@ components:
                   stage: {type: string}
                   code: {type: string}
                   at: {type: string, format: date-time}
+                  http_status: {type: integer, description: Только реально наблюдавшийся HTTP статус провайдера}
+                  provider_code: {type: string, description: Только разрешённый структурный код}
+                  operation: {type: string, enum: [chat, research, paint, photo_search]}
+                  refusal_cause: {type: string, enum: [message_refusal, finish_reason_content_filter, provider_http_policy], description: Структурная причина отказа без его текста}
             saved_site_facts:
               type: object
               additionalProperties: {type: object}

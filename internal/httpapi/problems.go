@@ -36,7 +36,7 @@ func illustrationProblems(illustrator Illustrator, visitors *auth.Service) http.
 		}
 		q := request.URL.Query()
 		filter := pictures.ProblemFilter{Algorithm: q.Get("algorithm"), Status: q.Get("status"), Limit: 50}
-		if filter.Algorithm != "" && filter.Algorithm != "classic" && filter.Algorithm != "beta" && filter.Algorithm != "approximate" ||
+		if filter.Algorithm != "" && filter.Algorithm != "classic" && filter.Algorithm != "beta" && filter.Algorithm != "approximate" && filter.Algorithm != "geometry_canary" ||
 			filter.Status != "" && filter.Status != "recovered" && filter.Status != "failed" && filter.Status != "unknown" {
 			writeError(writer, http.StatusBadRequest, "Invalid algorithm or status")
 			return

@@ -788,7 +788,7 @@ func (r *managedRetrieval) researchGeneral(ctx context.Context, req citymap.Rese
 	defer cancel()
 	answer, e := extract(extractCtx, prompt)
 	if e != nil {
-		req.Trace.Error("extracting", category(e))
+		traceExtractionError(req.Trace, e)
 		return nil, e
 	}
 	stage("checking_sources")
