@@ -60,6 +60,9 @@ func isBeta(request *http.Request) bool {
 }
 
 func lookDrawing(illustrator Illustrator, house houses.House, beta bool) (pictures.Picture, error) {
+	if house.CityID == "samui" && house.Photo == nil {
+		return pictures.Picture{Status: pictures.Unknown}, nil
+	}
 	if beta {
 		if !betaAvailable(illustrator) {
 			return pictures.Picture{Status: pictures.Unknown}, nil
@@ -73,6 +76,9 @@ func lookDrawing(illustrator Illustrator, house houses.House, beta bool) (pictur
 }
 
 func startDrawing(illustrator Illustrator, house houses.House, user string, owner, beta bool) (pictures.Picture, error) {
+	if house.CityID == "samui" && house.Photo == nil {
+		return pictures.Picture{Status: pictures.Unknown}, nil
+	}
 	if !betaAvailable(illustrator) {
 		if beta {
 			return pictures.Picture{Status: pictures.Unknown}, nil
@@ -94,7 +100,7 @@ func startDrawing(illustrator Illustrator, house houses.House, user string, owne
 // illustrate adds the address of the drawing to a house. The edition makes
 // browsers forget the previous drawing.
 func illustrate(illustrator Illustrator, house houses.House) houses.House {
-	if illustrator != nil {
+	if illustrator != nil && (house.CityID != "samui" || house.Photo != nil) {
 		house.Illustration = illustrationPath + house.ID() + "?v=" + pictures.Edition
 		if betaAvailable(illustrator) {
 			house.IllustrationBeta = illustrationPath + house.ID() + "/beta?v=" + pictures.BetaEdition
@@ -105,7 +111,7 @@ func illustrate(illustrator Illustrator, house houses.House) houses.House {
 
 // illustration answers 202 while the picture is being drawn and 204 when nobody
 // has asked for it. Only POST starts a drawing, which costs money.
-func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
+func illustration(index houseByID, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
 		house, ok := index.ByID(request.PathValue("id"))
@@ -155,11 +161,11 @@ func writeIllustration(writer http.ResponseWriter, request *http.Request, house 
 }
 
 // illustrationStory tells how a finished drawing was made.
-func illustrationStory(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
+func illustrationStory(index houseByID, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
 		house, ok := index.ByID(request.PathValue("id"))
-		if !ok || illustrator == nil {
+		if !ok || illustrator == nil || house.CityID == "samui" && house.Photo == nil {
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
 		}
@@ -237,7 +243,7 @@ func illustrationStats(illustrator Illustrator, visitors *auth.Service) http.Han
 }
 
 // userIllustrations lists the drawings that a signed-in visitor has asked for.
-func userIllustrations(index *houses.Index, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
+func userIllustrations(index houseByID, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
 	statuses := map[pictures.Status]string{
 		pictures.Ready: "ready", pictures.Drawing: "drawing", pictures.Unknown: "unknown", pictures.Failed: "failed",
 	}

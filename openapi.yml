@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.13.1
+  version: 0.14.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -43,6 +43,38 @@ paths:
                         zoom: {type: integer}
                         bounds: {type: array, minItems: 4, maxItems: 4, items: {type: number}}
                         footprints: {type: boolean}
+
+  /v1/city/houses:
+    get:
+      summary: Уже исследованные карточки Самуи (без оплаты)
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema: {type: string, enum: [samui]}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Подтверждённые данные по времени последней проверки, новые первыми
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [houses, total]
+                properties:
+                  houses:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/House'
+                  total: {type: integer}
+                  next_offset: {type: integer}
+        '400':
+          description: Неверный город или параметр страницы
 
   /v1/map/features:
     get:
@@ -107,7 +139,7 @@ paths:
 
   /v1/feature/{id}/research:
     post:
-      summary: Явно запросить платный поиск для выбранного здания
+      summary: Явно запросить исследование здания или однократную бесплатную попытку поиска лицензированного фото
       parameters:
         - name: id
           in: path
@@ -979,6 +1011,8 @@ components:
         id: {type: string}
         city: {type: string, enum: [spb, samui]}
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
+        stage: {type: string, enum: [identification, research, checking_sources, photos, saving, done, failed]}
+        photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
         house:
           $ref: '#/components/schemas/House'
         name: {type: string}
@@ -1015,6 +1049,27 @@ components:
           description: Стабильный ID объекта карты (Самуи)
         city_id:
           type: string
+        research_info:
+          type: object
+          description: Проверенные сведения Самуи с источником и временем проверки
+          additionalProperties:
+            type: object
+            required: [value, source, checked_at]
+            properties:
+              value: {type: string}
+              source:
+                type: object
+                properties:
+                  url: {type: string, format: uri}
+                  title: {type: string}
+              checked_at: {type: string, format: date-time}
+        research_sources:
+          type: array
+          items:
+            type: object
+            properties:
+              url: {type: string, format: uri}
+              title: {type: string}
         r_adress:
           type: string
           example: '191123, г.Санкт-Петербург, Манежный переулок, дом 15-17, литера А'
@@ -1048,7 +1103,7 @@ components:
         illustration:
           type: string
           description: |
-            Адрес рисунка ИИ на этом сервере. Поле есть, когда рисование включено.
+            Адрес рисунка ИИ на этом сервере. Для Самуи только при наличии проверенного лицензированного фото; стабильный идентификатор начинается с samui-.
           example: /v1/illustration/0a1b2c3d4e5f6071?v=2
         illustration_beta:
           type: string
@@ -1113,6 +1168,12 @@ components:
         license:
           type: string
           example: CC BY-SA 4.0
+        license_url:
+          type: string
+          format: uri
+        checked_at:
+          type: string
+          format: date-time
     Suggestion:
       type: object
       required: [type, title, subtitle, query]

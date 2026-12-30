@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
@@ -16,6 +17,19 @@ import (
 // start a drawing.
 func New(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
 	mux := http.NewServeMux()
+	lookup := houseLookup{legacy: index}
+	if len(maps) > 0 {
+		lookup.maps = maps[0]
+	}
+	photoLookup := func(id string) (*houses.Photo, bool) {
+		if lookup.maps != nil && strings.HasPrefix(id, "samui-") {
+			return lookup.maps.Photo(id)
+		}
+		if index == nil {
+			return nil, false
+		}
+		return index.Photo(id)
+	}
 	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("test"))
 	})
@@ -54,21 +68,21 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 	mux.HandleFunc("GET /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("POST /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
-	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(index.Photo))
-	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(index, illustrator))
-	startDrawing := startIllustration(index, illustrator, visitors)
+	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(photoLookup))
+	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(lookup, illustrator))
+	startDrawing := startIllustration(lookup, illustrator, visitors)
 	mux.HandleFunc("POST "+illustrationPath+"{id}", startDrawing)
-	mux.HandleFunc("GET "+illustrationPath+"{id}/beta", illustration(index, illustrator))
+	mux.HandleFunc("GET "+illustrationPath+"{id}/beta", illustration(lookup, illustrator))
 	mux.HandleFunc("POST "+illustrationPath+"{id}/beta", startDrawing)
-	mux.HandleFunc("GET "+illustrationPath+"{id}/beta/story", illustrationStory(index, illustrator))
-	mux.HandleFunc("GET "+illustrationPath+"{id}/story", illustrationStory(index, illustrator))
+	mux.HandleFunc("GET "+illustrationPath+"{id}/beta/story", illustrationStory(lookup, illustrator))
+	mux.HandleFunc("GET "+illustrationPath+"{id}/story", illustrationStory(lookup, illustrator))
 	mux.HandleFunc("POST /v1/illustrations/reset", resetIllustrations(illustrator, ownerCode))
 	mux.HandleFunc("OPTIONS /v1/illustrations/reset", preflight("POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/problems", illustrationProblems(illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/problems", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/stats", illustrationStats(illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/stats", preflight("GET, HEAD, OPTIONS"))
-	mux.HandleFunc("GET /v1/illustrations/mine", userIllustrations(index, illustrator, visitors))
+	mux.HandleFunc("GET /v1/illustrations/mine", userIllustrations(lookup, illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/mine", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET "+purposePath+"{id}", purpose(index, purposes))
 	mux.HandleFunc("POST "+purposePath+"{id}", startPurpose(index, purposes, visitors))
@@ -121,11 +135,12 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 						if len(maps) > 0 && maps[0] != nil {
 							if d, ok := maps[0].Lookup(city, request.URL.Query().Get("address")); ok {
 								mapAttribution(writer)
-								writeJSON(writer, 200, struct {
-									houses.House
-									FeatureID string `json:"feature_id"`
-									CityID    string `json:"city_id"`
-								}{houses.House{Address: d.Address, Name: d.Name, Lat: &d.Lat, Lon: &d.Lon}, d.ID, d.City})
+								writer.Header().Set("Cache-Control", "no-store")
+								if h, ok := d.House.(houses.House); ok {
+									writeJSON(writer, 200, describe(illustrator, purposes, h))
+								} else {
+									writeError(writer, 404, "no building card")
+								}
 								return
 							}
 						}
@@ -139,6 +154,27 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 		}
 		mux.ServeHTTP(writer, request)
 	})
+}
+
+type houseByID interface {
+	ByID(string) (houses.House, bool)
+}
+type houseLookup struct {
+	legacy *houses.Index
+	maps   *citymap.Map
+}
+
+func (lookup houseLookup) ByID(id string) (houses.House, bool) {
+	if strings.HasPrefix(id, "samui-") {
+		if lookup.maps == nil {
+			return houses.House{}, false
+		}
+		return lookup.maps.HouseByID(id)
+	}
+	if lookup.legacy == nil {
+		return houses.House{}, false
+	}
+	return lookup.legacy.ByID(id)
 }
 
 func attribute(writer http.ResponseWriter) {

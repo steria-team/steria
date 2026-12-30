@@ -1,0 +1,53 @@
+# Steria — instructions for coding agents
+
+These are product and release requirements provided by the project owner on 30 December 2026. Apply them to future changes, preserve existing behavior unless a request explicitly changes it, and update this file when the owner changes a decision.
+
+## Product feedback and acceptance criteria
+
+- Steria is one application for multiple cities. Saint Petersburg and Koh Samui must provide the same building-card experience. Peter's existing historical database remains intact; Samui builds its own cache/catalog progressively.
+- City selection is shared between search and map. Map belongs in the bottom navigation bar; the user can tap available building contours to open a card. Settings can disable the new city/map mode and restore the original Saint Petersburg logic. Preserve classic design as an alternative.
+- Show already researched, verified Samui buildings on its search/home page using the ordinary building cards. Only use real example objects when the cache is confirmed empty. Distinguish offline/error from empty; refresh after research.
+- For Samui, look for building identity using name, address and location, then current/original purpose, construction year, architect/style when verifiable, and a photo suitable for generation. Prefer attributable authoritative sources (e.g. official hotel site, legitimate catalog links). Never fabricate facts, dates, addresses, photos, or identities. Google/Booking may help discover sources only where authorized; do not automate restricted sites or copy unlicensed photos. Use licensed or user-authorized images for generation, record source/license/credit and exact-subject evidence. If no verified photo or year is found, state that honestly.
+- Do not silently spend AI credits: explicit authorized requests, quotas, single-flight, cached results, retry safeguards; existing classic output stays available independently of beta. Keep old and experimental prompt algorithms separately selectable as Photo / AI / AI Beta. Keep provenance per finding and avoid reconstructing missing material from guesses.
+- Save generation failures persistently, securely and with useful typed diagnostic categories and timestamps; exclude secrets/raw provider responses, protect access and monitor recurring failures. Preserve existing image/results caches; only retry eligible transient failures, never automatically retry moderation refusals.
+- A single-project architect must still have a biography when trustworthy information exists (the Lakhta Center/RMJM case is a regression example). Negative cache must not break future correction.
+
+## UI and design
+
+- For new UI, preserve the existing Apple-inspired Liquid Glass design system in both light and dark themes; classic remains available. Use the established GlassSurface/controls and avoid arbitrary blur on scrolling content, many map markers or dense text. Keep contrast and readability.
+- A version-available notice is a rounded floating card at the top, above navigation, dialogs and sheets; it does not push content down. Use safe-area insets and compact responsive max width, accessible update/retry action.
+- Onboarding uses live, reused production UI components, not static screenshots or hand-made imitations. Local demo interactions must never call AI or navigate away by accident.
+- Sheets should feel like iOS sheets: drag handle, downward swipe dismissal when appropriate, moving feedback, horizontal swipes for paginated tours, and scroll versus gesture arbitration for compact layouts. Provide explicit close/skip/next buttons, keyboard/focus behavior and accessible semantics. Do not make users depend only on a gesture.
+- Building-card transitions from the search/feed: photo rises/morphs from its corresponding card; glass name/year strip expands into the detail card; title smoothly moves to its permanent heading; reverse transition should remain coherent. Stable identity is city plus building/feature ID, not list index.
+- Use purposeful, bounded animations rather than decoration. The user can disable new animations in settings, and OS Reduce Motion always takes priority. No stuck animation or overlay, no hidden or duplicated text, no artificial progress percentages.
+- AI information search should display a charming cat-and-newspapers progress illustration akin to the existing construction cat, with the actual current backend step and accessible status. A no-match is a legitimate partial result, not a fictitious success.
+- After an application update, show a once-per-version illustrated `Что нового` sheet. Every new app release gets a unique, relevant original illustration; reuse that same artwork in the `Что нового?` history entry. Keep historical release notes and their existing art. No generic repeated cover art.
+
+## Release and QA workflow
+
+1. Inspect existing code and tests first; use small, well-scoped PRs. Avoid races between simultaneous releases; keep unrelated changes and pre-existing user work intact.
+2. Add regression tests for reported user paths and state transitions; exercise light/dark/classic, small viewports, input focus, tap and swipe/drag, scrolling, keyboard, real controls, safe areas and z-order. For new animations test app toggle and system Reduce Motion.
+3. For new data flows test real-shaped/verified read-only fixtures and mocks for AI requests, single-flight/retry/partial/no-match/restart, source validation and backward compatibility. Do not make paid production AI calls merely to test without separate authorization.
+4. Run project tests, analysis/lint and build; merge PR only when the relevant GitHub CI is green for the exact head. Bump app and/or server version for actual releases, describe user-visible changes, verify deployed version and the reported path in a browser or read-only production API. Do not claim deployed when only merged, or claim live AI success from mocks.
+5. When work is parallel, tell the owner approximately every ten minutes what is done, what remains, and a grounded estimate. Report failed checks, unresolved limitations and confirmed next steps clearly.
+
+These are requirements, not claims that every feature is already implemented. When a requested behavior conflicts with existing implementation, use these acceptance criteria and verify the result.
+
+## steria backend implementation notes
+
+- Go server: keep original Saint Petersburg data/legacy API behavior. Samui uses stable OSM feature IDs and city-scoped identities; verify exact matching before storing research. Preserve ODbL map credits and reproducible imports.
+- Keep cache and journal on the persistent volume, with migration/compatibility tests, atomic writes and deduplicated in-flight work. Explicitly distinguish old text-only data, untried photo, successful photo, no match and failed lookup; don't retry paid work on page open.
+- Contract must expose progress steps, typed safe failure reasons, provenance and photo capability; document changes in OpenAPI and project docs. Run Go tests/vet, race tests and Docker build; update server version for real behavior changes.
+
+## Последние комментарии владельца (сохранены по смыслу без личной переписки)
+
+- «Если тесты пройдут мр вливай, поменяй версию и опиши что нового в приложении».
+- Старый алгоритм генерации сохранить, новый пока в бете: генерировать оба и переключаться между вариантами.
+- «Не забывай для новых элементов сохранять стиль жидкого стекла от apple»; новые анимации должны отключаться.
+- Новое обновление «Новые горизонты»: Петербург и Самуи, карта зданий, в настройках возврат к старой логике.
+- На Самуи должны быть такие же карточки, как в Петербурге: назначение, год постройки, источник и фото для генерации. Базу собирать постепенно; на поиске показывать уже исследованные здания, примеры только пока нет данных.
+- Во время исследования: котик с газетами и актуальный шаг, как при генерации рисунка.
+- Шторки должны поддерживать свайпы и закрытие вниз; для следующих элементов это проверять заранее. В онбординге — настоящие интерактивные компоненты приложения, не подделки иллюстраций.
+- Обновление: плавающее закруглённое уведомление поверх слоёв вверху экрана; после обновления — шторка с основными новинками и новой красивой картинкой для каждой версии. Обложки также в истории «Что нового?».
+- Анимация карточки из поиска: фото поднимается, плашка года/названия преобразуется в карточку данных, название плавно переезжает наверх и остаётся.
+- Карту перенести в нижний бар; сохранять общую логику городов и возможность возврата к прежнему режиму.

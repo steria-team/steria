@@ -160,7 +160,18 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 		return nil, 0, err
 	}
 	request.Header.Set("User-Agent", photoUserAgent)
-	response, err := proxy.client.Do(request)
+	client := proxy.client
+	if strings.HasPrefix(photo.ID, "samui-") {
+		copy := *client
+		copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 4 || req.URL.Scheme != "https" || req.URL.Hostname() != "upload.wikimedia.org" || req.URL.Port() != "" {
+				return errors.New("restricted photo redirect")
+			}
+			return nil
+		}
+		client = &copy
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -170,7 +181,7 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 		return nil, time.Duration(seconds) * time.Second, fmt.Errorf("status %d", response.StatusCode)
 	}
 	contentType := response.Header.Get("Content-Type")
-	if !strings.HasPrefix(contentType, "image/") {
+	if !strings.HasPrefix(contentType, "image/") || strings.HasPrefix(photo.ID, "samui-") && !strings.HasPrefix(contentType, "image/jpeg") && !strings.HasPrefix(contentType, "image/png") {
 		return nil, 0, fmt.Errorf("not an image: %q", contentType)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, photoMaxBytes+1))

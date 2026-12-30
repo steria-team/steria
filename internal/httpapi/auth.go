@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	"github.com/steria-team/steria/internal/auth"
-	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/pictures"
 )
 
@@ -73,9 +72,15 @@ func redirect(writer http.ResponseWriter, page string) {
 
 // startIllustration lets only signed-in visitors start a drawing, a few a day
 // each. The owner has no limits. What is already drawn or being drawn is open to everyone.
-func startIllustration(index *houses.Index, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
+func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
 	if illustrator == nil || visitors == nil {
-		return illustration(index, illustrator)
+		return func(w http.ResponseWriter, r *http.Request) {
+			if h, ok := index.ByID(r.PathValue("id")); ok && h.CityID == "samui" {
+				writeError(w, http.StatusUnauthorized, "Sign in to draw the house")
+				return
+			}
+			illustration(index, illustrator)(w, r)
+		}
 	}
 	// Two requests at once must not get past the limit of a visitor.
 	var one sync.Mutex

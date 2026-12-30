@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/steria-team/steria/internal/citymap"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -103,5 +104,30 @@ func TestVerifiedBuildingFactsPersist(t *testing.T) {
 	d, ok := reopened.Detail("samui", "samui-osm-way-21")
 	if !ok || d.Status != "partial" || len(d.Info) != 1 || d.Info["architect"].Value != "Architect A" || d.Info["architect"].Source.URL != source || d.Info["architect"].CheckedAt == "" {
 		t.Fatal(d)
+	}
+}
+
+func TestSamuiUnnamedAddressAndDiscoveryRestrictions(t *testing.T) {
+	const source = "https://official.example"
+	for _, tc := range []struct {
+		address, url, field, value, excerpt string
+		accept                              bool
+	}{
+		{"25 Shore Road", source, "years", "2010", "Building at 25 Shore Road, constructed in 2010", true},
+		{"25 Shore Road", source, "purpose", "Hotel", "Hotel at 25 Shore Road", true},
+		{"Shore Road", source, "years", "2010", "Building at Shore Road, constructed in 2010", false},
+		{"25 Shore Road", "https://www.booking.com/hotel/test", "purpose", "Hotel", "Hotel at 25 Shore Road", false},
+		{"25 Shore Road", "https://www.google.co.uk/maps/test", "purpose", "Hotel", "Hotel at 25 Shore Road", false},
+	} {
+		answer, _ := json.Marshal(map[string]any{"facts": []proposedFact{{Field: tc.field, Value: tc.value, URL: tc.url, Excerpt: tc.excerpt}}})
+		calls := 0
+		got, err := verifyFeatureFacts(context.Background(), "samui", "", tc.address, string(answer), []string{tc.url}, func(context.Context, string) (string, error) { calls++; return "Koh Samui " + tc.excerpt, nil })
+		if err != nil || (len(got) > 0) != tc.accept {
+			t.Fatal(tc, got, err)
+		}
+		u, _ := url.Parse(tc.url)
+		if restrictedDiscoveryHost(u.Hostname()) && calls != 0 {
+			t.Fatal("restricted source read")
+		}
 	}
 }

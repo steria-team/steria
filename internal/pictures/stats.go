@@ -146,6 +146,7 @@ type job struct {
 	diagnostics   []diagnostic
 	terminalStage string
 	safeNotes     bool
+	licensedOnly  bool
 }
 
 func (job *job) note(what string, err error) {
@@ -167,6 +168,9 @@ func (job *job) pay(cost float64, err error) {
 }
 
 func (job *job) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
+	if job.licensedOnly {
+		return nil, nil
+	}
 	found, err := job.Studio.FindPhotos(ctx, query)
 	job.pay(findCost, err)
 	return found, err

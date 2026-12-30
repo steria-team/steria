@@ -29,11 +29,13 @@ type Photo struct {
 	// ID names the photo in the API of this server.
 	ID string `json:"-"`
 	// Source is a copy about 960 pixels wide on the servers of Wikimedia.
-	Source  string `json:"-"`
-	URL     string `json:"url"`
-	Page    string `json:"page"`
-	Author  string `json:"author"`
-	License string `json:"license"`
+	Source     string `json:"-"`
+	URL        string `json:"url"`
+	Page       string `json:"page"`
+	Author     string `json:"author"`
+	License    string `json:"license"`
+	LicenseURL string `json:"license_url,omitempty"`
+	CheckedAt  string `json:"checked_at,omitempty"`
 }
 
 // loadPhotos returns the photos by photoKey.

@@ -92,7 +92,9 @@ type Story struct {
 	Prompt string `json:"prompt"`
 	Unique string `json:"unique"`
 	// Photos is how many photos of the building were studied.
-	Photos int `json:"photos"`
+	Photos  int           `json:"photos"`
+	Photo   *houses.Photo `json:"photo,omitempty"`
+	Sources []string      `json:"sources,omitempty"`
 }
 
 // Edition changes when the drawings are made in a new way, so that each house
@@ -201,7 +203,7 @@ func (service *Service) look(id string) (Picture, *record, error) {
 // predate the distinction between download failure and missing evidence;
 // allow one explicit retry immediately, without invalidating good images.
 func (service *Service) betaUnknownExpired(id string, known *record) bool {
-	if known == nil || known.Facts.Confidence != None || !strings.HasSuffix(id, betaSuffix) {
+	if known == nil || known.Facts.Confidence != None || !strings.HasSuffix(id, betaSuffix) && !strings.HasPrefix(id, "samui-") {
 		return false
 	}
 	if known.CheckedAt.IsZero() {
@@ -244,6 +246,9 @@ func (service *Service) LookBeta(house houses.House) (Picture, error) {
 }
 
 func (service *Service) start(house houses.House, user string, unlimited, beta, pair bool) (Picture, error) {
+	if house.CityID == "samui" && house.Photo == nil {
+		return Picture{Status: Unknown}, nil
+	}
 	if beta && !service.BetaEnabled() {
 		return Picture{Status: Unknown}, nil
 	}
@@ -305,14 +310,28 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 
 // Story returns nil when the house has no finished drawing.
 func (service *Service) Story(house houses.House) (*Story, error) {
-	return service.story(house.ID())
+	story, err := service.story(house.ID())
+	if story != nil && house.CityID == "samui" {
+		story.Photo = house.Photo
+		if house.Photo != nil {
+			story.Sources = []string{house.Photo.Page}
+		}
+	}
+	return story, err
 }
 
 func (service *Service) StoryBeta(house houses.House) (*Story, error) {
 	if !service.BetaEnabled() {
 		return nil, nil
 	}
-	return service.story(house.ID() + betaSuffix)
+	story, err := service.story(house.ID() + betaSuffix)
+	if story != nil && house.CityID == "samui" {
+		story.Photo = house.Photo
+		if house.Photo != nil {
+			story.Sources = []string{house.Photo.Page}
+		}
+	}
+	return story, err
 }
 
 func (service *Service) story(id string) (*Story, error) {
@@ -332,7 +351,7 @@ func (service *Service) story(id string) (*Story, error) {
 func (service *Service) run(id string, house houses.House, known *record) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), drawTimeout)
-	job := &job{Studio: service.studio, safeNotes: true}
+	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.CityID == "samui"}
 	drawn, err := service.draw(ctx, job, id, house, known)
 	cancel()
 	<-service.slots
@@ -385,6 +404,14 @@ func (service *Service) run(id string, house houses.House, known *record) {
 
 // draw returns false without an error when too little is known about the house.
 func (service *Service) draw(ctx context.Context, job *job, id string, house houses.House, known *record) (bool, error) {
+	city := service.city
+	if house.CityID == "samui" {
+		city = Cities["samui"]
+		if house.Photo == nil {
+			return false, nil
+		}
+		job.licensedOnly = true
+	}
 	stage := func(stage Stage) {
 		service.mutex.Lock()
 		defer service.mutex.Unlock()
@@ -395,22 +422,22 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		var err error
 		beta := strings.HasSuffix(id, betaSuffix)
 		if beta {
-			facts, err = lookBeta(ctx, job, service.load, service.city, house, stage)
+			facts, err = lookBeta(ctx, job, service.load, city, house, stage)
 		} else {
-			facts, err = look(ctx, job, service.load, service.city, house, stage)
+			facts, err = look(ctx, job, service.load, city, house, stage)
 		}
 		if err != nil {
 			return false, err
 		}
 		known = &record{Address: house.Address, Facts: facts}
-		if beta {
+		if beta || house.CityID == "samui" {
 			known.CheckedAt = service.now().UTC()
 		}
 		if facts.Confidence != None {
 			if beta {
-				known.Prompt = betaPrompt(service.city, kindOf(house), facts.Scene)
+				known.Prompt = betaPrompt(city, kindOf(house), facts.Scene)
 			} else {
-				known.Prompt = paintPrompt(service.city, kindOf(house), facts.Scene)
+				known.Prompt = paintPrompt(city, kindOf(house), facts.Scene)
 			}
 		}
 		// Kept even if the painting fails, so that the search is paid for once.
@@ -430,12 +457,14 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		// this attempt. A cached verified scene may predate the new composer;
 		// already finished beta images never enter draw and are preserved.
 		if known.Facts.Scene != "" {
-			known.Prompt = betaPrompt(service.city, kindOf(house), known.Facts.Scene)
+			known.Prompt = betaPrompt(city, kindOf(house), known.Facts.Scene)
 		}
 		if !validImagePrompt(known.Prompt) {
 			return false, errInvalidPrompt
 		}
 		// One attempt only. Never rewrite or retry a model refusal.
+		painted, err = job.Paint(ctx, known.Prompt)
+	} else if job.licensedOnly {
 		painted, err = job.Paint(ctx, known.Prompt)
 	} else {
 		painted, err = service.paint(ctx, job, known, kindOf(house), stage)

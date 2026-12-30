@@ -118,6 +118,12 @@ func look(ctx context.Context, studio *job, load photoLoader, city City, house h
 			studio.note(fmt.Sprintf("изучение фото, загружено %d", len(files)), err)
 		}
 	}
+	if studio.licensedOnly && (err != nil || len(seen) == 0) {
+		if err != nil {
+			return Facts{}, err
+		}
+		return Facts{Confidence: None}, nil
+	}
 	if err != nil {
 		log.Printf("no use of the photos of %s: %s", house.ID(), category(err))
 		if facts, err = research(ctx, studio, city, house); err != nil {

@@ -57,7 +57,6 @@ func run(ctx context.Context) error {
 	var illustrator httpapi.Illustrator
 	if drawings != nil {
 		illustrator = drawings
-		drawings.Resume(index.ByID)
 		if visitors == nil {
 			log.Print("no sign-in is set up: anyone can start a drawing")
 		}
@@ -80,10 +79,20 @@ func run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := maps.EnableResearch(os.Getenv("MAP_RESEARCH_DIR"), total, perUser, drawings.ResearchFeature); err != nil {
+		if err := maps.EnableFullResearch(os.Getenv("MAP_RESEARCH_DIR"), total, perUser, drawings.ResearchMapFeature); err != nil {
 			log.Printf("map research disabled: %v", err)
 		}
 	}
+	if drawings != nil {
+		drawings.Resume(func(id string) (houses.House, bool) {
+			if strings.HasPrefix(id, "samui-") {
+				h, ok := maps.HouseByID(id)
+				return h, ok && h.Photo != nil
+			}
+			return index.ByID(id)
+		})
+	}
+
 	server := &http.Server{
 		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
 		ReadHeaderTimeout: 5 * time.Second,
