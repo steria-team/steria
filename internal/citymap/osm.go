@@ -70,8 +70,9 @@ type osmSidecar struct {
 }
 
 type osmEnrichment struct {
-	snapshot string
-	results  map[string]OSMIdentity
+	snapshot         string
+	footprintsSHA256 string // validated uncompressed frozen source digest
+	results          map[string]OSMIdentity
 }
 
 var osmNodeID = regexp.MustCompile(`^node/[1-9][0-9]{0,18}$`)
@@ -114,7 +115,7 @@ func (m *Map) EnableOSMEnrichment(dir string) error {
 			return errors.New("invalid OSM building type")
 		}
 	}
-	results := &osmEnrichment{snapshot: sidecar.Snapshot, results: map[string]OSMIdentity{}}
+	results := &osmEnrichment{snapshot: sidecar.Snapshot, footprintsSHA256: hash, results: map[string]OSMIdentity{}}
 	seen := map[string]bool{}
 	matches := map[string][]osmPOI{}
 	ambiguous := map[string]bool{}
@@ -447,7 +448,7 @@ func (m *Map) OSMDetail(city, id string) (OSMIdentity, bool) {
 			return OSMIdentity{Snapshot: result.Snapshot, Provenance: "osm", Scope: "site", Decision: "rejected", BuildingType: result.BuildingType, Reason: "anonymous_building_label"}, true
 		}
 		result.Aliases = append([]string(nil), result.Aliases...)
-		result.SiteEvidence = reviewedSiteEvidence(city, id, result)
+		result.SiteEvidence = reviewedSiteEvidence(city, id, result, m.osm.footprintsSHA256)
 		return result, true
 	}
 	return OSMIdentity{Decision: "rejected", Scope: "site", Snapshot: m.osm.snapshot, Provenance: "osm", Reason: "no_unique_public_poi"}, true
@@ -503,7 +504,7 @@ func (m *Map) OSMSearch(city, q string, limit int) []OSMSearchResult {
 			continue
 		}
 		x.Aliases = append([]string(nil), x.Aliases...)
-		x.SiteEvidence = reviewedSiteEvidence(city, id, x) // display only; no new aliases
+		x.SiteEvidence = reviewedSiteEvidence(city, id, x, m.osm.footprintsSHA256) // display only; no new aliases
 		candidates = append(candidates, ranked{OSMSearchResult{id, x, f.center[1], f.center[0]}, rank})
 	}
 	slices.SortFunc(candidates, func(a, b ranked) int {

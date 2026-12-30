@@ -26,15 +26,20 @@ type CuratedSiteEvidence struct {
 	AddressSourceURL        string `json:"address_source_url,omitempty"`
 	LocationEvidenceURL     string `json:"location_evidence_url,omitempty"`
 	LocationEvidenceKind    string `json:"location_evidence_kind,omitempty"`
+	CorroboratingSourceURL  string `json:"corroborating_source_url,omitempty"`
+	CorroboratingPublisher  string `json:"corroborating_publisher,omitempty"`
 }
 
 type curatedSiteEntry struct {
 	featureID, osmID, osmName, osmAddress, osmPurpose string
 	osmVersion                                        int
+	footprintsSHA256                                  string // optional exact frozen geometry dataset digest
 	evidence                                          CuratedSiteEvidence
 }
 
 const curatedOSMSnapshot = "2026-12-29T21:22:51Z"
+
+const reviewedOperatorFootprintsSHA256 = "4452a5371bfffea15ec6fa7dc4c4dcdf2cf1497e3d41d43bafb1b702b10e27f2"
 
 // The narrow reviewed crosswalk is kept separate from the OSM data and never
 // automatically updates when a new dataset is imported. Site names, addresses
@@ -114,16 +119,54 @@ var curatedSamuiSites = []curatedSiteEntry{
 		osmName: "วัดคีรีวงการาม", osmPurpose: "amenity:place_of_worship",
 		evidence: onepEvidence("6230", "วัดคีรีวงการาม", 9.4559, 99.9358, 46.4),
 	},
+	{
+		featureID: "samui-osm-way-528060872", osmID: "node/1561597753", osmVersion: 4,
+		osmName: "Crystal Bay Beach Resort", osmPurpose: "tourism:hotel",
+		footprintsSHA256: reviewedOperatorFootprintsSHA256,
+		evidence: CuratedSiteEvidence{
+			Scope: "site", Relationship: "reviewed_operator_site",
+			Name: "Crystal Bay Beach Resort", Category: "hotel",
+			SourceURL:              "https://crystalbaysamui.com/beachresort/",
+			Publisher:              "Crystal Bay Samui",
+			CorroboratingSourceURL: "https://au.sembo.com/d/hotel-TH-H196541_crystal_bay_beach_resort_koh_samui",
+			CorroboratingPublisher: "Sembo",
+			License:                "public factual identifiers only; no content or image license asserted",
+			CheckedAt:              "2026-12-30",
+			// Both independently published location pins fall outside the
+			// selected footprint. They identify the hotel site, not a roof.
+			// No source coordinates or unconfirmed street address are stored.
+		},
+	},
+	{
+		featureID: "samui-osm-way-532746570", osmID: "node/9789821918", osmVersion: 1,
+		osmName: "Phensiri เพ็ญศิริ อาหารไทยพื้นบ้าน เกาะสมุย", osmPurpose: "amenity:restaurant",
+		footprintsSHA256: reviewedOperatorFootprintsSHA256,
+		evidence: CuratedSiteEvidence{
+			Scope: "site", Relationship: "reviewed_operator_site",
+			Name: "Phensiri (เพ็ญศิริ)", Category: "restaurant",
+			Address:                "80/30 Moo 3, Suan Uthit Road, Chaweng Beach, Bo Phut, Ko Samui 84320",
+			SourceURL:              "https://www.phensiri.com/",
+			AddressSourceURL:       "https://www.phensiri.com/location/",
+			Publisher:              "Phensiri",
+			CorroboratingSourceURL: "https://api-tourismproduct.tourismthailand.org/uploads/2025/10/ebook/All_Eng_Green_Tourism_compress/file/10c2f106-3262-4f29-9477-2be9a055ae0e.pdf#page=253",
+			CorroboratingPublisher: "Tourism Authority of Thailand (TAT)",
+			License:                "public factual identifiers only; no content or image license asserted",
+			CheckedAt:              "2026-12-30",
+			// The public site address and external location pin do not
+			// establish the identity or age of the individual contour.
+		},
+	},
 }
 
-func reviewedSiteEvidence(city, id string, r OSMIdentity) *CuratedSiteEvidence {
+func reviewedSiteEvidence(city, id string, r OSMIdentity, footprintsSHA256 string) *CuratedSiteEvidence {
 	if city != "samui" || r.Decision != "accepted" || r.Scope != "site" ||
 		r.Provenance != "osm" || r.Snapshot != curatedOSMSnapshot {
 		return nil
 	}
 	for _, entry := range curatedSamuiSites {
 		if entry.featureID == id && entry.osmID == r.SourceID && entry.osmVersion == r.SourceVersion &&
-			entry.osmName == r.Name && entry.osmAddress == r.Address && entry.osmPurpose == r.Purpose {
+			entry.osmName == r.Name && entry.osmAddress == r.Address && entry.osmPurpose == r.Purpose &&
+			(entry.footprintsSHA256 == "" || entry.footprintsSHA256 == footprintsSHA256) {
 			evidence := entry.evidence
 			return &evidence
 		}
