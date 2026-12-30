@@ -36,7 +36,7 @@ func TestSignInToDraw(test *testing.T) {
 	http.DefaultTransport = provider{}
 	test.Cleanup(func() { http.DefaultTransport = original })
 
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		test.Fatal(err)
 	}

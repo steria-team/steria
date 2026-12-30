@@ -52,7 +52,7 @@ func TestNearby(test *testing.T) {
 }
 
 func BenchmarkNearby(bench *testing.B) {
-	index, err := Load()
+	index, err := loadOnce()
 	if err != nil {
 		bench.Fatal(err)
 	}
