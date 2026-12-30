@@ -1,0 +1,67 @@
+package houses
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/csv"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"slices"
+)
+
+//go:embed dataset/photos.csv.gz
+var photoData []byte
+
+const (
+	// PhotoPath is where the server serves the photos, by ID.
+	PhotoPath = "/v1/photo/"
+
+	thumbnails = "https://thumb.wikimedia.org/wikipedia/commons/thumb/"
+	filePages  = "https://commons.wikimedia.org/wiki/File:"
+)
+
+// Photo is a freely licensed photo from Wikimedia Commons. Whoever shows it
+// has to name the author and the licence.
+type Photo struct {
+	// ID names the photo in the API of this server.
+	ID string `json:"-"`
+	// Source is a copy about 960 pixels wide on the servers of Wikimedia.
+	Source  string `json:"-"`
+	URL     string `json:"url"`
+	Page    string `json:"page"`
+	Author  string `json:"author"`
+	License string `json:"license"`
+}
+
+// loadPhotos returns the photos by photoKey.
+func loadPhotos() (map[string]*Photo, error) {
+	stream, err := gzip.NewReader(bytes.NewReader(photoData))
+	if err != nil {
+		return nil, err
+	}
+	defer stream.Close()
+	rows, err := csv.NewReader(stream).ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("read photos: %w", err)
+	}
+	if len(rows) == 0 || !slices.Equal(rows[0], []string{"r_adress", "lat", "lon", "thumbnail", "file", "author", "license"}) {
+		return nil, errors.New("unexpected photo dataset columns")
+	}
+	photos := make(map[string]*Photo, len(rows)-1)
+	for _, row := range rows[1:] {
+		sum := sha256.Sum256([]byte(row[3]))
+		id := hex.EncodeToString(sum[:8])
+		photos[photoKey(row[0], row[1], row[2])] = &Photo{
+			ID: id, Source: thumbnails + row[3], URL: PhotoPath + id,
+			Page: filePages + row[4], Author: row[5], License: row[6],
+		}
+	}
+	return photos, nil
+}
+
+func photoKey(address, lat, lon string) string {
+	return address + "|" + lat + "|" + lon
+}

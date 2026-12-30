@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -154,6 +154,31 @@ paths:
                     items:
                       $ref: '#/components/schemas/Suggestion'
 
+  /v1/photo/{id}:
+    get:
+      summary: Получить фото здания
+      description: |
+        Уменьшенная копия с Викисклада, обычно 960 пикселей в ширину. Адрес
+        берётся из поля photo.url здания.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Фото
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Такого фото нет
+        '502':
+          description: Викисклад не отдал фото, запрос можно повторить
+
   /v1/version:
     get:
       summary: Узнать версию сервера и время его последнего обновления
@@ -263,6 +288,29 @@ components:
           nullable: true
           description: Долгота центра здания
           example: 30.32587
+        photo:
+          $ref: '#/components/schemas/Photo'
+    Photo:
+      type: object
+      description: |
+        Свободное фото с Викисклада. Поля нет, если такого фото не нашлось.
+        Рядом с фото нужно указать автора и лицензию.
+      required: [url, page, author, license]
+      properties:
+        url:
+          type: string
+          description: Адрес фото на этом сервере
+          example: /v1/photo/0a1b2c3d4e5f6071
+        page:
+          type: string
+          format: uri
+          description: Страница фото с полным текстом лицензии
+        author:
+          type: string
+          example: Florstein
+        license:
+          type: string
+          example: CC BY-SA 4.0
     Suggestion:
       type: object
       required: [type, title, subtitle, query]
