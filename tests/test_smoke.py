@@ -90,3 +90,47 @@ def test_register_in_request(client: testing.FlaskClient, address: str):
     )
 
     assert result.status_code == 200
+    assert responce_data['r_architect'] == 'Алексеев Н. И.'
+
+
+ZINGER = 'г.Санкт-Петербург, Невский проспект, дом 28, литера А'
+
+
+@pytest.mark.parametrize('address, expected', [
+    ('Невский 28', ZINGER),
+    ('Невский пр., д. 28 лит. А', ZINGER),
+    ('Санкт-Петербург, Невский проспект, 28', ZINGER),
+    ('невский 28а', ZINGER),
+    ('10 линия 23',
+     '199178, г.Санкт-Петербург, 10-я линия В.О., дом 23, литера А'),
+    ('Большой пр. П.С. 10',
+     'г.Санкт-Петербург, Большой проспект П.С., дом 10, литера А'),
+    ('парашютная 61к4', 'Парашютная улица61 к4'),
+])
+def test_address_spelling(client: testing.FlaskClient,
+                          address: str, expected: str):
+    res = client.get('/v1/house', query_string={'address': address})
+
+    assert res.status_code == 200
+    assert flask.json.loads(res.get_data())['r_adress'] == expected
+
+
+@pytest.mark.parametrize('address', [
+    'Невский',  # нет номера дома
+    'Невский 9999',
+    'Большой проспект 10',  # есть и на В.О., и на П.С.
+    '28',
+    '',
+])
+def test_address_not_found(client: testing.FlaskClient, address: str):
+    res = client.get('/v1/house', query_string={'address': address})
+
+    assert res.status_code == 500
+
+
+def test_cors(client: testing.FlaskClient):
+    res = client.get('/v1/house', query_string={'address': 'Невский 28'},
+                     headers={'Origin': 'https://steria-team.github.io'})
+
+    assert res.headers['Access-Control-Allow-Origin'] in (
+        '*', 'https://steria-team.github.io')
