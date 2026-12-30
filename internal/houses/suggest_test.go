@@ -7,7 +7,7 @@ import (
 )
 
 func TestSuggest(test *testing.T) {
-	index, err := Load()
+	index, err := loadOnce()
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestSuggest(test *testing.T) {
 
 // Every beginning of an address gives a list, and every item of it can be used.
 func TestSuggestionsLead(test *testing.T) {
-	index, err := Load()
+	index, err := loadOnce()
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestSuggestionsLead(test *testing.T) {
 }
 
 func BenchmarkSuggest(bench *testing.B) {
-	index, err := Load()
+	index, err := loadOnce()
 	if err != nil {
 		bench.Fatal(err)
 	}

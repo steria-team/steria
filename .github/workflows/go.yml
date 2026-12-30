@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request makes the checks of the previous one useless.
+concurrency:
+  group: go-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -15,9 +20,31 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
-          cache: false
+          go-version: "1.26" # the same as in the Dockerfile
+          cache-dependency-path: go.mod
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test -race -cover ./...
+      # Every address of the dataset is checked here.
+      - run: go test -cover ./...
+
+  race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26"
+          # A cache of its own: the race detector needs other builds of the
+          # standard library than the job above.
+          cache: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.26-${{ hashFiles('go.mod') }}
+      - run: go test -race -short ./...
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
       - run: docker build -t steria:test .

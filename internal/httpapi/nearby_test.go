@@ -9,7 +9,7 @@ import (
 )
 
 func TestNearby(test *testing.T) {
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		test.Fatal(err)
 	}

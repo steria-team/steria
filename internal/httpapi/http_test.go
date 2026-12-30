@@ -8,10 +8,15 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/steria-team/steria/internal/houses"
 )
+
+// loadHouses shares the dataset between the tests: reading it is most of their
+// time, and the handlers only read the index.
+var loadHouses = sync.OnceValues(houses.Load)
 
 func request(handler http.Handler, method, target, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -39,7 +44,7 @@ func checkJSON(test *testing.T, response *httptest.ResponseRecorder, status int,
 }
 
 func TestHouse(test *testing.T) {
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -143,6 +148,8 @@ func TestRoutes(test *testing.T) {
 		{"OPTIONS", "/v1/house", 204},
 		{"GET", "/v1/house/nearby", 400},
 		{"OPTIONS", "/v1/house/nearby", 204},
+		{"GET", "/v1/architect", 400},
+		{"OPTIONS", "/v1/architect", 204},
 		{"GET", "/v1/suggest", 200},
 		{"POST", "/v1/suggest", 405},
 		{"OPTIONS", "/v1/suggest", 204},

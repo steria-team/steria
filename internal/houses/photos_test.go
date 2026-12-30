@@ -7,7 +7,7 @@ import (
 )
 
 func TestPhotos(test *testing.T) {
-	index, err := Load()
+	index, err := loadOnce()
 	if err != nil {
 		test.Fatal(err)
 	}

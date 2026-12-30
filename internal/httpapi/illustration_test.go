@@ -47,7 +47,7 @@ func (fake *fakeIllustrator) Reset() (int, error) {
 }
 
 func TestIllustration(test *testing.T) {
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		test.Fatal(err)
 	}
