@@ -1,0 +1,133 @@
+package httpapi
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/houses"
+	"github.com/steria-team/steria/internal/pictures"
+)
+
+// provider answers instead of Yandex; the code is the identifier of the person.
+type provider struct{}
+
+func (provider) RoundTrip(request *http.Request) (*http.Response, error) {
+	answer := `{"id":"` + strings.TrimPrefix(request.Header.Get("Authorization"), "OAuth ") + `"}`
+	if request.URL.Path == "/token" {
+		body, _ := io.ReadAll(request.Body)
+		form, _ := url.ParseQuery(string(body))
+		answer = `{"access_token":"` + form.Get("code") + `"}`
+	}
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewBufferString(answer)), Request: request}, nil
+}
+
+func TestSignInToDraw(test *testing.T) {
+	original := http.DefaultTransport
+	http.DefaultTransport = provider{}
+	test.Cleanup(func() { http.DefaultTransport = original })
+
+	index, err := houses.Load()
+	if err != nil {
+		test.Fatal(err)
+	}
+	house, _ := index.Find("проспект Медиков10 к2")
+	target := illustrationPath + house.ID()
+	visitors, err := auth.New([]auth.Provider{auth.Yandex("id", "secret")},
+		"https://api.example"+CallbackPath, "https://app.example/", 2)
+	if err != nil {
+		test.Fatal(err)
+	}
+	fake := &drawer{now: pictures.Absent}
+	handler := New(index, fake, "", visitors)
+	checkJSON(test, request(handler, "GET", "/v1/auth", ""), 200, `{"providers":["yandex"]}`)
+	if response := request(handler, "OPTIONS", target, ""); !strings.Contains(response.Header().Get("Access-Control-Allow-Headers"), "Authorization") {
+		test.Error("browsers cannot send the session")
+	}
+
+	signIn := func(person string) string {
+		sum := sha256.Sum256([]byte("verifier"))
+		start := request(handler, "GET", "/v1/auth/start?provider=yandex&challenge="+base64.RawURLEncoding.EncodeToString(sum[:]), "")
+		page, _ := url.Parse(start.Header().Get("Location"))
+		if start.Code != 302 || page.Host != "oauth.yandex.ru" {
+			test.Fatalf("start: %d %s", start.Code, page)
+		}
+		back := request(handler, "GET", CallbackPath+"?code="+person+"&state="+url.QueryEscape(page.Query().Get("state")), "")
+		page, _ = url.Parse(back.Header().Get("Location"))
+		if back.Code != 302 || page.Host != "app.example" {
+			test.Fatalf("callback: %d %s", back.Code, page)
+		}
+		body, _ := json.Marshal(map[string]string{"ticket": page.Query().Get("signin"), "verifier": "verifier"})
+		response := request(handler, "POST", "/v1/auth/session", string(body))
+		var answer struct{ Session string }
+		if json.Unmarshal(response.Body.Bytes(), &answer); response.Code != 200 || answer.Session == "" {
+			test.Fatalf("session: %d %s", response.Code, response.Body)
+		}
+		return answer.Session
+	}
+	draw := func(session string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", target, nil)
+		if session != "" {
+			req.Header.Set("Authorization", "Bearer "+session)
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response
+	}
+
+	for _, session := range []string{"", "forged", "a.b"} {
+		if response := draw(session); response.Code != 401 || fake.started != 0 {
+			test.Fatalf("%q: got %d, %d started", session, response.Code, fake.started)
+		}
+	}
+	first := signIn("1")
+	if response := draw(first); response.Code != 202 || fake.started != 1 {
+		test.Fatalf("got %d, %d started", response.Code, fake.started)
+	}
+	// Joining a drawing in progress is free, with a session or without.
+	fake.now = pictures.Drawing
+	for _, session := range []string{"", first} {
+		if response := draw(session); response.Code != 202 || fake.started != 1 {
+			test.Errorf("got %d, %d started", response.Code, fake.started)
+		}
+	}
+	fake.now = pictures.Absent
+	draw(first)
+	if response := draw(signIn("1")); response.Code != 429 || !strings.Contains(response.Body.String(), `"limit":"visitor"`) || fake.started != 2 {
+		test.Errorf("over the limit: got %d %s, %d started", response.Code, response.Body, fake.started)
+	}
+	if response := draw(signIn("2")); response.Code != 202 {
+		test.Errorf("another person: got %d", response.Code)
+	}
+
+	if response := request(handler, "POST", "/v1/auth/session", `{"ticket":"x","verifier":"y"}`); response.Code != 403 {
+		test.Errorf("got %d for a forged ticket", response.Code)
+	}
+	if response := request(handler, "GET", "/v1/auth/start?provider=other", ""); response.Code != 400 {
+		test.Errorf("got %d for an unknown provider", response.Code)
+	}
+	checkJSON(test, request(New(index, fake, "", nil), "GET", "/v1/auth", ""), 200, `{"providers":[]}`)
+}
+
+// drawer has the state that the test gives it.
+type drawer struct {
+	fakeIllustrator
+	now pictures.Status
+}
+
+func (fake *drawer) Look(houses.House) (pictures.Picture, error) {
+	return pictures.Picture{Status: fake.now, Stage: pictures.Queued}, nil
+}
+
+func (fake *drawer) Start(houses.House) (pictures.Picture, error) {
+	fake.started++
+	return pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}, nil
+}

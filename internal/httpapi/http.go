@@ -5,12 +5,14 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/houses"
 )
 
 // New needs no illustrator: without one, houses only have photos. The code of
-// the owner allows to remove all drawings.
-func New(index *houses.Index, illustrator Illustrator, ownerCode string) http.Handler {
+// the owner allows to remove all drawings. Without visitors anyone can start a
+// drawing.
+func New(index *houses.Index, illustrator Illustrator, ownerCode string, visitors *auth.Service) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("test"))
@@ -48,11 +50,12 @@ func New(index *houses.Index, illustrator Illustrator, ownerCode string) http.Ha
 	mux.HandleFunc("GET /v1/house/nearby", nearby(index, illustrator))
 	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(index.Photo))
 	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(index, illustrator))
-	mux.HandleFunc("POST "+illustrationPath+"{id}", illustration(index, illustrator))
+	mux.HandleFunc("POST "+illustrationPath+"{id}", startIllustration(index, illustrator, visitors))
 	mux.HandleFunc("GET "+illustrationPath+"{id}/story", illustrationStory(index, illustrator))
 	mux.HandleFunc("POST /v1/illustrations/reset", resetIllustrations(illustrator, ownerCode))
 	mux.HandleFunc("OPTIONS /v1/illustrations/reset", preflight("POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
+	addAuth(mux, visitors)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
@@ -79,7 +82,7 @@ func preflight(methods string) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Allow", methods)
 		writer.Header().Set("Access-Control-Allow-Methods", methods)
-		writer.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		writer.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 		writer.WriteHeader(http.StatusNoContent)
 	}
 }

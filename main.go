@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/httpapi"
 	"github.com/steria-team/steria/internal/pictures"
@@ -45,8 +46,17 @@ func run(ctx context.Context) error {
 		// The rest of the server is of use without drawings.
 		log.Printf("no drawings of houses: %v", err)
 	}
+	visitors, err := newVisitors(port)
+	if err != nil {
+		// Without the sign-in the drawings would be open to everyone.
+		log.Printf("no drawings of houses: sign-in: %v", err)
+		illustrator = nil
+	}
+	if visitors == nil && illustrator != nil {
+		log.Print("no sign-in is set up: anyone can start a drawing")
+	}
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator, strings.TrimSpace(os.Getenv("ADMIN_CODE"))),
+		Handler:           httpapi.New(index, illustrator, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -81,13 +91,9 @@ func newIllustrator() (httpapi.Illustrator, error) {
 	if key == "" || folder == "" || dir == "" {
 		return nil, errors.New("YANDEX_API_KEY, YANDEX_FOLDER_ID and PICTURES_DIR are not all set")
 	}
-	perDay := 20
-	if text := os.Getenv("PICTURES_PER_DAY"); text != "" {
-		number, err := strconv.Atoi(text)
-		if err != nil || number < 0 {
-			return nil, fmt.Errorf("invalid PICTURES_PER_DAY %q", text)
-		}
-		perDay = number
+	perDay, err := count("PICTURES_PER_DAY", 20)
+	if err != nil {
+		return nil, err
 	}
 	yandex := pictures.NewYandex(folder, key)
 	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, perDay)
@@ -96,4 +102,61 @@ func newIllustrator() (httpapi.Illustrator, error) {
 	}
 	log.Printf("houses are drawn, at most %d a day", perDay)
 	return service, nil
+}
+
+// newVisitors returns nil when no provider of sign-in is set up.
+func newVisitors(port string) (*auth.Service, error) {
+	var providers []auth.Provider
+	for _, one := range []struct {
+		name   string
+		create func(id, secret string) auth.Provider
+	}{{"GOOGLE", auth.Google}, {"YANDEX", auth.Yandex}} {
+		id := strings.TrimSpace(os.Getenv(one.name + "_CLIENT_ID"))
+		secret := strings.TrimSpace(os.Getenv(one.name + "_CLIENT_SECRET"))
+		if (id == "") != (secret == "") {
+			return nil, fmt.Errorf("set both %s_CLIENT_ID and %[1]s_CLIENT_SECRET", one.name)
+		}
+		if id != "" {
+			providers = append(providers, one.create(id, secret))
+		}
+	}
+	if len(providers) == 0 {
+		return nil, nil
+	}
+	perDay, err := count("PICTURES_PER_VISITOR", 5)
+	if err != nil {
+		return nil, err
+	}
+	// Railway sets its variable by itself.
+	server := os.Getenv("PUBLIC_URL")
+	if domain := os.Getenv("RAILWAY_PUBLIC_DOMAIN"); server == "" && domain != "" {
+		server = "https://" + domain
+	}
+	if server == "" {
+		server = "http://localhost:" + port
+	}
+	app := os.Getenv("APP_URL")
+	if app == "" {
+		app = "https://steria-team.github.io/steria-ui/"
+	}
+	callback := strings.TrimSuffix(server, "/") + httpapi.CallbackPath
+	visitors, err := auth.New(providers, callback, app, perDay)
+	if err != nil {
+		return nil, err
+	}
+	log.Printf("sign-in with %v, redirect address %s, at most %d drawings a day each", visitors.Providers(), callback, perDay)
+	return visitors, nil
+}
+
+// count reads a setting that is a number of something.
+func count(name string, normal int) (int, error) {
+	text := os.Getenv(name)
+	if text == "" {
+		return normal, nil
+	}
+	number, err := strconv.Atoi(text)
+	if err != nil || number < 0 {
+		return 0, fmt.Errorf("invalid %s %q", name, text)
+	}
+	return number, nil
 }
