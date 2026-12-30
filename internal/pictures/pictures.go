@@ -94,6 +94,9 @@ type photoLoader func(ctx context.Context, photo WebPhoto) ([]byte, error)
 // look finds out what a building looks like. A step that fails is replaced by
 // a simpler one where possible: a drawing from less is better than none.
 func look(ctx context.Context, studio *job, load photoLoader, city City, house houses.House, stage func(Stage)) (Facts, error) {
+	if house.Photo.DisplayOnly() {
+		return Facts{Confidence: None}, nil
+	}
 	stage(Searching)
 	found, searchErr := studio.FindPhotos(ctx, photoQuery(house))
 	if searchErr != nil {

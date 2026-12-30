@@ -58,6 +58,7 @@ type Service struct {
 	perDay        int
 	betaDisabled  bool
 	managed       *managedRetrieval
+	moscow        *managedRetrieval
 	purposeReader *managedRetrieval
 	slots         chan struct{}
 	now           func() time.Time
@@ -252,7 +253,7 @@ func (service *Service) LookBeta(house houses.House) (Picture, error) {
 }
 
 func (service *Service) start(house houses.House, user string, unlimited, beta, pair bool) (Picture, error) {
-	if house.RequiresLicensedPhoto() && house.Photo == nil {
+	if !house.CanGenerateIllustration() {
 		return Picture{Status: Unknown}, nil
 	}
 	if beta && !service.BetaEnabled() {
@@ -325,7 +326,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 // Story returns nil when the house has no finished drawing.
 func (service *Service) Story(house houses.House) (*Story, error) {
 	story, err := service.story(house.ID())
-	if story != nil && house.RequiresLicensedPhoto() {
+	if story != nil && house.RequiresLicensedPhoto() && !house.Photo.DisplayOnly() {
 		story.Photo = house.Photo
 		if house.Photo != nil {
 			story.Sources = []string{house.Photo.Page}
@@ -339,7 +340,7 @@ func (service *Service) StoryBeta(house houses.House) (*Story, error) {
 		return nil, nil
 	}
 	story, err := service.story(house.ID() + betaSuffix)
-	if story != nil && house.RequiresLicensedPhoto() {
+	if story != nil && house.RequiresLicensedPhoto() && !house.Photo.DisplayOnly() {
 		story.Photo = house.Photo
 		if house.Photo != nil {
 			story.Sources = []string{house.Photo.Page}
@@ -437,6 +438,9 @@ func (service *Service) run(id string, house houses.House, known *record) {
 
 // draw returns false without an error when too little is known about the house.
 func (service *Service) draw(ctx context.Context, job *job, id string, house houses.House, known *record) (bool, error) {
+	if !house.CanGenerateIllustration() {
+		return false, nil
+	}
 	city := service.city
 	if house.RequiresLicensedPhoto() {
 		city = Cities[house.CityID]

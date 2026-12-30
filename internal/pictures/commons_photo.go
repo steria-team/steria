@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/houses"
 )
 
 // Commons metadata is public and explicitly licensed. A geosearch candidate
@@ -156,6 +157,18 @@ func permittedCommonsLicense(name, link string) bool {
 // The current Wikimedia API uses the dedicated thumb domain and appends
 // these three fixed analytics parameters. Strip only the exact observed
 // parameters; reject any other query, fragment or host.
+func permittedCommonsDisplayLicense(name, link string) bool {
+	u, e := url.Parse(link)
+	if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() != "creativecommons.org" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	switch name {
+	case "CC BY-SA 1.0", "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0":
+		return strings.TrimSuffix(u.Path, "/") == "/licenses/by-sa/"+strings.TrimPrefix(name, "CC BY-SA ")
+	}
+	return false
+}
+
 func canonicalCommonsLicenseURL(license, raw string) string {
 	if license == "CC0" && permittedCommonsLicense(license, raw) {
 		return "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -198,7 +211,7 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 	return chosen
 }
 
-func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identity func(commonsPage) bool, strictCoords bool) (*citymap.LicensedPhoto, []citymap.TracePhoto) {
+func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identity func(commonsPage) bool, strictCoords bool, allowDisplay ...bool) (*citymap.LicensedPhoto, []citymap.TracePhoto) {
 	var chosen *citymap.LicensedPhoto
 	chosenIndex := -1
 	closest := 40.0
@@ -225,9 +238,14 @@ func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identi
 		license, licenseURL := photoText(m["LicenseShortName"].Value), photoText(m["LicenseUrl"].Value)
 		d.License = license
 		artist := photoText(m["Artist"].Value)
+		displayOnly := false
 		if !permittedCommonsLicense(license, licenseURL) {
-			reject("license_not_permissive")
-			continue
+			if len(allowDisplay) > 0 && allowDisplay[0] && permittedCommonsDisplayLicense(license, licenseURL) {
+				displayOnly = true
+			} else {
+				reject("license_not_permissive")
+				continue
+			}
 		}
 		if artist == "" || len([]rune(artist)) > 160 {
 			reject("missing_author")
@@ -266,17 +284,29 @@ func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identi
 			reject("photo_too_far")
 			continue
 		}
-		if nearest > closest {
+		if chosen != nil && chosen.Usage != houses.PhotoDisplayOnly && displayOnly {
+			reject("derivative_candidate_preferred")
+			continue
+		}
+		if nearest > closest && !(chosen != nil && chosen.Usage == houses.PhotoDisplayOnly && !displayOnly) {
 			reject("closer_candidate_selected")
 			continue
 		}
 		if chosenIndex >= 0 {
-			decisions[chosenIndex].Decision, decisions[chosenIndex].Reason = "rejected", "closer_candidate_selected"
+			reason := "closer_candidate_selected"
+			if chosen.Usage == houses.PhotoDisplayOnly && !displayOnly {
+				reason = "derivative_candidate_preferred"
+			}
+			decisions[chosenIndex].Decision, decisions[chosenIndex].Reason = "rejected", reason
 		}
 		closest = nearest
 		chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: artist, License: license, LicenseURL: canonicalCommonsLicenseURL(license, licenseURL), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: point.Lat, Lon: point.Lon}
 		chosenIndex = len(decisions)
 		d.Decision, d.Reason = "accepted", "nearest_licensed_match"
+		if displayOnly {
+			chosen.Usage = houses.PhotoDisplayOnly
+			d.Reason = "display_only_match"
+		}
 		decisions = append(decisions, d)
 	}
 	if len(decisions) == 0 {
@@ -306,7 +336,9 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 }
 
 // findCommonsBuildingPhoto is explicit building-only, metadata-only discovery.
-func findCommonsBuildingPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client) (*citymap.LicensedPhoto, error) {
+type yandexPhotoDiscover func(context.Context, string) ([]WebPhoto, error)
+
+func findCommonsBuildingPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client, discover ...yandexPhotoDiscover) (*citymap.LicensedPhoto, error) {
 	if photo, handled, err := findCuratedBuildingPhoto(ctx, req, client); handled {
 		return photo, err
 	}
@@ -317,10 +349,10 @@ func findCommonsBuildingPhoto(ctx context.Context, req citymap.ResearchRequest, 
 			hints.Aliases = req.RetrievalIdentity.Aliases
 		}
 	}
-	return findCommonsPhotoStrict(ctx, req, client, hints, true)
+	return findCommonsPhotoStrict(ctx, req, client, hints, true, discover...)
 }
 
-func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, client *http.Client, hints CommonsPhotoHints, explicit bool) (*citymap.LicensedPhoto, error) {
+func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, client *http.Client, hints CommonsPhotoHints, explicit bool, discover ...yandexPhotoDiscover) (*citymap.LicensedPhoto, error) {
 	names := managedCommonsNames(req, hints)
 	primaryCity, secondaryCity := "Samui", "เกาะสมุย"
 	validCity := req.City == "samui"
@@ -334,7 +366,9 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			validCity, primaryCity, secondaryCity = true, "Bangkok", "กรุงเทพมหานคร"
 		}
 	}
-	addressOnly := explicit && len(names) == 0 && numberedPhotoAddress(req.Address)
+	mskAddr, exactMSK := parseMoscowAddress(req.Address)
+	exactMSK = exactMSK && explicit && req.City == "msk"
+	addressOnly := explicit && len(names) == 0 && (numberedPhotoAddress(req.Address) || exactMSK)
 	if addressOnly {
 		names = []string{normalizeEvidence(req.Address)}
 	}
@@ -384,18 +418,63 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			addSearch(`incategory:"` + category + `"`)
 		}
 	}
+	if exactMSK && len(queries) < 3 {
+		if alias := mskAddr.reviewedEnglishQuery(); alias != "" {
+			query := `"` + alias + `" Moscow`
+			duplicate := false
+			for _, planned := range queries {
+				if strings.EqualFold(planned.Get("gsrsearch"), query) {
+					duplicate = true
+					break
+				}
+			}
+			if !duplicate {
+				addSearch(query)
+			}
+		}
+	}
+	// An exact historical source pointer is only a discovery hint.
+	// It consumes one of the same three requests, never grants identity
+	// or rights, and a provider maxlag/error stops the whole job as before.
+	if explicit && req.City == "msk" && safeMskDirectTitle(req.PhotoCandidateTitle) {
+		direct := base()
+		direct.Set("titles", req.PhotoCandidateTitle)
+		queries = append([]url.Values{direct}, queries...)
+	}
 	var decisions []citymap.TracePhoto
 	seen := map[string]bool{}
-	for _, query := range queries {
-		if ctx.Err() != nil {
-			req.Trace.Photos(decisions)
-			return nil, ctx.Err()
+	var display *citymap.LicensedPhoto
+	displayIndex := -1
+	allowYandex := explicit && req.City == "msk" && req.AllowYandexPhotoDiscovery && len(discover) > 0 && discover[0] != nil
+	identity := func(p commonsPage) bool {
+		if exactMSK {
+			if addressOnly {
+				return mskAddressExteriorIdentity(mskAddr, p)
+			}
+			desc := p.ImageInfo[0].ExtMetadata["ImageDescription"].Value
+			if match, ok := matchMoscowAddress(mskAddr, desc); !ok || !mskSingleAddressRemainder(match) {
+				return false
+			}
+			// The canonical parser has verified the full address;
+			// the original name/exterior check still applies.
+			namedReq := req
+			namedReq.Address = ""
+			return managedPhotoIdentity(namedReq, p, names) && moscowExteriorAndSingleSubject(normalizeEvidence(p.Title+" "+desc))
 		}
+		if explicit && req.Address != "" && !exactNumberedPhotoAddress(req.Address, p.ImageInfo[0].ExtMetadata["ImageDescription"].Value) {
+			return false
+		}
+		if addressOnly && !exactNumberedPhotoAddress(req.Address, p.Title) {
+			return false
+		}
+		if explicit && req.City == "msk" && !moscowExteriorAndSingleSubject(normalizeEvidence(p.Title+" "+p.ImageInfo[0].ExtMetadata["ImageDescription"].Value)) {
+			return false
+		}
+		return managedPhotoIdentity(req, p, names)
+	}
+	process := func(query url.Values) (*citymap.LicensedPhoto, error) {
 		pages, err := queryCommonsPhotos(ctx, client, query)
 		if err != nil {
-			// Network, HTTP, maxlag and permission errors are not "no
-			// candidates". Respect the provider and do not fallback/retry.
-			req.Trace.Photos(decisions)
 			return nil, err
 		}
 		limit := 4
@@ -403,31 +482,102 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			limit = 8
 		}
 		var fresh []commonsPage
+		pinned := map[string]bool{}
+		for _, title := range strings.Split(query.Get("titles"), "|") {
+			if title != "" {
+				pinned[strings.ReplaceAll(title, "_", " ")] = true
+			}
+		}
 		for _, p := range pages[:min(limit, len(pages))] {
+			if len(pinned) > 0 && !pinned[strings.ReplaceAll(p.Title, "_", " ")] {
+				continue
+			}
 			if seen[p.Title] {
 				continue
 			}
 			seen[p.Title] = true
 			fresh = append(fresh, p)
 		}
-		chosen, items := selectCommonsPhoto(req, fresh, func(p commonsPage) bool {
-			if explicit && req.Address != "" && !exactNumberedPhotoAddress(req.Address, p.ImageInfo[0].ExtMetadata["ImageDescription"].Value) {
-				return false
-			}
-			if addressOnly && !exactNumberedPhotoAddress(req.Address, p.Title) {
-				return false
-			}
-			return managedPhotoIdentity(req, p, names)
-		}, true)
+		chosen, items := selectCommonsPhoto(req, fresh, identity, true, explicit)
+		baseIndex := len(decisions)
 		decisions = append(decisions, items...)
+		if chosen == nil {
+			return nil, nil
+		}
+		if chosen.Usage == houses.PhotoDisplayOnly {
+			// Keep first validated display fallback; prefer a derivative-
+			// eligible candidate if one is found in another free query.
+			if display == nil {
+				display = chosen
+				for i := range items {
+					if items[i].Decision == "accepted" {
+						displayIndex = baseIndex + i
+					}
+				}
+			} else {
+				for i := range items {
+					if items[i].Decision == "accepted" {
+						decisions[baseIndex+i].Decision, decisions[baseIndex+i].Reason = "rejected", "closer_candidate_selected"
+					}
+				}
+			}
+			return nil, nil
+		}
+		if displayIndex >= 0 {
+			decisions[displayIndex].Decision, decisions[displayIndex].Reason = "rejected", "derivative_candidate_preferred"
+		}
+		return chosen, nil
+	}
+	defer func() { req.Trace.Photos(decisions) }()
+	budget := 3
+	if allowYandex {
+		budget = 2
+		if req.YandexPhotoSkipFree {
+			budget = 0
+		}
+	}
+	for _, query := range queries[:min(budget, len(queries))] {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		chosen, err := process(query)
+		if err != nil {
+			// Provider busy/permission/maxlag: stop all further requests.
+			// A validated display photo already collected is safe to keep.
+			if display != nil {
+				return display, nil
+			}
+			return nil, err
+		}
 		if chosen != nil {
-			// Keep accepted item within the trace cap even after earlier
-			// misses (the per-request budgets total no more than sixteen).
-			req.Trace.Photos(decisions)
 			return chosen, nil
 		}
 	}
-	req.Trace.Photos(decisions)
+	if display != nil {
+		return display, nil
+	} // no paid request just to replace a valid display photo
+	if allowYandex && ctx.Err() == nil {
+		// Search provider results are discovery-only. Never load returned
+		// image or thumbnail URLs. Re-query exact safe Commons file pages.
+		titles, err := yandexCommonsTitles(ctx, req, discover[0])
+		if err != nil {
+			return nil, err
+		}
+		if len(titles) > 0 {
+			q := base()
+			q.Set("titles", strings.Join(titles, "|"))
+			chosen, err := process(q)
+			if err != nil {
+				return nil, err
+			}
+			if chosen != nil {
+				return chosen, nil
+			}
+			if display != nil {
+				return display, nil
+			}
+		}
+	}
 	return nil, nil
 }
 

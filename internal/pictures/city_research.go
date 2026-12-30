@@ -63,7 +63,20 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		var photo *citymap.LicensedPhoto
 		var photoErr error
 		if req.ExplicitPhoto {
-			photo, photoErr = findCommonsBuildingPhoto(ctx, req, publicClient())
+			if req.AllowYandexPhotoDiscovery && req.City == "msk" {
+				photo, photoErr = findCommonsBuildingPhoto(ctx, req, publicClient(), func(ctx context.Context, query string) ([]WebPhoto, error) {
+					j := &job{Studio: service.studio, safeNotes: true}
+					// Call provider exactly once; never use job.FindPhotos retry wrapper.
+					found, e := service.studio.FindPhotos(ctx, query)
+					j.pay(findCost, e)
+					service.mutex.Lock()
+					service.settle("Поиск фото: "+req.ID, j, false, nil)
+					service.mutex.Unlock()
+					return found, e
+				})
+			} else {
+				photo, photoErr = findCommonsBuildingPhoto(ctx, req, publicClient())
+			}
 		} else if req.Managed {
 			hints := CommonsPhotoHints{}
 			if req.RetrievalIdentity != nil && req.RetrievalIdentity.Scope == "building" {
@@ -100,6 +113,16 @@ func (service *Service) researchFeatureFacts(ctx context.Context, req citymap.Re
 		defer service.mutex.Unlock()
 		service.settle("Здание: "+req.ID, j, false, nil)
 	}()
+	if req.Managed && req.City == "msk" {
+		if service.moscow == nil || req.Scope != "building" {
+			return nil, fmt.Errorf("moscow managed retrieval disabled")
+		}
+		return service.moscow.research(ctx, req, stage, func(ctx context.Context, prompt string) (string, error) {
+			answer, err := service.moscow.search.ExtractBuilding(ctx, prompt)
+			j.pay(reviewCost, err)
+			return answer, err
+		})
+	}
 	if req.Managed && req.City == "samui" {
 		if service.managed == nil {
 			return nil, fmt.Errorf("managed retrieval disabled")

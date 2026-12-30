@@ -97,6 +97,12 @@ func run(ctx context.Context) error {
 				pilot = 0
 			}
 			maps.ConfigureManagedRetrievalPilot(drawings.ManagedRetrievalEnabled(), pilot)
+			if os.Getenv("MAP_MOSCOW_RESEARCH_ENABLED") == "true" {
+				limit, e := strconv.Atoi(os.Getenv("MAP_MOSCOW_RESEARCH_PILOT_LIMIT"))
+				if e == nil && limit > 0 && limit <= 10 {
+					maps.ConfigureMoscowResearch(drawings.EnableMoscowRetrieval(), limit)
+				}
+			}
 			if os.Getenv("MAP_CITY_PURPOSE_ENABLED") == "true" {
 				drawings.EnableCityPurposeResearch()
 				maps.EnablePurposeSearch()

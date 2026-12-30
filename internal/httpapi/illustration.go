@@ -60,7 +60,7 @@ func isBeta(request *http.Request) bool {
 }
 
 func lookDrawing(illustrator Illustrator, house houses.House, beta bool) (pictures.Picture, error) {
-	if house.RequiresLicensedPhoto() && house.Photo == nil {
+	if !house.CanGenerateIllustration() {
 		return pictures.Picture{Status: pictures.Unknown}, nil
 	}
 	if beta {
@@ -76,7 +76,7 @@ func lookDrawing(illustrator Illustrator, house houses.House, beta bool) (pictur
 }
 
 func startDrawing(illustrator Illustrator, house houses.House, user string, owner, beta bool) (pictures.Picture, error) {
-	if house.RequiresLicensedPhoto() && house.Photo == nil {
+	if !house.CanGenerateIllustration() {
 		return pictures.Picture{Status: pictures.Unknown}, nil
 	}
 	if !betaAvailable(illustrator) {
@@ -100,7 +100,11 @@ func startDrawing(illustrator Illustrator, house houses.House, user string, owne
 // illustrate adds the address of the drawing to a house. The edition makes
 // browsers forget the previous drawing.
 func illustrate(illustrator Illustrator, house houses.House) houses.House {
-	if illustrator != nil && (!house.RequiresLicensedPhoto() || house.Photo != nil) {
+	if house.Photo.DisplayOnly() {
+		house.Illustration, house.IllustrationBeta = "", ""
+		return house
+	}
+	if illustrator != nil && house.CanGenerateIllustration() {
 		house.Illustration = illustrationPath + house.ID() + "?v=" + pictures.Edition
 		if betaAvailable(illustrator) {
 			house.IllustrationBeta = illustrationPath + house.ID() + "/beta?v=" + pictures.BetaEdition
@@ -122,12 +126,21 @@ func illustration(index houseByID, illustrator Illustrator) http.HandlerFunc {
 		var picture pictures.Picture
 		var err error
 		if request.Method == http.MethodPost {
+			if house.Photo.DisplayOnly() {
+				writeDisplayOnlyError(writer)
+				return
+			}
 			picture, err = startDrawing(illustrator, house, "", false, isBeta(request))
 		} else {
 			picture, err = lookDrawing(illustrator, house, isBeta(request))
 		}
 		writeIllustration(writer, request, house, picture, err)
 	}
+}
+
+func writeDisplayOnlyError(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusNotFound, map[string]any{"reason": "photo_display_only", "message": map[string]string{"Error": "Photo is for display only"}})
 }
 
 func writeIllustration(writer http.ResponseWriter, request *http.Request, house houses.House, picture pictures.Picture, err error) {
@@ -165,7 +178,7 @@ func illustrationStory(index houseByID, illustrator Illustrator) http.HandlerFun
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
 		house, ok := index.ByID(request.PathValue("id"))
-		if !ok || illustrator == nil || house.RequiresLicensedPhoto() && house.Photo == nil {
+		if !ok || illustrator == nil || !house.CanGenerateIllustration() {
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
 		}

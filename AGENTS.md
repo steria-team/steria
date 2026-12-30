@@ -99,3 +99,35 @@ These are requirements, not claims that every feature is already implemented. Wh
 - Keep large catalogs disk-indexed with bounded spatial/search queries, explicit pagination, concurrency/memory limits and independently enabled/rollback-capable city packs. Verify startup and concurrent viewport memory on real-size fixtures. City IDs, feature IDs, house/illustration IDs and all cache keys must remain stable and city-scoped; preserve the old cities and old API clients.
 - Use the shared backend-first flows for search, feed, nearby buildings, citations, explicit licensed photo discovery, and both classic/beta asynchronous illustration generation when supported. Keep job stages, quota/owner checks, durable single-flight reservations, failure journal, reconnect/restart behavior and capability flags consistent; the UI cannot initiate expensive work implicitly. An unknown or mismatched building, missing licensed photo, or unsupported capability must be shown honestly. Never take protected Google/Booking/other source photos or weaken exact-building identity/licensing to fill a card.
 - Check UI parity in both designs of the sister steria-ui repo: city choice, cards, search/nearby, navigation, citations, photos/illustrations and shared reference loader; disable unsupported capabilities explicitly instead of silently routing to Petersburg. Test actual data and wrong-city/ambiguous/no-data controls, identity/photo/source calibration, auth/quota/dedup, restart/error paths and memory. Run test/vet/race and post-release real API/browser QA, no paid checks unless explicitly authorized. Sync server and UI version/release notes and «Что нового?» against the whole diff before publishing.
+
+- «Москва» — платный пилот по решению владельца 30.12.2026 только по
+  [замороженным 10 ID](doc/msk-yandex-pilot-10.json) SHA256
+  65e3614003f7b2d3d5f3c9dd7a9059e353c7a894f70b56cf5f5cedf958e2f374
+  из независимой выборки 96. Только отдельный явный запрос владельца:
+  текст до 2 Yandex Search API запросов и 1 Alice AI LLM Flash extraction
+  (≤8000 байт промпта, ≤1500 выходных токенов); фото максимум 1 Yandex
+  image discovery на тот же контур и бесплатная проверка точных Commons
+  file metadata. Консервативный долговременный общий максимум 40 ₽
+  резервов (3 ₽ факты + 1 ₽ фото на ID); резерв не сбрасывается после
+  ошибки, кэширования, суток или рестарта, не расходует пилот Самуи.
+  Ноль платных рисунков в пилоте, никаких автоматических платных запросов.
+  Обычный /photo и открытие карточки только бесплатный Commons;
+  discovery=yandex — явный отдельный запрос с проверкой роли, списка,
+  cooldown и общего бюджета. При любом активном московском пилоте
+  прежний платный /purpose для Москвы недоступен; старые данные
+  сохраняются. Standalone выключен; флаги контейнера включаются только
+  по согласованию публикации и имеют явный отключающий env. До публикации
+  CI и тесты; реальный счёт сверять отдельно, не искать обходы бюджета.
+- Фото Москва: точный корпус/строение/номер, источник QID/категория и
+  предметная координата только из проверенной привязки; не подменять
+  геометрию координатой камеры, не выбирать один корпус из многозданийного
+  кадра. Указатели HOITH — только discovery, не права и не доказательство
+  фасада. Новые CC BY-SA фото только для показа неизменённого Commons
+  снимка с автором, ссылкой, лицензией; usage=display_only и запрет
+  классической/бета генерации (клиент, API, сервис, worker/restore).
+  Не загружать найденные Яндекс image/thumbnail URL: только Commons
+  File page для повторной проверки. Не мигрировать старый СПб набор без
+  отдельного решения, не удалять готовые рисунки. Цель 95% оценивать
+  по независимой фиксированной выборке 96, отдельно verified precision,
+  verified recall, отказы, неоднозначности и ошибки; новый pointer или
+  синтетический тест не считается верным фото.

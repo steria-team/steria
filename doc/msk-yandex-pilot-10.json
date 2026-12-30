@@ -1,0 +1,80 @@
+{
+  "schema": "moscow-yandex-pilot-v1",
+  "frozen_sha256": "874475e6dd29bc816226d3cabb1a85fbe94c7714255bcda9f955f37cb7d44c84",
+  "goal": "Integration/safety pilot, not population estimate; unchanged sample96",
+  "max_distinct": 10,
+  "max_rub_all_search_and_extract": 40,
+  "max_paid_image_generation": 0,
+  "rows": [
+    {
+      "index": 2,
+      "id": "msk-osm-way-128945764",
+      "stratum": "landmark_history",
+      "address": "Новодевичий проезд, 1 с37",
+      "name": "Казначейские палаты"
+    },
+    {
+      "index": 3,
+      "id": "msk-osm-way-49494822",
+      "stratum": "landmark_history",
+      "address": "Международная улица, 10 с2",
+      "name": "Храм Василия Исповедника"
+    },
+    {
+      "index": 12,
+      "id": "msk-osm-way-52475408",
+      "stratum": "landmark_history",
+      "address": "улица Кузнецкий Мост, 17 с2",
+      "name": "Палаты тверского подворья"
+    },
+    {
+      "index": 22,
+      "id": "msk-osm-way-30858316",
+      "stratum": "ordinary_residential",
+      "address": "Судостроительная улица, 12",
+      "name": ""
+    },
+    {
+      "index": 26,
+      "id": "msk-osm-way-28825334",
+      "stratum": "ordinary_residential",
+      "address": "Солнечногорская улица, 24",
+      "name": ""
+    },
+    {
+      "index": 35,
+      "id": "msk-osm-way-242682019",
+      "stratum": "ordinary_industrial",
+      "address": "Саринский проезд, 13 с7",
+      "name": ""
+    },
+    {
+      "index": 49,
+      "id": "msk-osm-way-373408377",
+      "stratum": "ordinary_public",
+      "address": "Таганская улица, 58 с11",
+      "name": "Церковь Петра и Февронии"
+    },
+    {
+      "index": 54,
+      "id": "msk-osm-relation-7418774",
+      "stratum": "ordinary_public",
+      "address": "Новокузнецкая улица, 11 с2",
+      "name": "Южный флигель, нач. XIX в., 1840-е гг., 1890-е гг., архитектор А.П. Вакарин"
+    },
+    {
+      "index": 60,
+      "id": "msk-osm-way-31543864",
+      "stratum": "ordinary_other_addressed",
+      "address": "Митинская улица, 31 к1",
+      "name": "Культурный центр \"Митино\""
+    },
+    {
+      "index": 67,
+      "id": "msk-osm-way-486209100",
+      "stratum": "ordinary_other_addressed",
+      "address": "проезд № 4807, 5 с1",
+      "name": "Дана"
+    }
+  ]
+}

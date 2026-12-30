@@ -94,6 +94,7 @@ type diskCity struct {
 	slots                                             chan struct{}
 	gzipReaders                                       sync.Pool
 	architects                                        map[string][]string
+	photoCandidates                                   map[string]mskPhotoCandidate
 }
 
 func fileDigest(p string) (packFile, error) {

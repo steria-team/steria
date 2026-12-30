@@ -45,6 +45,11 @@ func (m *Map) additionalFeed(city string) []sharedFeedItem {
 			if rec.Photo == nil || !validLicensedPhoto(rec.Photo) {
 				continue
 			}
+		} else if city == "msk" {
+			id, ok = strings.CutPrefix(k, key(city, ""))
+			if !ok || len(rec.Info) == 0 && len(rec.FactClaims) == 0 {
+				continue
+			}
 		} else {
 			continue
 		}
@@ -68,7 +73,7 @@ func (m *Map) additionalFeed(city string) []sharedFeedItem {
 			continue
 		}
 		actual := h.Photo != nil
-		for _, field := range []string{"purpose", "original_purpose"} {
+		for _, field := range []string{"purpose", "original_purpose", "years", "architect", "style"} {
 			x := h.BuildingFacts[field]
 			if len(x.Sources) > 0 {
 				actual = true

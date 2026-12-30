@@ -119,6 +119,9 @@ func (m *Map) attachPurpose(d Detail) Detail {
 		d.PurposeStatus = "ready"
 		return d
 	}
+	if d.City == "msk" && r.moscowPaidPilotEnabled() {
+		return d
+	}
 	if rec.Status == "" || rec.Status == "not_found" && r.now().Sub(rec.At) >= 30*24*time.Hour || rec.Status == "failed" && r.now().Sub(rec.At) >= 10*time.Minute {
 		available = true
 	}
@@ -132,6 +135,10 @@ func (m *Map) StartPurpose(city, id, user string, owner bool) (Detail, int, erro
 	}
 	if user == "" {
 		return d, 401, nil
+	}
+	if d.City == "msk" && m.research.moscowPaidPilotEnabled() {
+		d.PurposeReason = "moscow_use_managed_research"
+		return d, 503, nil
 	}
 	if !licensedCity(d.City) || m.research == nil || !m.research.purposeEnabled {
 		d.PurposeReason = "purpose_search_disabled"

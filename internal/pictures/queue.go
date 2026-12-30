@@ -192,6 +192,11 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 			continue
 		}
 		house, ok := find(strings.TrimSuffix(id, betaSuffix))
+		if ok && house.Photo.DisplayOnly() {
+			delete(service.queue.Tries, id)
+			delete(service.queue.InFlight, id)
+			continue
+		}
 		if _, err := os.Stat(service.path(id, ".jpg")); err == nil || !ok || tries >= maxTries {
 			log.Printf("the drawing of %s is not resumed after %d attempts", id, tries)
 			if err != nil {
