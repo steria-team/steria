@@ -35,7 +35,7 @@ var normalize = strings.NewReplacer(
 	"п. с.", "пс", "п.с.", "пс", "петроградской стороны", "пс",
 )
 
-var words = regexp.MustCompile(`[а-яa-z]+(?:-[а-яa-z]+)*|[0-9]+-?(?:ая|ый|ой|ий|я|й)|[0-9]+(?:[а-я]?[-/][0-9]+)*`)
+var words = regexp.MustCompile(`[а-яa-z]+(?:-[а-яa-z]+)*(?:-[0-9]+)?|[0-9]+-?(?:ая|ый|ой|ий|я|й)|[0-9]+(?:[а-я]?[-/,][0-9]+)*`)
 
 func normalizeText(text string) string {
 	text, _, _ = strings.Cut(text, ", (")
