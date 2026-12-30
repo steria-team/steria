@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -130,6 +131,9 @@ func (service *PurposeService) Start(house houses.House, unlimited bool) (*house
 	purpose, status := service.look(house)
 	if status != Absent {
 		return purpose, status, nil
+	}
+	if citymap.OrdinaryPaidPaused(service.drawings.now()) {
+		return purpose, Limited, nil
 	}
 	if !unlimited {
 		if allowed, err := service.quota.take(service.drawings.today()); err != nil {

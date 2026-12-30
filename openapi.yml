@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.21.2
+  version: 0.21.3
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -748,12 +748,22 @@ paths:
         '404':
           description: Архитектора нет в базе, это бюро или фамилия без инициалов, либо сведений слишком мало
         '429':
-          description: Новых биографий сегодня больше не будет
+          description: Новых биографий сегодня больше не будет или новые обычные платные запросы временно приостановлены (reason night_experiment_active только для нового POST)
         '502':
           description: Не получилось, новая попытка возможна через 10 минут
     post:
       summary: Собрать биографию архитектора, если её ещё нет (только СПб)
-      responses: *biographyResponses
+      description: Новый платный запуск только по явному действию пользователя; готовые и выполняемые результаты читаются без маркера. Не отправлять маркер при открытии или опросе.
+      parameters:
+        - name: X-Steria-Intent
+          in: header
+          required: false
+          description: Для нового поиска обязателен explicit-search
+          schema: {type: string, enum: [explicit-search]}
+      responses:
+        <<: *biographyResponses
+        '428':
+          description: Для новой биографии нужен явный запрос (reason explicit_intent_required)
 
   /v1/suggest:
     get:
@@ -863,6 +873,11 @@ paths:
           required: true
           schema:
             type: string
+        - name: X-Steria-Intent
+          in: header
+          required: false
+          description: Для нового обычного рисунка обязателен explicit-search только по явному действию; не при открытии или опросе.
+          schema: {type: string, enum: [explicit-search]}
       responses:
         '202':
           description: Рисунок создаётся
@@ -872,9 +887,11 @@ paths:
                 $ref: '#/components/schemas/Drawing'
         '401':
           description: Нужно войти, сессии нет или она закончилась
+        '428':
+          description: Новый обычный рисунок требует явного действия (reason explicit_intent_required)
         '429':
           description: |
-            Сегодня новых рисунков больше не будет. Поле limit со значением
+            Сегодня новых рисунков больше не будет либо новое обычное задание приостановлено (reason night_experiment_active). Поле limit со значением
             visitor значит, что закончился лимит этого посетителя, а не общий.
 
   /v1/illustration/{id}/story:
@@ -952,6 +969,11 @@ paths:
           required: true
           schema:
             type: string
+        - name: X-Steria-Intent
+          in: header
+          required: false
+          description: Для нового обычного рисунка обязателен explicit-search только по явному действию; не при открытии или опросе.
+          schema: {type: string, enum: [explicit-search]}
       responses:
         '202':
           description: Рисунок создаётся
@@ -961,9 +983,11 @@ paths:
                 $ref: '#/components/schemas/Drawing'
         '401':
           description: Нужно войти, сессии нет или она закончилась
+        '428':
+          description: Новый обычный рисунок требует явного действия (reason explicit_intent_required)
         '429':
           description: |
-            Сегодня новых рисунков больше не будет. Поле limit со значением
+            Сегодня новых рисунков больше не будет либо новое обычное задание приостановлено (reason night_experiment_active). Поле limit со значением
             visitor значит, что закончился лимит этого посетителя, а не общий.
 
   /v1/illustration/{id}/beta/story:
@@ -1034,6 +1058,11 @@ paths:
           in: query
           description: Явный ночной запрос владельца; после дедлайна отказ.
           schema: {type: string, enum: ['1']}
+        - name: X-Steria-Intent
+          in: header
+          required: false
+          description: Для нового обычного рисунка обязателен explicit-search только по явному действию; не при открытии или опросе.
+          schema: {type: string, enum: [explicit-search]}
       responses:
         '200': {description: Готовый рисунок уже существует}
         '202':
@@ -1043,7 +1072,8 @@ paths:
               schema: {$ref: '#/components/schemas/Drawing'}
         '401': {description: Нужна авторизация}
         '404': {description: Режим недоступен или данных недостаточно}
-        '429': {description: Исчерпан применимый лимит посетителя/сервера/эксперимента владельца}
+        '428': {description: Новый обычный рисунок требует явного действия (reason explicit_intent_required)}
+        '429': {description: Исчерпан лимит или новое обычное задание приостановлено (reason night_experiment_active)}
         '502': {description: Сбой задания}
   /v1/illustration/{id}/approximate/story:
     get:
@@ -1272,12 +1302,25 @@ paths:
       description: |
         Первый запрос платный, поэтому нужен вход. Ответ сохраняется для всех.
         Заголовок Authorization: Bearer и сессия из /v1/auth/session.
+        Для нового платного запуска также нужен X-Steria-Intent: explicit-search
+        только по явному действию пользователя, не при открытии или опросе.
+        Готовые и выполняемые результаты читаются без этого маркера.
         Остальные ответы как у GET.
+      parameters:
+        - name: X-Steria-Intent
+          in: header
+          required: false
+          description: Для нового поиска обязателен explicit-search
+          schema: {type: string, enum: [explicit-search]}
       responses:
         '202':
           description: ИИ ищет, узнавайте результат запросом GET
         '401':
           description: Новый поиск может начать только вошедший пользователь
+        '428':
+          description: Для нового поиска нужен явный запрос (reason explicit_intent_required)
+        '429':
+          description: Дневной лимит или новые обычные платные запросы временно приостановлены (reason night_experiment_active)
 
   /v1/illustrations/problems:
     get:
@@ -1614,10 +1657,10 @@ components:
           required: [scope, relationship, name, source_url, publisher, license, checked_at]
           properties:
             scope: {type: string, enum: [site]}
-            relationship: {type: string, enum: [reviewed_site_match, official_name_at_same_address, operator_confirmed_former_site_name, reviewed_public_shrine_site]}
+            relationship: {type: string, enum: [reviewed_site_match, official_name_at_same_address, operator_confirmed_former_site_name, reviewed_public_shrine_site, reviewed_operator_site]}
             name: {type: string}
             address: {type: string}
-            category: {type: string, enum: [religious_site, resort]}
+            category: {type: string, enum: [religious_site, resort, hotel, restaurant]}
             source_id: {type: string}
             source_url: {type: string, format: uri}
             catalog_url: {type: string, format: uri}
@@ -1636,6 +1679,8 @@ components:
             address_source_url: {type: string, format: uri}
             location_evidence_url: {type: string, format: uri}
             location_evidence_kind: {type: string, enum: [published_plus_code_pointer]}
+            corroborating_source_url: {type: string, format: uri, description: Independent public site evidence; present together with corroborating_publisher for reviewed_operator_site.}
+            corroborating_publisher: {type: string, description: Publisher of independent site evidence; not a building identity or search alias.}
     ResearchTraceSummary:
       type: object
       required: [run_id, feature_id, city, status, stage, algorithm_version, started_at]

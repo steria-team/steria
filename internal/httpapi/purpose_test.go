@@ -72,7 +72,7 @@ func TestPurpose(test *testing.T) {
 	}
 
 	fake.status = pictures.Absent
-	if response := request(handler, "POST", path, ""); response.Code != 202 || fake.started != 1 {
+	if response := paidIntentRequest(handler, "POST", path, "", explicitPaidIntent); response.Code != 202 || fake.started != 1 {
 		test.Errorf("got %d, %d started", response.Code, fake.started)
 	}
 	visitors, err := auth.New([]auth.Provider{auth.Yandex("id", "secret")}, "https://api.example"+CallbackPath, "https://app.example/", 2, "owner")

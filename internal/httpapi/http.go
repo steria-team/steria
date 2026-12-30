@@ -229,7 +229,7 @@ func preflight(methods string) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Allow", methods)
 		writer.Header().Set("Access-Control-Allow-Methods", methods)
-		writer.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		writer.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, "+paidIntentHeader)
 		writer.WriteHeader(http.StatusNoContent)
 	}
 }

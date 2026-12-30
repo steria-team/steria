@@ -29,6 +29,9 @@ func (f *betaIllustrator) StartPair(houses.House, string, bool) (pictures.Pictur
 }
 func (f *betaIllustrator) StartBeta(houses.House, string, bool) (pictures.Picture, error) {
 	f.betaStarts++
+	if f.beta.Status == pictures.Absent {
+		return pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}, nil
+	}
 	return f.beta, nil
 }
 func (f *betaIllustrator) StoryBeta(houses.House) (*pictures.Story, error) {
@@ -52,12 +55,12 @@ func TestBetaAPI(t *testing.T) {
 	if response := request(handler, "GET", house.IllustrationBeta, ""); response.Code != 204 || f.betaStarts != 0 || f.pairStarts != 0 {
 		t.Fatal("GET started beta")
 	}
-	f.picture = pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}
-	if response := request(handler, "POST", house.Illustration, ""); response.Code != 202 || f.pairStarts != 1 {
+	f.picture = pictures.Picture{Status: pictures.Absent}
+	if response := paidIntentRequest(handler, "POST", house.Illustration, "", explicitPaidIntent); response.Code != 202 || f.pairStarts != 1 {
 		t.Fatal("classic did not use paired start")
 	}
-	f.beta = pictures.Picture{Status: pictures.Drawing, Stage: pictures.Studying}
-	if response := request(handler, "POST", house.IllustrationBeta, ""); response.Code != 202 || f.betaStarts != 1 {
+	f.beta = pictures.Picture{Status: pictures.Absent}
+	if response := paidIntentRequest(handler, "POST", house.IllustrationBeta, "", explicitPaidIntent); response.Code != 202 || f.betaStarts != 1 {
 		t.Fatal("beta did not use beta start")
 	}
 	path, _, _ := strings.Cut(house.IllustrationBeta, "?")
@@ -109,6 +112,7 @@ func TestBetaAuthQuota(t *testing.T) {
 	draw := func(path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", path, nil)
 		req.Header.Set("Authorization", "Bearer "+session.Session)
+		req.Header.Set(paidIntentHeader, explicitPaidIntent)
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, req)
 		return res

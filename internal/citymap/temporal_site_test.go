@@ -101,7 +101,7 @@ func TestReviewedTemporalAndGenericSiteEvidence(t *testing.T) {
 			}
 			// Evidence is pinned to the exact source state.
 			raw.SourceVersion++
-			if reviewedSiteEvidence("samui", tc.feature, raw) != nil {
+			if reviewedSiteEvidence("samui", tc.feature, raw, "") != nil {
 				t.Fatal("stale reviewed anchor")
 			}
 		})

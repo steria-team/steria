@@ -24,6 +24,9 @@ type fakeIllustrator struct {
 
 func (fake *fakeIllustrator) Start(houses.House, string, bool) (pictures.Picture, error) {
 	fake.started++
+	if fake.picture.Status == pictures.Absent {
+		return pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}, nil
+	}
 	return fake.picture, nil
 }
 
@@ -114,8 +117,8 @@ func TestIllustration(test *testing.T) {
 	if fake.started != 0 {
 		test.Error("GET started a drawing")
 	}
-	fake.picture = pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}
-	if response := request(handler, "POST", target, ""); response.Code != 202 || fake.started != 1 {
+	fake.picture = pictures.Picture{Status: pictures.Absent}
+	if response := paidIntentRequest(handler, "POST", target, "", explicitPaidIntent); response.Code != 202 || fake.started != 1 {
 		test.Errorf("POST: got %d, %d started", response.Code, fake.started)
 	}
 

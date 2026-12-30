@@ -131,7 +131,13 @@ func illustration(index houseByID, illustrator Illustrator) http.HandlerFunc {
 				writeDisplayOnlyError(writer)
 				return
 			}
-			picture, err = startDrawing(illustrator, house, "", false, isBeta(request))
+			picture, err = lookDrawing(illustrator, house, isBeta(request))
+			if err == nil && picture.Status == pictures.Absent {
+				if !explicitPaidAdmission(writer, request) {
+					return
+				}
+				picture, err = startDrawing(illustrator, house, "", false, isBeta(request))
+			}
 		} else {
 			picture, err = lookDrawing(illustrator, house, isBeta(request))
 		}

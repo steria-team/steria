@@ -63,10 +63,10 @@ func TestApproximateHTTPNoAutomaticPairAndSharedQuota(t *testing.T) {
 	if r = request(app, "POST", h.IllustrationApproximate, ""); r.Code != 401 || a.starts != 0 {
 		t.Fatal(r.Code, a.starts)
 	}
-	if r = sessionRequest(app, "POST", h.IllustrationApproximate, user); r.Code != 202 || a.starts != 1 || a.pairStarts != 0 || a.betaStarts != 0 {
+	if r = paidIntentRequest(app, "POST", h.IllustrationApproximate, user, explicitPaidIntent); r.Code != 202 || a.starts != 1 || a.pairStarts != 0 || a.betaStarts != 0 {
 		t.Fatal(r.Code, a.starts, a.pairStarts, a.betaStarts)
 	}
-	if r = sessionRequest(app, "POST", h.Illustration, user); r.Code != 429 || a.pairStarts != 0 {
+	if r = paidIntentRequest(app, "POST", h.Illustration, user, explicitPaidIntent); r.Code != 429 || a.pairStarts != 0 {
 		t.Fatal(r.Code, a.pairStarts)
 	}
 	if r = request(app, "GET", h.IllustrationApproximateStory, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"approximate":true`) || !strings.Contains(r.Body.String(), `"photos":0`) {

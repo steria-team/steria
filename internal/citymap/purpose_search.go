@@ -181,6 +181,12 @@ func (m *Map) StartPurpose(city, id, user string, owner bool) (Detail, int, erro
 			return d, 429, nil
 		}
 	}
+	if OrdinaryPaidPaused(now) {
+		r.mu.Unlock()
+		d, _ = m.Detail(city, id)
+		d.PurposeReason = "night_experiment_active"
+		return d, 429, nil
+	}
 	if r.db.Day != now.Format(time.DateOnly) {
 		r.db.Day = now.Format(time.DateOnly)
 		r.db.Total = 0
