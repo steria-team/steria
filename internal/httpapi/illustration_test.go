@@ -19,7 +19,7 @@ type fakeIllustrator struct {
 	resets  int
 }
 
-func (fake *fakeIllustrator) Start(houses.House) (pictures.Picture, error) {
+func (fake *fakeIllustrator) Start(houses.House, bool) (pictures.Picture, error) {
 	fake.started++
 	return fake.picture, nil
 }

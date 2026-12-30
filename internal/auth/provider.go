@@ -67,9 +67,10 @@ func (provider Provider) address(redirect, state string) string {
 
 var client = &http.Client{Timeout: 5 * time.Second}
 
-// identify returns the permanent identifier of the visitor at the provider.
-// Both requests go straight to the provider, so the answers can be trusted.
-func (provider Provider) identify(ctx context.Context, code, redirect string) (string, error) {
+// identify returns the permanent identifier of the visitor at the provider, and
+// the login if the provider has them. Both requests go straight to the
+// provider, so the answers can be trusted.
+func (provider Provider) identify(ctx context.Context, code, redirect string) (id, login string, err error) {
 	form := url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
@@ -79,33 +80,34 @@ func (provider Provider) identify(ctx context.Context, code, redirect string) (s
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, provider.token, strings.NewReader(form.Encode()))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	var granted struct {
 		AccessToken string `json:"access_token"`
 	}
 	if err := fetch(request, &granted); err != nil {
-		return "", fmt.Errorf("%s token: %w", provider.Name, err)
+		return "", "", fmt.Errorf("%s token: %w", provider.Name, err)
 	}
 	if granted.AccessToken == "" {
-		return "", fmt.Errorf("%s token: empty", provider.Name)
+		return "", "", fmt.Errorf("%s token: empty", provider.Name)
 	}
 
 	request, err = http.NewRequestWithContext(ctx, http.MethodGet, provider.info, nil)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	request.Header.Set("Authorization", provider.scheme+" "+granted.AccessToken)
 	var person map[string]any
 	if err := fetch(request, &person); err != nil {
-		return "", fmt.Errorf("%s user: %w", provider.Name, err)
+		return "", "", fmt.Errorf("%s user: %w", provider.Name, err)
 	}
-	id, _ := person[provider.field].(string)
+	id, _ = person[provider.field].(string)
 	if id == "" {
-		return "", errors.New(provider.Name + " user: no identifier")
+		return "", "", errors.New(provider.Name + " user: no identifier")
 	}
-	return id, nil
+	login, _ = person["login"].(string)
+	return id, login, nil
 }
 
 func fetch(request *http.Request, answer any) error {

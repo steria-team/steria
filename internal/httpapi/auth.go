@@ -72,7 +72,7 @@ func redirect(writer http.ResponseWriter, page string) {
 }
 
 // startIllustration lets only signed-in visitors start a drawing, a few a day
-// each. What is already drawn or being drawn is open to everyone.
+// each. The owner has no limits. What is already drawn or being drawn is open to everyone.
 func startIllustration(index *houses.Index, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
 	if illustrator == nil || visitors == nil {
 		return illustration(index, illustrator)
@@ -96,15 +96,16 @@ func startIllustration(index *houses.Index, illustrator Illustrator, visitors *a
 				writeError(writer, http.StatusUnauthorized, "Sign in to draw the house")
 				return
 			}
-			if !visitors.Allowed(user) {
+			owner := visitors.Owner(token)
+			if !owner && !visitors.Allowed(user) {
 				writeJSON(writer, http.StatusTooManyRequests, map[string]any{
 					"message": map[string]string{"Error": "No more pictures for you today"},
 					"limit":   "visitor",
 				})
 				return
 			}
-			picture, err = illustrator.Start(house)
-			if err == nil && picture.Status == pictures.Drawing {
+			picture, err = illustrator.Start(house, owner)
+			if err == nil && !owner && picture.Status == pictures.Drawing {
 				visitors.Count(user)
 			}
 		}

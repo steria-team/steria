@@ -48,7 +48,7 @@ func newService(test *testing.T, provider Provider, header, person string) *Serv
 	}))
 	test.Cleanup(server.Close)
 	provider.token, provider.info = server.URL+"/token", server.URL+"/info"
-	service, err := New([]Provider{provider}, callback, app, 2)
+	service, err := New([]Provider{provider}, callback, app, 2, " Some.One@yandex.ru")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestSignIn(test *testing.T) {
 		header, person string
 	}{
 		{Google("id", "secret"), "Bearer", `{"sub":"42","email":"someone@example.com"}`},
-		{Yandex("id", "secret"), "OAuth", `{"id":"42","login":"someone"}`},
+		{Yandex("id", "secret"), "OAuth", `{"id":"42","login":"some-one"}`},
 	} {
 		service := newService(test, one.provider, one.header, one.person)
 		state := begin(test, service, one.provider.Name)
@@ -105,6 +105,16 @@ func TestSignIn(test *testing.T) {
 		user, ok := service.User(session)
 		if !ok || user == "" || user == "42" {
 			test.Errorf("unexpected user %q", user)
+		}
+
+		if owner := service.Owner(session); owner != (one.provider.Name == "yandex") {
+			test.Errorf("%s: owner %v", one.provider.Name, owner)
+		}
+		for _, other := range []string{"", "another"} {
+			service.owner = other
+			if service.Owner(session) {
+				test.Errorf("the owner is %q, not this visitor", other)
+			}
 		}
 
 		// The same person gets the same limit after signing in again.

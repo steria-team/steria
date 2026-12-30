@@ -140,7 +140,7 @@ func newVisitors(port string) (*auth.Service, error) {
 		app = "https://steria-team.github.io/steria-ui/"
 	}
 	callback := strings.TrimSuffix(server, "/") + httpapi.CallbackPath
-	visitors, err := auth.New(providers, callback, app, perDay)
+	visitors, err := auth.New(providers, callback, app, perDay, os.Getenv("OWNER_YANDEX_LOGIN"))
 	if err != nil {
 		return nil, err
 	}
