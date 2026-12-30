@@ -19,19 +19,21 @@ import (
 type Source = houses.ResearchSource
 type Fact = houses.ResearchFact
 type Detail struct {
-	ID          string          `json:"id"`
-	City        string          `json:"city"`
-	Status      string          `json:"status"`
-	Stage       string          `json:"stage,omitempty"`
-	PhotoStatus string          `json:"photo_status,omitempty"`
-	House       any             `json:"house,omitempty"`
-	Name        string          `json:"name,omitempty"`
-	Address     string          `json:"address,omitempty"`
-	Lat         float64         `json:"lat"`
-	Lon         float64         `json:"lon"`
-	Sources     []Source        `json:"sources"`
-	Info        map[string]Fact `json:"info,omitempty"`
-	Reason      string          `json:"reason,omitempty"`
+	ID                       string          `json:"id"`
+	City                     string          `json:"city"`
+	Status                   string          `json:"status"`
+	Stage                    string          `json:"stage,omitempty"`
+	PhotoStatus              string          `json:"photo_status,omitempty"`
+	ResearchAlgorithmVersion int             `json:"research_algorithm_version,omitempty"`
+	ResearchRefreshAvailable *bool           `json:"research_refresh_available,omitempty"`
+	House                    any             `json:"house,omitempty"`
+	Name                     string          `json:"name,omitempty"`
+	Address                  string          `json:"address,omitempty"`
+	Lat                      float64         `json:"lat"`
+	Lon                      float64         `json:"lon"`
+	Sources                  []Source        `json:"sources"`
+	Info                     map[string]Fact `json:"info,omitempty"`
+	Reason                   string          `json:"reason,omitempty"`
 }
 type Researcher func(context.Context, string, string, string) (map[string]Fact, error)
 
@@ -40,6 +42,8 @@ type ResearchRequest struct {
 	City, ID, Name, Address string
 	Lat, Lon                float64
 	PhotoOnly               bool
+	Refresh                 bool
+	SkipPhoto               bool
 }
 type LicensedPhoto struct {
 	Source     string  `json:"source"`
@@ -59,14 +63,16 @@ type ResearchResult struct {
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
 type record struct {
-	Status         string          `json:"status"`
-	Stage          string          `json:"stage,omitempty"`
-	Photo          *LicensedPhoto  `json:"photo,omitempty"`
-	PhotoCheckedAt time.Time       `json:"photo_checked_at,omitzero"`
-	PhotoOnly      bool            `json:"photo_only,omitempty"`
-	Info           map[string]Fact `json:"info,omitempty"`
-	At             time.Time       `json:"at"`
-	Reason         string          `json:"reason,omitempty"`
+	Status           string          `json:"status"`
+	Stage            string          `json:"stage,omitempty"`
+	Photo            *LicensedPhoto  `json:"photo,omitempty"`
+	PhotoCheckedAt   time.Time       `json:"photo_checked_at,omitzero"`
+	PhotoOnly        bool            `json:"photo_only,omitempty"`
+	Refresh          bool            `json:"refresh,omitempty"`
+	AlgorithmVersion int             `json:"research_algorithm_version,omitempty"`
+	Info             map[string]Fact `json:"info,omitempty"`
+	At               time.Time       `json:"at"`
+	Reason           string          `json:"reason,omitempty"`
 }
 type journal struct {
 	Version int               `json:"version"`
@@ -84,7 +90,10 @@ type Research struct {
 	slots          chan struct{}
 	now            func() time.Time
 	photoBackfill  bool
+	policyVersion  int
 }
+
+const researchAlgorithmVersion = 2
 
 func key(city, id string) string { return CityID(city) + "/" + id }
 func (m *Map) EnableResearch(dir string, limit, perUser int, fn Researcher) error {
@@ -98,6 +107,7 @@ func (m *Map) EnableResearch(dir string, limit, perUser int, fn Researcher) erro
 	})
 	if m.research != nil {
 		m.research.photoBackfill = false
+		m.research.policyVersion = 0
 	}
 	return err
 }
@@ -108,7 +118,7 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	r := &Research{filename: filepath.Join(dir, "research.json"), researcher: fn, photoBackfill: true, limit: limit, perUser: perUser, slots: make(chan struct{}, 2), now: time.Now, db: journal{Version: 1, Users: map[string]int{}, Records: map[string]record{}}}
+	r := &Research{filename: filepath.Join(dir, "research.json"), researcher: fn, photoBackfill: true, policyVersion: researchAlgorithmVersion, limit: limit, perUser: perUser, slots: make(chan struct{}, 2), now: time.Now, db: journal{Version: 1, Users: map[string]int{}, Records: map[string]record{}}}
 	data, err := os.ReadFile(r.filename)
 	if err == nil {
 		if err = json.Unmarshal(data, &r.db); err != nil {
@@ -133,6 +143,15 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 				r.db.Records[id] = rec
 				continue
 			}
+			if rec.Refresh && (len(rec.Info) > 0 || rec.Photo != nil) {
+				rec.Status = "partial"
+				rec.Stage = "failed"
+				rec.Reason = "research_refresh_interrupted"
+				rec.Refresh = false
+				r.db.Records[id] = rec
+				continue
+			}
+			rec.Refresh = false
 			rec.Status = "failed"
 			rec.Stage = "failed"
 			rec.Reason = "interrupted"
@@ -217,14 +236,17 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 	}
 	if m.research != nil {
 		rec := m.research.read(city, id)
-		d.Info = rec.Info
+		d.Info = normalizedFacts(rec.Info)
 		d.Stage = rec.Stage
 		d.Reason = rec.Reason
 		if d.City == "samui" {
+			d.ResearchAlgorithmVersion = rec.AlgorithmVersion
+			refresh := refreshAvailable(d.City, rec, m.research.policyVersion)
+			d.ResearchRefreshAvailable = &refresh
 			switch {
 			case rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo):
 				d.PhotoStatus = "ready"
-			case rec.Status == "researching" && (rec.PhotoOnly || rec.Stage == "photos" || rec.Stage == "saving"):
+			case rec.Status == "researching" && (rec.PhotoOnly || rec.Stage == "photos"):
 				d.PhotoStatus = "searching"
 			case !rec.PhotoCheckedAt.IsZero():
 				d.PhotoStatus = "not_found"
@@ -273,6 +295,53 @@ func (m *Map) uniqueFeature(f *Feature) bool {
 	}
 	return label != "" && m.samuiSearch.aliases[searchKey(label)] == f
 }
+func normalizedFacts(facts map[string]Fact) map[string]Fact {
+	if len(facts) == 0 {
+		return nil
+	}
+	result := make(map[string]Fact, len(facts))
+	for field, f := range facts {
+		result[field] = f.WithProvenance(f.IsVerified())
+	}
+	return result
+}
+func refreshAvailable(city string, rec record, version int) bool {
+	if city != "samui" || version == 0 || rec.AlgorithmVersion >= version {
+		return false
+	}
+	if rec.Status == "not_found" {
+		return true
+	}
+	if rec.Status != "partial" && rec.Status != "known" {
+		return false
+	}
+	for _, field := range []string{"purpose", "years", "architect", "style"} {
+		if rec.Info[field].Value == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// Existing verified facts are never replaced by the weaker tier or a
+// contradictory proposed value. New sourced fields may supplement the card;
+// a newly verified fact can upgrade a prior AI-only field.
+func mergeResearchFacts(old, found map[string]Fact) map[string]Fact {
+	result := normalizedFacts(old)
+	if result == nil {
+		result = map[string]Fact{}
+	}
+	for field, f := range found {
+		prior, exists := result[field]
+		if !exists || !prior.IsVerified() && f.IsVerified() {
+			result[field] = f.WithProvenance(f.IsVerified())
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
 func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, error) {
 	d, ok := m.Detail(city, id)
 	if !ok {
@@ -301,6 +370,7 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 	rec := r.db.Records[idKey]
 	now := r.now().UTC()
 	photoOnly := false
+	refresh := refreshAvailable(d.City, rec, r.policyVersion)
 	switch rec.Status {
 	case "researching":
 		r.mu.Unlock()
@@ -308,13 +378,13 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		return d, 202, nil
 	case "partial", "known":
 		photoOnly = d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero()
-		if !photoOnly {
+		if !photoOnly && !refresh {
 			r.mu.Unlock()
 			d, _ = m.Detail(city, id)
 			return d, 200, nil
 		}
 	case "not_found":
-		if now.Sub(rec.At) < 30*24*time.Hour {
+		if !refresh && now.Sub(rec.At) < 30*24*time.Hour {
 			r.mu.Unlock()
 			d, _ = m.Detail(city, id)
 			return d, 200, nil
@@ -351,12 +421,25 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		return d, 503, nil
 	}
 	if photoOnly {
+		refresh = false
 		// Keep verified facts visible; no paid text-model request is made.
 		pending := rec
 		pending.Status, pending.Stage, pending.PhotoOnly = "researching", "photos", true
 		r.db.Records[idKey] = pending
 	} else {
-		r.db.Records[idKey] = record{Status: "researching", Stage: "identification", At: now}
+		pending := rec
+		pending.Status, pending.Stage, pending.Reason = "researching", "identification", ""
+		pending.Refresh = refresh
+		pending.PhotoOnly = false
+		// Reserve the policy upgrade before any paid work. A crash cannot
+		// consume the same one-time refresh again automatically.
+		if d.City == "samui" {
+			pending.AlgorithmVersion = r.policyVersion
+		}
+		if !refresh {
+			pending.At = now
+		}
+		r.db.Records[idKey] = pending
 		r.db.Total++
 		r.db.Users[user]++
 	}
@@ -375,7 +458,7 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		return d, 500, err
 	}
 	r.mu.Unlock()
-	go r.run(idKey, ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly})
+	go r.run(idKey, ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero())})
 	d, _ = m.Detail(city, id)
 	return d, 202, nil
 }
@@ -401,7 +484,7 @@ func (r *Research) setStage(id, stage string) {
 }
 func (r *Research) run(id string, req ResearchRequest) {
 	defer func() { <-r.slots }()
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	result, err := r.researcher(ctx, req, func(stage string) { r.setStage(id, stage) })
 	r.setStage(id, "saving")
@@ -409,12 +492,17 @@ func (r *Research) run(id string, req ResearchRequest) {
 	if result.Photo != nil && (!validLicensedPhoto(result.Photo) || !photoNear(req.Lat, req.Lon, result.Photo)) {
 		result.Photo = nil
 	}
-	rec := record{Status: "partial", Stage: "done", Info: result.Facts, Photo: result.Photo, At: now}
+	old := r.read(req.City, req.ID)
+	rec := record{Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt}
+	// A later text refresh cannot invalidate or replace an already checked
+	// licensed photo, nor repeat a completed no-match photo lookup.
+	if old.Photo != nil {
+		rec.Photo = old.Photo
+	}
 	if req.City == "samui" && (result.PhotoAttempted || result.Photo != nil || req.PhotoOnly) {
 		rec.PhotoCheckedAt = now
 	}
 	if req.PhotoOnly {
-		old := r.read(req.City, req.ID)
 		rec.Info, rec.At = old.Info, old.At
 		if rec.Photo != nil {
 			rec.At = now
@@ -422,6 +510,15 @@ func (r *Research) run(id string, req ResearchRequest) {
 		if err != nil {
 			rec.Stage = "failed"
 			rec.Reason = "photo_search_failed"
+		}
+	} else if req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
+		rec.Info = mergeResearchFacts(old.Info, result.Facts)
+		if len(rec.Info) == len(old.Info) && rec.Photo == old.Photo {
+			rec.At = old.At
+		}
+		if err != nil {
+			rec.Stage = "failed"
+			rec.Reason = "research_refresh_failed"
 		}
 	} else if err != nil {
 		rec.Status = "failed"
@@ -432,7 +529,7 @@ func (r *Research) run(id string, req ResearchRequest) {
 		}
 		rec.Info = nil
 		rec.Photo = nil
-	} else if len(result.Facts) == 0 && result.Photo == nil {
+	} else if len(rec.Info) == 0 && rec.Photo == nil {
 		rec.Status = "not_found"
 		rec.Reason = "no_verified_facts"
 	}
@@ -441,10 +538,12 @@ func (r *Research) run(id string, req ResearchRequest) {
 	defer r.mu.Unlock()
 	r.db.Records[id] = rec
 	if err := r.save(); err != nil {
-		if req.PhotoOnly {
+		if req.PhotoOnly || req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
+			rec.Status = "partial"
+			rec.Info = old.Info
 			rec.Stage = "failed"
 			rec.Reason = "storage_failed"
-			rec.Photo = nil
+			rec.Photo = old.Photo
 			r.db.Records[id] = rec
 		} else {
 			r.db.Records[id] = record{Status: "failed", Stage: "failed", At: r.now().UTC(), Reason: "storage_failed"}
@@ -555,7 +654,7 @@ func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *i
 	r.mu.Lock()
 	for key, rec := range r.db.Records {
 		id, ok := strings.CutPrefix(key, "samui/")
-		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly) && (len(rec.Info) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
+		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly || rec.Refresh) && (len(rec.Info) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
 			if f, exists := m.Feature(city, id); exists && m.uniqueFeature(f) && (len(rec.Info) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
 				candidates = append(candidates, candidate{id, rec.At})
 			}

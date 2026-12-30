@@ -218,7 +218,7 @@ func TestSamuiCardPhotoBackfillSingleFlight(t *testing.T) {
 	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
 		t.Fatal(err)
 	}
-	if d, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 200 || d.PhotoStatus != "not_found" || calls.Load() != 1 {
+	if d, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 429 || d.PhotoStatus != "not_found" || calls.Load() != 1 || d.ResearchRefreshAvailable == nil || !*d.ResearchRefreshAvailable {
 		t.Fatal(d, code, calls.Load())
 	}
 	feed, total, next := m.HouseFeed("samui", 0, 1)
@@ -287,5 +287,137 @@ func TestSamuiStagesAndLicensedPhotoPersist(t *testing.T) {
 	}
 	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 200 {
 		t.Fatal(code)
+	}
+}
+
+func TestLegacyNegativeOneRefreshPersistsAcrossRestart(t *testing.T) {
+	dir := t.TempDir()
+	m := loadFixture(t)
+	id := "samui-osm-way-123"
+	if err := m.EnableResearch(dir, 5, 5, func(context.Context, string, string, string) (map[string]Fact, error) { return nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "first"); code != 202 {
+		t.Fatal(code)
+	}
+	wait := func(m *Map, status string) Detail {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			d, _ := m.Detail("samui", id)
+			if d.Status == status {
+				return d
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(d)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	wait(m, "not_found")
+	m = loadFixture(t)
+	gate := make(chan struct{})
+	var calls atomic.Int32
+	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		calls.Add(1)
+		if !req.Refresh || req.PhotoOnly || req.SkipPhoto {
+			t.Errorf("incorrect refresh %+v", req)
+		}
+		stage("research")
+		<-gate
+		return ResearchResult{PhotoAttempted: true}, nil
+	}
+	if err := m.EnableFullResearch(dir, 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.Detail("samui", id); d.PhotoStatus != "not_tried" || d.ResearchRefreshAvailable == nil || !*d.ResearchRefreshAvailable || calls.Load() != 0 {
+		t.Fatal(d, calls.Load())
+	}
+	for _, u := range []string{"first", "second"} {
+		if _, code, _ := m.Start(context.Background(), "samui", id, u); code != 202 {
+			t.Fatal(code)
+		}
+	}
+	close(gate)
+	d := wait(m, "not_found")
+	if d.ResearchAlgorithmVersion != researchAlgorithmVersion || d.ResearchRefreshAvailable == nil || *d.ResearchRefreshAvailable || d.PhotoStatus != "not_found" || calls.Load() != 1 {
+		t.Fatal(d, calls.Load())
+	}
+	m = loadFixture(t)
+	if err := m.EnableFullResearch(dir, 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "other"); code != 200 || calls.Load() != 1 {
+		t.Fatal(code, calls.Load())
+	}
+}
+
+func TestLegacyPartialEnrichmentKeepsVerifiedFacts(t *testing.T) {
+	m := loadFixture(t)
+	dir := t.TempDir()
+	id := "samui-osm-way-123"
+	if err := m.EnableResearch(dir, 5, 5, func(context.Context, string, string, string) (map[string]Fact, error) {
+		return map[string]Fact{"purpose": {Value: "Hotel", Source: Source{URL: "https://official.example"}, CheckedAt: "2026-12-30T10:00:00Z"}}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 202 {
+		t.Fatal(code)
+	}
+	wait := func(m *Map, status string) Detail {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			d, _ := m.Detail("samui", id)
+			if d.Status == status {
+				return d
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(d)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	wait(m, "partial")
+	m = loadFixture(t)
+	var calls atomic.Int32
+	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		calls.Add(1)
+		if req.PhotoOnly {
+			return ResearchResult{PhotoAttempted: true}, nil
+		}
+		if !req.Refresh || !req.SkipPhoto {
+			t.Errorf("incorrect refresh %+v", req)
+		}
+		return ResearchResult{Facts: map[string]Fact{
+			"purpose": (Fact{Value: "Restaurant", Source: Source{URL: "https://other.example"}, CheckedAt: "2026-12-30T11:00:00Z"}).WithProvenance(false),
+			"years":   (Fact{Value: "2010", Source: Source{URL: "https://other.example"}, CheckedAt: "2026-12-30T11:00:00Z"}).WithProvenance(false),
+		}}, nil
+	}
+	if err := m.EnableFullResearch(dir, 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 202 {
+		t.Fatal(code)
+	}
+	d := wait(m, "partial")
+	if d.PhotoStatus != "not_found" || d.ResearchRefreshAvailable == nil || !*d.ResearchRefreshAvailable {
+		t.Fatal(d)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 202 {
+		t.Fatal(code)
+	}
+	d = wait(m, "partial")
+	if d.Info["purpose"].Value != "Hotel" || !d.Info["purpose"].IsVerified() || d.Info["years"].Value != "2010" || d.Info["years"].IsVerified() || d.ResearchRefreshAvailable == nil || *d.ResearchRefreshAvailable || d.ResearchAlgorithmVersion != researchAlgorithmVersion || calls.Load() != 2 {
+		t.Fatal(d, calls.Load())
+	}
+	m = loadFixture(t)
+	if err := m.EnableFullResearch(dir, 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	if d, code, _ := m.Start(context.Background(), "samui", id, "other"); code != 200 || d.Info["years"].IsVerified() || calls.Load() != 2 {
+		t.Fatal(d, code, calls.Load())
+	}
+	feed, total, _ := m.HouseFeed("samui", 0, 20)
+	if total != 1 || len(feed) != 1 || feed[0].ResearchInfo["years"].Confidence != "ai_found" || feed[0].ResearchInfo["purpose"].Confidence != "verified" {
+		t.Fatal(feed, total)
 	}
 }

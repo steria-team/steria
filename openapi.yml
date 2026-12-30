@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.14.1
+  version: 0.15.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1016,6 +1016,8 @@ components:
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
         stage: {type: string, enum: [identification, research, checking_sources, photos, saving, done, failed]}
         photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
+        research_algorithm_version: {type: integer, description: Версия политики исследования; старые записи могут не содержать поле}
+        research_refresh_available: {type: boolean, description: Допустим один явный повтор исследования старой неполной или отрицательной записи}
         house:
           $ref: '#/components/schemas/House'
         name: {type: string}
@@ -1042,6 +1044,9 @@ components:
                   url: {type: string}
                   title: {type: string}
               checked_at: {type: string, format: date-time}
+              confidence: {type: string, enum: [verified, ai_found]}
+              verified: {type: boolean, description: Подтверждённый источник; старые записи без поля считаются verified}
+              evidence: {type: string, enum: [exact_excerpt, citation_identity_match]}
         reason: {type: string}
     House:
       type: object
@@ -1066,6 +1071,9 @@ components:
                   url: {type: string, format: uri}
                   title: {type: string}
               checked_at: {type: string, format: date-time}
+              confidence: {type: string, enum: [verified, ai_found]}
+              verified: {type: boolean}
+              evidence: {type: string, enum: [exact_excerpt, citation_identity_match]}
         research_sources:
           type: array
           items:
