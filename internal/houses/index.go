@@ -101,6 +101,8 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 			Lat: coordinate(row[5]), Lon: coordinate(row[6]),
 			Photo: photos[photoKey(row[0], row[5], row[6])],
 		}}
+		// Apply documented local corrections before building all lookup indexes.
+		completeArchitect(&item.house)
 		index.entries = append(index.entries, item)
 		index.addArchitects(item)
 		if id := item.house.ID(); index.byID[id] == nil {
