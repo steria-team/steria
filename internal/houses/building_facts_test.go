@@ -57,3 +57,28 @@ func TestCanonicalExactPurposeTranslationsNotConflict(t *testing.T) {
 		t.Fatal(f)
 	}
 }
+
+func TestReviewedPublicPackCitationKeepsExactQueryAndPDFPage(t *testing.T) {
+	no := false
+	gpo := ResearchFact{Value: "1935–1939", Confidence: "source_reported", Verified: &no, Evidence: "public_source", CheckedAt: "2026-12-26T00:00:00Z", Source: ResearchSource{URL: "https://www.thailandpost.co.th/index.php?addon=article&language=en&page=article_detail&topic_id=2746", Title: "Thailand Post", SourceID: "bangkok-landmark-way-231293478", Match: "mapped physical building"}}
+	church := ResearchFact{Value: "Gothic Revival", Confidence: "source_reported", Verified: &no, Evidence: "public_source", Source: ResearchSource{URL: "https://www.nara.accu.or.jp/img/report/report2025.pdf#page=41", Title: "ACCU conservation report", SourceID: "bangkok-landmark-way-245676490", Match: "mapped physical building"}}
+	got := BuildBuildingFacts(map[string][]ResearchFact{"years": {gpo}, "style": {church}})
+	if got["years"].Value != gpo.Value || got["years"].Sources[0].Source.URL != gpo.Source.URL || got["years"].Confidence != "source_reported" || *got["years"].Sources[0].Verified || got["style"].Value != church.Value {
+		t.Fatal(got)
+	}
+	for _, bad := range []ResearchFact{
+		func() ResearchFact { x := gpo; x.Source.URL += "&token=secret"; return x }(),
+		func() ResearchFact { x := gpo; x.Source.Match = "related site"; return x }(),
+		func() ResearchFact { x := gpo; x.Source.SourceID = "other"; return x }(),
+		func() ResearchFact { x := gpo; x.Confidence = "ai_found"; return x }(),
+		func() ResearchFact {
+			x := church
+			x.Source.URL = "https://example.org/private.pdf#token=secret"
+			return x
+		}(),
+	} {
+		if got := BuildBuildingFacts(map[string][]ResearchFact{"years": {bad}})["years"]; got.Confidence != "unknown" {
+			t.Fatal(got)
+		}
+	}
+}
