@@ -82,3 +82,31 @@ or evidence quality. Do not reserialize or change frozen fixtures.
 * [Локальный профиль поиска и карты](city-catalog-performance-2026-12-30.md)
   — восстановленный отчёт измерений 0.21.2; нет изменения production,
   не доказано стабильное ускорение альтернативной test-only проекции.
+
+* [Moscow photo, tranche 3](moscow-photo-audit-2026-12-30-tranche3.md) —
+  rows 16–21, exact frozen sample. Report SHA256
+  `c081d500a58517e71c73c35da2397e64f13e4312d22c0517e435bf383b05ee6b`.
+  No new strict current or historic full-building photo and no new
+  generation-eligible reference. An exact older cropped fragment remains
+  a separate candidate for a possible future explicitly labelled display
+  tier; it does not change the stringent coverage metric or licensing gate.
+* [Samui, round 7](samui-independent-2026-12-30-round7.md) — eight previously
+  unresolved accepted rows, in their original order. Report SHA256
+  `d831f07e6ae89af2f83d60d8f8d3ccdba5bed968009ca0f875d22290f20616a2`.
+  No new confirmed names or purposes, no building/year verified. Official
+  branch codes, brand matches and adjacent businesses do not establish
+  precise physical-building identity.
+
+These reports preserve independent source-review evidence, not paid-model
+replay, algorithm improvement, resampling or promotion approval. Source
+citations are evidence/discovery links only; no images, source dumps,
+provider traces, private-person records or authorization details are copied.
+Public licensed photographer attribution is retained for rights assessment.
+
+For future independently reviewed observations use the optional offline
+[`score.py` scoring protocol](scoring.md). It requires complete exact frozen
+ID lists and separate observed versus independent evidence files, rejects
+missing/repeated IDs or changed fixture hashes, separates site/physical
+building and strict/broader scope, and reports full-cohort coverage,
+resolved precision and unresolved results separately. No benchmark was
+re-run to create it.
