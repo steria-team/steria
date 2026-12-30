@@ -148,8 +148,12 @@ paths:
 
   /v1/house:
     get:
-      summary: Найти здание по адресу
+      summary: Найти здание по адресу или точному названию
+      description: Для Самуи только уникальные метаданные карты, без AI-запросов. Поля feature_id и city_id указывают на карточку объекта карты.
       parameters:
+        - name: city
+          in: query
+          schema: {type: string, enum: [spb, samui], default: spb}
         - name: address
           in: query
           required: true
@@ -169,6 +173,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/House'
+        '404':
+          description: На Самуи нет точного уникального результата
         '400':
           description: Отсутствует параметр address
           content:
@@ -347,8 +353,12 @@ paths:
       summary: Подсказать улицы и здания по началу ввода
       description: |
         До шести вариантов, лучшие первыми. Ищет по адресу и по названию здания.
-        Если ничего не подошло, список пуст.
+        Если ничего не подошло, список пуст. Для Самуи подсказки только по импортированным
+        названиям/адресам, без AI-запросов; неоднозначные результаты не предлагаются.
       parameters:
+        - name: city
+          in: query
+          schema: {type: string, enum: [spb, samui], default: spb}
         - name: q
           in: query
           description: Введённый текст. Больше 100 символов подсказок не дают.
@@ -1000,6 +1010,11 @@ components:
       type: object
       required: [r_adress, r_name, r_architect, r_style, r_years_string, lat, lon]
       properties:
+        feature_id:
+          type: string
+          description: Стабильный ID объекта карты (Самуи)
+        city_id:
+          type: string
         r_adress:
           type: string
           example: '191123, г.Санкт-Петербург, Манежный переулок, дом 15-17, литера А'
@@ -1102,6 +1117,15 @@ components:
       type: object
       required: [type, title, subtitle, query]
       properties:
+        feature_id:
+          type: string
+          description: Стабильный ID объекта карты (Самуи)
+        city_id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
         type:
           type: string
           enum: [street, house]

@@ -102,9 +102,36 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 					writeError(writer, 400, "unsupported city")
 					return
 				}
-				if request.URL.Path == "/v1/suggest" {
-					writeJSON(writer, 200, map[string]any{"suggestions": []string{}})
-					return
+				if request.Method == http.MethodGet || request.Method == http.MethodHead {
+					if request.URL.Path == "/v1/suggest" {
+						suggestions := []citymap.SearchSuggestion{}
+						if len(maps) > 0 && maps[0] != nil {
+							suggestions = maps[0].Suggest(city, request.URL.Query().Get("q"))
+						}
+						mapAttribution(writer)
+						writer.Header().Set("Cache-Control", "public, max-age=3600")
+						writeJSON(writer, 200, map[string]any{"suggestions": suggestions})
+						return
+					}
+					if request.URL.Path == "/v1/house" {
+						if !request.URL.Query().Has("address") {
+							writeError(writer, 400, "address required")
+							return
+						}
+						if len(maps) > 0 && maps[0] != nil {
+							if d, ok := maps[0].Lookup(city, request.URL.Query().Get("address")); ok {
+								mapAttribution(writer)
+								writeJSON(writer, 200, struct {
+									houses.House
+									FeatureID string `json:"feature_id"`
+									CityID    string `json:"city_id"`
+								}{houses.House{Address: d.Address, Name: d.Name, Lat: &d.Lat, Lon: &d.Lon}, d.ID, d.City})
+								return
+							}
+						}
+						writeError(writer, 404, "no unique matching building in this city")
+						return
+					}
 				}
 				writeError(writer, 404, "legacy address or architect search is unavailable in this city")
 				return
