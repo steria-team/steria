@@ -6,17 +6,13 @@ stages:
   - deploy
 
 test:
-  image: python:3.7.7-alpine
+  image: golang:1.26
   stage: test
-  before_script:
-    - pip install -r requirements.txt
   script:
-    - pytest --junit-xml=test-report.xml
-  artifacts:
-    paths:
-      - test-report.xml
-    reports:
-      junit: test-report.xml
+    - test -z "$(gofmt -l .)"
+    - go vet ./...
+    - go test -race ./...
+    - go build ./...
 
 docker-build:
   image: docker:latest
@@ -36,4 +32,3 @@ docker-build:
       url: https://steria.herokuapp.com/
   only:
   - master
-  

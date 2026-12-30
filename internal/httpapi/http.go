@@ -1,0 +1,63 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+
+	"github.com/steria-team/steria/internal/houses"
+)
+
+func New(index *houses.Index) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
+		writer.Write([]byte("test"))
+	})
+	mux.HandleFunc("GET /v1/house", func(writer http.ResponseWriter, request *http.Request) {
+		query := request.URL.Query()
+		if !query.Has("address") {
+			writeJSON(writer, http.StatusBadRequest, map[string]any{
+				"message": map[string]string{
+					"address": "Missing required parameter in the JSON body or the post body or the query string",
+				},
+			})
+			return
+		}
+		address := query.Get("address")
+		house, ok := index.Find(address)
+		if !ok {
+			log.Printf("house not found or ambiguous: address=%.256q", address)
+			writeJSON(writer, http.StatusInternalServerError, map[string]any{
+				"message": map[string]string{"Error": "Could not get information at this address: " + address},
+			})
+			return
+		}
+		writer.Header().Set("X-Data-Attribution", "(c) how-old-is-this.house, 2024; ODbL 1.0")
+		writer.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+		writeJSON(writer, http.StatusOK, house)
+	})
+	mux.HandleFunc("POST /{$}", dialogflow)
+	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS /{$}", preflight("POST, OPTIONS"))
+
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Access-Control-Allow-Origin", "*")
+		mux.ServeHTTP(writer, request)
+	})
+}
+
+func preflight(methods string) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Allow", methods)
+		writer.Header().Set("Access-Control-Allow-Methods", methods)
+		writer.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		writer.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func writeJSON(writer http.ResponseWriter, status int, payload any) {
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.WriteHeader(status)
+	json.NewEncoder(writer).Encode(payload)
+}

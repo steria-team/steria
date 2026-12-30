@@ -1,15 +1,7 @@
-[Назад](README.md) | [Главная](../README.md) 
----
+[Документация](README.md) · [Главная](../README.md)
 
+# Стиль Go
 
-Используем этот документ [google python style](https://google.github.io/styleguide/pyguide.html)
+Используйте [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) и форматируйте исходники с помощью `gofmt`. При изменении разбора адресов добавляйте примеры в табличные тесты. Изменения HTTP-контракта отражайте в [OpenAPI](../openapi.yml).
 
-Используем типы в python 
- - [Type Annotated Code](https://google.github.io/styleguide/pyguide.html#221-type-annotated-code)
- - [Type Annotations](https://google.github.io/styleguide/pyguide.html#319-type-annotations)
-
-Используем статический анализатор кода [flake8](https://habr.com/ru/company/dataart/blog/318776/)
-
-Для анализа покрытия кода тестами используем [coverage.py](https://coverage.readthedocs.io/en/coverage-5.1/)
-
-Пока минимальный процент покрытия тестами - 30%
+[Проверки перед отправкой](devinfo.md)
