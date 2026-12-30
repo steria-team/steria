@@ -87,6 +87,7 @@ func TestRetrievalSearchFailureStopsPaidWorkflow(t *testing.T) {
 		header                http.Header
 		transportErr, wantErr error
 		wantCode              string
+		wantXMLCode           int
 	}{
 		{name: "quota with retry-after", status: 429, header: http.Header{"Retry-After": {"1"}}, body: strings.NewReader(`{"error":{"code":"RESOURCE_EXHAUSTED","message":"private provider detail"}}`), wantCode: "resource_exhausted"},
 		{name: "redirect", status: 307, header: http.Header{"Location": {"https://other.example/search"}}},
@@ -95,16 +96,46 @@ func TestRetrievalSearchFailureStopsPaidWorkflow(t *testing.T) {
 		{name: "response too large", status: 200, body: strings.NewReader(strings.Repeat(" ", retrievalMaxSearchAnswer+1)), wantErr: errProviderTruncated},
 		{name: "invalid base64", status: 200, body: strings.NewReader(`{"rawData":"!"}`), wantErr: errProviderInvalidSchema},
 		{name: "incomplete XML", status: 200, body: strings.NewReader(searchEnvelope("<yandexsearch>")), wantErr: errProviderInvalidSchema},
-		{name: "XML provider error", status: 200, body: strings.NewReader(searchEnvelope(`<yandexsearch><response><error code="42">private provider detail</error></response></yandexsearch>`)), wantErr: errProviderInvalidSchema},
+		{name: "XML provider error", status: 200, body: strings.NewReader(searchEnvelope(`<yandexsearch><response><error code="42">private provider detail</error></response></yandexsearch>`)), wantXMLCode: 42},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			y := NewYandex("folder", "test-key")
 			y.searchURL = "https://search.example"
-			y.client = retrievalHTTP(t, retrievalHTTPStep{method: "POST", url: searchEndpoint, status: tc.status, body: tc.body, header: tc.header, err: tc.transportErr})
+			step := retrievalHTTPStep{method: "POST", url: searchEndpoint, status: tc.status, body: tc.body, header: tc.header, err: tc.transportErr}
+			steps := []retrievalHTTPStep{step}
+			if tc.transportErr != nil {
+				// A lost response permits only the remaining distinct, preplanned queries.
+				variants := []string{
+					`"Island Archive" Koh Samui site:archive.example`,
+					`"Island Archive" เกาะสมุย site:archive.example`,
+					`"Island Archive" site:archive.example`,
+				}
+				steps = make([]retrievalHTTPStep, len(variants))
+				for i, want := range variants {
+					steps[i] = step
+					steps[i].inspect = func(req *http.Request) {
+						var body struct{ Query struct{ QueryText string } }
+						if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+							t.Fatal(err)
+						}
+						if got := body.Query.QueryText; got != want {
+							t.Fatalf("search POST %d: got %q, want %q", i+1, got, want)
+						}
+					}
+				}
+			}
+			y.client = retrievalHTTP(t, steps...)
 			r := managedRetrieval{search: y, sourceHosts: map[string]bool{"archive.example": true}, wait: func(context.Context) error { return nil }}
 			facts, err := r.research(t.Context(), citymap.ResearchRequest{City: "samui", Name: "Island Archive"}, func(string) {}, y.ExtractBuilding)
 			if err == nil || len(facts) != 0 || strings.Contains(err.Error(), diagnostic) {
 				t.Fatalf("facts = %v, err = %v", facts, err)
+			}
+			if tc.wantXMLCode != 0 {
+				var failure *searchXMLFailure
+				if !errors.As(err, &failure) || failure.code != tc.wantXMLCode {
+					t.Fatalf("err = %v, want search XML code %d", err, tc.wantXMLCode)
+				}
+				return
 			}
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
@@ -320,7 +351,7 @@ func TestRetrievalWaitPreservesBudgetOnCancellation(t *testing.T) {
 func TestRetrievalImportedQueryHints(t *testing.T) {
 	hosts := map[string]bool{"archive.example": true, "en.wikipedia.org": true, "th.wikipedia.org": true}
 	id := citymap.RetrievalIdentity{Scope: "site", Name: "Island\u200bArchive", Address: "25 Coral Road", Locality: "Maret", Aliases: []string{"หอจดหมายเหตุ"}}
-	want := []retrievalQuery{{"en", `"Island Archive" Koh Samui Maret 25 Coral Road site:en.wikipedia.org`}, {"th", `"หอจดหมายเหตุ" เกาะสมุย Maret 25 Coral Road site:th.wikipedia.org`}, {"en", `"Island Archive" site:archive.example`}}
+	want := []retrievalQuery{{"en", `"Island Archive" Koh Samui Maret 25 Coral Road site:en.wikipedia.org`}, {"th", `"หอจดหมายเหตุ" เกาะสมุย site:th.wikipedia.org`}, {"en", `"Island Archive" site:archive.example`}}
 	if got := retrievalQueries(citymap.ResearchRequest{RetrievalIdentity: &id}, hosts); !slices.Equal(got, want) {
 		t.Fatalf("queries for imported site = %+v", got)
 	}
