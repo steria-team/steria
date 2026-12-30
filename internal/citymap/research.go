@@ -34,6 +34,7 @@ type Detail struct {
 	Sources                  []Source        `json:"sources"`
 	Info                     map[string]Fact `json:"info,omitempty"`
 	Reason                   string          `json:"reason,omitempty"`
+	Quota                    *ResearchQuota  `json:"quota,omitempty"`
 }
 type Researcher func(context.Context, string, string, string) (map[string]Fact, error)
 
@@ -76,11 +77,12 @@ type record struct {
 	Reason           string          `json:"reason,omitempty"`
 }
 type journal struct {
-	Version int               `json:"version"`
-	Day     string            `json:"day"`
-	Total   int               `json:"total"`
-	Users   map[string]int    `json:"users"`
-	Records map[string]record `json:"records"`
+	Version    int               `json:"version"`
+	Day        string            `json:"day"`
+	Total      int               `json:"total"`
+	OwnerTotal int               `json:"owner_total,omitempty"`
+	Users      map[string]int    `json:"users"`
+	Records    map[string]record `json:"records"`
 }
 type Research struct {
 	mu             sync.Mutex
@@ -350,7 +352,48 @@ func mergeResearchFacts(old, found map[string]Fact) map[string]Fact {
 	}
 	return result
 }
-func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, error) {
+
+// ResearchQuota is a read-only snapshot of the paid text-research allowance.
+// Owner allowances are not charged to the visitor pool.
+type ResearchQuota struct {
+	Enabled           bool      `json:"enabled"`
+	Unlimited         bool      `json:"unlimited"`
+	PersonalRemaining *int      `json:"personal_remaining,omitempty"`
+	GlobalRemaining   *int      `json:"global_remaining,omitempty"`
+	ResetAt           time.Time `json:"reset_at"`
+	Busy              bool      `json:"busy"`
+}
+
+func nextUTCReset(now time.Time) time.Time {
+	now = now.UTC()
+	return time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
+}
+func (m *Map) Quota(user string, owner bool) ResearchQuota {
+	r := m.research
+	if r == nil {
+		return ResearchQuota{Unlimited: owner, ResetAt: nextUTCReset(time.Now())}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := r.now().UTC()
+	q := ResearchQuota{Enabled: true, Unlimited: owner, ResetAt: nextUTCReset(now), Busy: len(r.slots) == cap(r.slots)}
+	if !owner {
+		personal, total := r.perUser, r.limit
+		if r.db.Day == now.Format(time.DateOnly) {
+			personal = max(0, personal-r.db.Users[user])
+			total = max(0, total-r.db.Total)
+		}
+		q.PersonalRemaining, q.GlobalRemaining = &personal, &total
+	}
+	return q
+}
+func (m *Map) Start(ctx context.Context, city, id, user string) (Detail, int, error) {
+	return m.StartAuthenticated(ctx, city, id, user, false)
+}
+
+// StartAuthenticated receives owner only from the verified server auth service,
+// never from a client-supplied username, role, or request body.
+func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner bool) (Detail, int, error) {
 	d, ok := m.Detail(city, id)
 	if !ok {
 		return d, 404, nil
@@ -407,9 +450,10 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 	if r.db.Day != now.Format(time.DateOnly) {
 		r.db.Day = now.Format(time.DateOnly)
 		r.db.Total = 0
+		r.db.OwnerTotal = 0
 		r.db.Users = map[string]int{}
 	}
-	if !photoOnly && (r.db.Total >= r.limit || r.db.Users[user] >= r.perUser) {
+	if !photoOnly && !owner && (r.db.Total >= r.limit || r.db.Users[user] >= r.perUser) {
 		r.mu.Unlock()
 		d.Reason = "daily_limit"
 		return d, 429, nil
@@ -448,16 +492,24 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 			pending.At = now
 		}
 		r.db.Records[idKey] = pending
-		r.db.Total++
-		r.db.Users[user]++
+		if owner {
+			r.db.OwnerTotal++
+		} else {
+			r.db.Total++
+			r.db.Users[user]++
+		}
 	}
 
 	req := ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero())}
 	req.Trace = r.traces.begin(req, r.db.Records[idKey].AlgorithmVersion, rec.Info, photoStatusFor(rec))
 	if err := r.save(); err != nil {
 		if !photoOnly {
-			r.db.Total--
-			r.db.Users[user]--
+			if owner {
+				r.db.OwnerTotal--
+			} else {
+				r.db.Total--
+				r.db.Users[user]--
+			}
 		}
 		if rec.Status == "" {
 			delete(r.db.Records, idKey)

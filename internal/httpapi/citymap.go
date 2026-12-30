@@ -75,6 +75,21 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		mapAttribution(w)
 		writeJSON(w, 200, m.Features(city, b, zoom))
 	})
+	mux.HandleFunc("GET /v1/research/quota", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer || visitors == nil {
+			writeError(w, 401, "sign in to research")
+			return
+		}
+		user, ok := visitors.User(token)
+		if !ok {
+			writeError(w, 401, "sign in to research")
+			return
+		}
+		writeJSON(w, 200, m.Quota(user, visitors.Owner(token)))
+	})
+	mux.HandleFunc("OPTIONS /v1/research/quota", preflight("GET, HEAD, OPTIONS"))
 	for _, method := range []string{"GET /v1/feature/{id}", "POST /v1/feature/{id}/research"} {
 		mux.HandleFunc(method, func(w http.ResponseWriter, r *http.Request) {
 			city := r.URL.Query().Get("city")
@@ -91,8 +106,8 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			}
 			status := 200
 			if r.Method == http.MethodPost {
-				token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-				if visitors == nil {
+				token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+				if !bearer || visitors == nil {
 					writeError(w, 401, "sign in to research")
 					return
 				}
@@ -102,11 +117,14 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 					return
 				}
 				var err error
-				detail, status, err = m.Start(r.Context(), city, id, user)
+				owner := visitors.Owner(token)
+				detail, status, err = m.StartAuthenticated(r.Context(), city, id, user, owner)
 				if err != nil {
 					writeError(w, 500, "research unavailable")
 					return
 				}
+				quota := m.Quota(user, owner)
+				detail.Quota = &quota
 			}
 			if h, ok := detail.House.(houses.House); ok {
 				detail.House = describe(illustrator, purposes, h)

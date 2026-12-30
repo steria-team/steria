@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.16.0
+  version: 0.16.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -202,6 +202,20 @@ paths:
         '404':
           description: Объект не найден
 
+  /v1/research/quota:
+    get:
+      summary: Личная квота поиска и занятость серверных работников
+      description: Только действующая Bearer-сессия. Владелец без дневного лимита; квота посетителей не расходуется владельцем. Без запуска поиска.
+      responses:
+        '200':
+          description: Актуальная квота
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResearchQuota'
+        '401':
+          description: Требуется вход
+
   /v1/feature/{id}/research:
     post:
       summary: Явно запросить исследование здания или однократную бесплатную попытку поиска лицензированного фото
@@ -231,7 +245,7 @@ paths:
         '404':
           description: Объект не найден
         '429':
-          description: Дневной лимит или временная занятость
+          description: Дневной лимит (reason daily_limit) или временная занятость (reason busy)
           content:
             application/json:
               schema:
@@ -1139,6 +1153,16 @@ components:
               additionalProperties:
                 type: object
             photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
+    ResearchQuota:
+      type: object
+      required: [enabled, unlimited, reset_at, busy]
+      properties:
+        enabled: {type: boolean}
+        unlimited: {type: boolean}
+        personal_remaining: {type: integer, minimum: 0}
+        global_remaining: {type: integer, minimum: 0}
+        reset_at: {type: string, format: date-time, description: Следующая полночь UTC}
+        busy: {type: boolean, description: Оба работника заняты}
     MapDetail:
       type: object
       required: [id, city, status, lat, lon, sources]
@@ -1149,6 +1173,8 @@ components:
         stage: {type: string, enum: [identification, research, checking_sources, photos, saving, done, failed]}
         photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
         research_algorithm_version: {type: integer, description: Версия политики исследования; старые записи могут не содержать поле}
+        quota:
+          $ref: '#/components/schemas/ResearchQuota'
         research_refresh_available: {type: boolean, description: Допустим один явный повтор исследования старой неполной или отрицательной записи}
         house:
           $ref: '#/components/schemas/House'
