@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.18.0
+  version: 0.18.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1197,6 +1197,25 @@ components:
         snapshot: {type: string, format: date-time}
         provenance: {type: string, enum: [osm]}
         reason: {type: string}
+        site_evidence:
+          description: Отдельное проверенное свидетельство о публичном месте, не об отдельном здании; исходное имя OSM не заменяет.
+          type: object
+          required: [scope, relationship, name, source_url, publisher, license, checked_at]
+          properties:
+            scope: {type: string, enum: [site]}
+            relationship: {type: string, enum: [reviewed_site_match, official_name_at_same_address]}
+            name: {type: string}
+            address: {type: string}
+            category: {type: string, enum: [religious_site, resort]}
+            source_id: {type: string}
+            source_url: {type: string, format: uri}
+            catalog_url: {type: string, format: uri}
+            publisher: {type: string}
+            license: {type: string}
+            checked_at: {type: string, format: date}
+            source_lat: {type: number}
+            source_lon: {type: number}
+            distance_to_osm_m: {type: number}
     ResearchTraceSummary:
       type: object
       required: [run_id, feature_id, city, status, stage, algorithm_version, started_at]
