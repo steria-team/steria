@@ -100,9 +100,15 @@ func (service *PurposeService) look(house houses.House) (*houses.Purpose, Status
 			}
 			return named, Absent
 		}
-		purpose := &houses.Purpose{Now: record.Now, Was: record.Was, AI: true, Sources: record.Sources}
+		purpose := &houses.Purpose{Now: record.Now, Was: record.Was, AI: true, Sources: record.Sources, CheckedAt: func() string {
+			if record.At.IsZero() {
+				return ""
+			}
+			return record.At.UTC().Format(time.RFC3339)
+		}()}
 		if purpose.Was == "" && named != nil && named.Was != purpose.Now {
 			purpose.Was = named.Was
+			purpose.InferredOriginal = true
 		}
 		return purpose, Ready
 	}

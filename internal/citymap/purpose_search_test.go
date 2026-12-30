@@ -80,6 +80,10 @@ func TestPurposeSearchDurableSeparateAndQuota(t *testing.T) {
 		}
 	}
 	wait(m)
+	cards, total, _ := m.HouseFeed("msk", 0, 20)
+	if total != 1 || len(cards) != 1 || cards[0].FeatureID != id || cards[0].BuildingFacts["purpose"].Value != "Музей" {
+		t.Fatal(total, cards)
+	}
 	m.Close()
 	m = open()
 	defer m.Close()

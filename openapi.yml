@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.18.3
+  version: 0.19.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -51,6 +51,7 @@ paths:
                         research_enabled: {type: boolean}
                         illustration_enabled: {type: boolean}
                         photo_search_enabled: {type: boolean}
+                        auto_photo_enabled: {type: boolean}
                         purpose_search_enabled: {type: boolean}
 
   /v1/city/houses:
@@ -272,6 +273,10 @@ paths:
           in: query
           description: 1 отображает статус последней/активной site-попытки; без параметра верхнеуровневый статус здания сохраняется
           schema: {type: integer, enum: [1]}
+        - name: auto_photo
+          in: query
+          schema: {type: integer, enum: [1]}
+          description: Только явное открытие карточки авторизованным посетителем; однократный бесплатный поиск Commons для точной идентичности, без платных вызовов. Обычный GET и гостевой запрос ничего не запускают.
       responses:
         '200':
           description: Метаданные, существующая карточка или проверенные факты
@@ -1429,10 +1434,46 @@ components:
         global_remaining: {type: integer, minimum: 0}
         reset_at: {type: string, format: date-time, description: Следующая полночь UTC}
         busy: {type: boolean, description: Оба работника заняты}
+    BuildingFacts:
+      type: object
+      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент.
+      additionalProperties:
+        type: object
+        required: [confidence]
+        properties:
+          value: {type: string, description: Не задано при равносильном конфликте или отсутствии данных}
+          confidence: {type: string, enum: [verified, source_reported, map_derived, ai_found, conflict, unknown]}
+          conflict: {type: boolean}
+          checked_at: {type: string}
+          sources:
+            type: array
+            maxItems: 6
+            items:
+              type: object
+              required: [value, source, confidence]
+              properties:
+                value: {type: string}
+                confidence: {type: string, enum: [verified, source_reported, map_derived, ai_found]}
+                verified: {type: boolean}
+                checked_at: {type: string}
+                evidence: {type: string}
+                precision: {type: string}
+                source:
+                  type: object
+                  required: [url]
+                  properties:
+                    url: {type: string}
+                    title: {type: string}
+                    source_id: {type: string}
+                    license: {type: string}
+                    license_url: {type: string}
+                    snapshot: {type: string}
+                    match: {type: string}
     MapDetail:
       type: object
       required: [id, city, status, lat, lon, sources]
       properties:
+        building_facts: {$ref: "#/components/schemas/BuildingFacts"}
         id: {type: string}
         city: {type: string, enum: [spb, samui, msk, bangkok]}
         district_id: {type: string}
@@ -1444,6 +1485,8 @@ components:
         purpose_stage: {type: string, enum: [research, checking_sources, saving]}
         purpose_reason: {type: string}
         photo_search_available: {type: boolean}
+        auto_photo_available: {type: boolean}
+        photo_retry_at: {type: string, format: date-time}
         photo_stage: {type: string, enum: [photos, saving]}
         photo_reason: {type: string}
         research_scope: {type: string, enum: [site, building]}
@@ -1512,6 +1555,7 @@ components:
       type: object
       required: [r_adress, r_name, r_architect, r_style, r_years_string, lat, lon]
       properties:
+        building_facts: {$ref: "#/components/schemas/BuildingFacts"}
         feature_id:
           type: string
           description: Стабильный ID объекта карты
@@ -1608,6 +1652,8 @@ components:
       type: object
       description: Назначение здания. Поля нет, когда ничего не известно.
       properties:
+        building_facts: {$ref: "#/components/schemas/BuildingFacts"}
+        checked_at: {type: string, format: date-time}
         now:
           type: string
           description: Нынешнее или последнее известное

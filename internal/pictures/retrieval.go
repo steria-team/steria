@@ -942,7 +942,7 @@ func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchReq
 		}
 		return "", fmt.Errorf("not selected")
 	}
-	result, e := verifyFeatureFactsTrace(ctx, req.City, req.Name, req.Address, string(normalized), citations, read, req.Accuracy != "strict", req.Trace)
+	result, e := verifyFeatureFactsTrace(ctx, req.City, req.Name, req.Address, string(normalized), citations, read, req.Accuracy != "strict", req.Trace, req.AcceptedClaims)
 	if e != nil {
 		return nil, e
 	}
@@ -968,6 +968,10 @@ func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchReq
 			}
 			if fact, ok := accepted[f.Field]; ok {
 				result[f.Field] = fact.WithProvenance(false)
+				if req.AcceptedClaims != nil {
+					claims := *req.AcceptedClaims
+					claims[f.Field] = append(claims[f.Field], result[f.Field])
+				}
 				req.Trace.Facts([]citymap.TraceFact{{Field: f.Field, Value: f.Value, SourceURL: f.URL, Decision: "ai_found", Confidence: "ai_found", Reason: "expanded_source_normalization"}})
 			} else {
 				req.Trace.Facts([]citymap.TraceFact{{Field: f.Field, Value: f.Value, SourceURL: f.URL, Decision: "rejected", Reason: "source_identity_mismatch"}})

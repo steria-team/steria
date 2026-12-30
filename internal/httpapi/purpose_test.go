@@ -63,7 +63,7 @@ func TestPurpose(test *testing.T) {
 		}
 	}
 	fake.status = pictures.Ready
-	checkJSON(test, request(handler, "GET", path, ""), 200, `{"now":"Склад","ai":true,"sources":["https://a.example/"]}`)
+	checkLegacyWithFacts(test, request(handler, "GET", path, ""), 200, `{"now":"Склад","ai":true,"sources":["https://a.example/"]}`)
 	if answer := card(handler); !strings.Contains(answer, `"now":"Склад"`) || strings.Contains(answer, "purpose_url") {
 		test.Errorf("with an answer: %s", answer)
 	}

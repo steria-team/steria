@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/steria-team/steria/internal/houses"
 )
@@ -45,6 +46,7 @@ type City struct {
 	BuildingCount        int     `json:"building_count,omitempty"`
 	ResearchEnabled      *bool   `json:"research_enabled,omitempty"`
 	PurposeSearchEnabled *bool   `json:"purpose_search_enabled,omitempty"`
+	AutoPhotoEnabled     *bool   `json:"auto_photo_enabled,omitempty"`
 	PhotoSearchEnabled   *bool   `json:"photo_search_enabled,omitempty"`
 	IllustrationEnabled  *bool   `json:"illustration_enabled,omitempty"`
 }
@@ -106,13 +108,15 @@ type cityIndex struct {
 	offset   int64
 }
 type Map struct {
-	cities      []City
-	indexes     map[string]*cityIndex
-	research    *Research
-	samuiSearch *searchIndex
-	samuiHouses map[string]string
-	osm         *osmEnrichment
-	metro       map[string]*diskCity
+	sharedFeedMu sync.Mutex
+	sharedFeeds  map[string]sharedFeedCache
+	cities       []City
+	indexes      map[string]*cityIndex
+	research     *Research
+	samuiSearch  *searchIndex
+	samuiHouses  map[string]string
+	osm          *osmEnrichment
+	metro        map[string]*diskCity
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -501,6 +505,8 @@ func (m *Map) Cities() []City {
 			enabled := m.research != nil && m.research.photoBackfill
 			purposeEnabled := enabled && m.research.purposeEnabled
 			result[i].PurposeSearchEnabled = &purposeEnabled
+			autoEnabled := enabled && autoPhotoEnabled()
+			result[i].AutoPhotoEnabled = &autoEnabled
 			result[i].PhotoSearchEnabled = &enabled
 			result[i].IllustrationEnabled = &enabled
 		}

@@ -22,44 +22,47 @@ import (
 type Source = houses.ResearchSource
 type Fact = houses.ResearchFact
 type Detail struct {
-	ID                       string          `json:"id"`
-	City                     string          `json:"city"`
-	DistrictID               string          `json:"district_id,omitempty"`
-	Status                   string          `json:"status"`
-	Stage                    string          `json:"stage,omitempty"`
-	PurposeSearchAvailable   *bool           `json:"purpose_search_available,omitempty"`
-	PurposeStatus            string          `json:"purpose_status,omitempty"`
-	PurposeStage             string          `json:"purpose_stage,omitempty"`
-	PurposeReason            string          `json:"purpose_reason,omitempty"`
-	PhotoSearchAvailable     *bool           `json:"photo_search_available,omitempty"`
-	PhotoStage               string          `json:"photo_stage,omitempty"`
-	PhotoReason              string          `json:"photo_reason,omitempty"`
-	PhotoStatus              string          `json:"photo_status,omitempty"`
-	ResearchAlgorithmVersion int             `json:"research_algorithm_version,omitempty"`
-	ResearchRefreshAvailable *bool           `json:"research_refresh_available,omitempty"`
-	House                    any             `json:"house,omitempty"`
-	Name                     string          `json:"name,omitempty"`
-	Address                  string          `json:"address,omitempty"`
-	Lat                      float64         `json:"lat"`
-	Lon                      float64         `json:"lon"`
-	Sources                  []Source        `json:"sources"`
-	Info                     map[string]Fact `json:"info,omitempty"`
-	Reason                   string          `json:"reason,omitempty"`
-	BuildingStatus           string          `json:"building_status,omitempty"`
-	BuildingStage            string          `json:"building_stage,omitempty"`
-	BuildingReason           string          `json:"building_reason,omitempty"`
-	ResearchScope            string          `json:"research_scope,omitempty"`
-	SiteSourceID             string          `json:"site_source_id,omitempty"`
-	SiteStatus               string          `json:"site_status,omitempty"`
-	SiteStage                string          `json:"site_stage,omitempty"`
-	SiteReason               string          `json:"site_reason,omitempty"`
-	SiteScope                string          `json:"site_scope,omitempty"`
-	SiteInfo                 map[string]Fact `json:"site_info,omitempty"`
-	ManagedSiteAvailable     bool            `json:"managed_site_available,omitempty"`
-	ResearchAccuracy         string          `json:"research_accuracy,omitempty"`
-	ResearchAlgorithm        string          `json:"research_algorithm,omitempty"`
-	ManagedRefreshAvailable  bool            `json:"managed_refresh_available,omitempty"`
-	Quota                    *ResearchQuota  `json:"quota,omitempty"`
+	BuildingFacts            map[string]houses.BuildingFact `json:"building_facts,omitempty"`
+	ID                       string                         `json:"id"`
+	City                     string                         `json:"city"`
+	DistrictID               string                         `json:"district_id,omitempty"`
+	Status                   string                         `json:"status"`
+	Stage                    string                         `json:"stage,omitempty"`
+	PurposeSearchAvailable   *bool                          `json:"purpose_search_available,omitempty"`
+	PurposeStatus            string                         `json:"purpose_status,omitempty"`
+	PurposeStage             string                         `json:"purpose_stage,omitempty"`
+	PurposeReason            string                         `json:"purpose_reason,omitempty"`
+	AutoPhotoAvailable       *bool                          `json:"auto_photo_available,omitempty"`
+	PhotoSearchAvailable     *bool                          `json:"photo_search_available,omitempty"`
+	PhotoStage               string                         `json:"photo_stage,omitempty"`
+	PhotoRetryAt             *time.Time                     `json:"photo_retry_at,omitempty"`
+	PhotoReason              string                         `json:"photo_reason,omitempty"`
+	PhotoStatus              string                         `json:"photo_status,omitempty"`
+	ResearchAlgorithmVersion int                            `json:"research_algorithm_version,omitempty"`
+	ResearchRefreshAvailable *bool                          `json:"research_refresh_available,omitempty"`
+	House                    any                            `json:"house,omitempty"`
+	Name                     string                         `json:"name,omitempty"`
+	Address                  string                         `json:"address,omitempty"`
+	Lat                      float64                        `json:"lat"`
+	Lon                      float64                        `json:"lon"`
+	Sources                  []Source                       `json:"sources"`
+	Info                     map[string]Fact                `json:"info,omitempty"`
+	Reason                   string                         `json:"reason,omitempty"`
+	BuildingStatus           string                         `json:"building_status,omitempty"`
+	BuildingStage            string                         `json:"building_stage,omitempty"`
+	BuildingReason           string                         `json:"building_reason,omitempty"`
+	ResearchScope            string                         `json:"research_scope,omitempty"`
+	SiteSourceID             string                         `json:"site_source_id,omitempty"`
+	SiteStatus               string                         `json:"site_status,omitempty"`
+	SiteStage                string                         `json:"site_stage,omitempty"`
+	SiteReason               string                         `json:"site_reason,omitempty"`
+	SiteScope                string                         `json:"site_scope,omitempty"`
+	SiteInfo                 map[string]Fact                `json:"site_info,omitempty"`
+	ManagedSiteAvailable     bool                           `json:"managed_site_available,omitempty"`
+	ResearchAccuracy         string                         `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm        string                         `json:"research_algorithm,omitempty"`
+	ManagedRefreshAvailable  bool                           `json:"managed_refresh_available,omitempty"`
+	Quota                    *ResearchQuota                 `json:"quota,omitempty"`
 }
 type Researcher func(context.Context, string, string, string) (map[string]Fact, error)
 
@@ -70,6 +73,7 @@ type RetrievalIdentity struct {
 	Aliases                        []string
 }
 type ResearchRequest struct {
+	AcceptedClaims          *map[string][]Fact `json:"-"`
 	City, ID, Name, Address string
 	Lat, Lon                float64
 	PurposeOnly             bool
@@ -103,6 +107,7 @@ type LicensedPhoto struct {
 	CameraLon      *float64 `json:"camera_lon,omitempty"`
 }
 type ResearchResult struct {
+	Claims         map[string][]Fact
 	Facts          map[string]Fact
 	Photo          *LicensedPhoto
 	PhotoAttempted bool
@@ -110,28 +115,34 @@ type ResearchResult struct {
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
 type record struct {
-	Status            string          `json:"status"`
-	Stage             string          `json:"stage,omitempty"`
-	PhotoIdentity     string          `json:"photo_identity,omitempty"`
-	Photo             *LicensedPhoto  `json:"photo,omitempty"`
-	PhotoCheckedAt    time.Time       `json:"photo_checked_at,omitzero"`
-	PhotoOnly         bool            `json:"photo_only,omitempty"`
-	Refresh           bool            `json:"refresh,omitempty"`
-	AlgorithmVersion  int             `json:"research_algorithm_version,omitempty"`
-	Info              map[string]Fact `json:"info,omitempty"`
-	At                time.Time       `json:"at"`
-	Reason            string          `json:"reason,omitempty"`
-	AnchorVersion     int             `json:"anchor_version,omitempty"`
-	AnchorID          string          `json:"anchor_id,omitempty"`
-	ManagedAttempted  bool            `json:"managed_attempted,omitempty"`
-	ResearchAccuracy  string          `json:"research_accuracy,omitempty"`
-	ResearchAlgorithm string          `json:"research_algorithm,omitempty"`
-	TraceRunID        string          `json:"trace_run_id,omitempty"`
-	TraceCommitted    bool            `json:"trace_committed,omitempty"`
-	TraceFinishedAt   time.Time       `json:"trace_finished_at,omitzero"`
-	TraceErrorStage   string          `json:"trace_error_stage,omitempty"`
+	AutoPhotoAttempt  bool              `json:"auto_photo_attempt,omitempty"`
+	Status            string            `json:"status"`
+	Stage             string            `json:"stage,omitempty"`
+	PhotoIdentity     string            `json:"photo_identity,omitempty"`
+	Photo             *LicensedPhoto    `json:"photo,omitempty"`
+	PhotoCheckedAt    time.Time         `json:"photo_checked_at,omitzero"`
+	PhotoOnly         bool              `json:"photo_only,omitempty"`
+	Refresh           bool              `json:"refresh,omitempty"`
+	AlgorithmVersion  int               `json:"research_algorithm_version,omitempty"`
+	FactClaims        map[string][]Fact `json:"fact_claims,omitempty"`
+	Info              map[string]Fact   `json:"info,omitempty"`
+	At                time.Time         `json:"at"`
+	Reason            string            `json:"reason,omitempty"`
+	AnchorVersion     int               `json:"anchor_version,omitempty"`
+	AnchorID          string            `json:"anchor_id,omitempty"`
+	ManagedAttempted  bool              `json:"managed_attempted,omitempty"`
+	ResearchAccuracy  string            `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm string            `json:"research_algorithm,omitempty"`
+	TraceRunID        string            `json:"trace_run_id,omitempty"`
+	TraceCommitted    bool              `json:"trace_committed,omitempty"`
+	TraceFinishedAt   time.Time         `json:"trace_finished_at,omitzero"`
+	TraceErrorStage   string            `json:"trace_error_stage,omitempty"`
 }
 type journal struct {
+	AutoPhotoDay      string            `json:"auto_photo_day,omitempty"`
+	AutoPhotoTotal    int               `json:"auto_photo_total,omitempty"`
+	AutoPhotoUsers    map[string]int    `json:"auto_photo_users,omitempty"`
+	AutoPhotoLastAt   time.Time         `json:"auto_photo_last_at,omitzero"`
 	Version           int               `json:"version"`
 	Day               string            `json:"day"`
 	Total             int               `json:"total"`
@@ -141,6 +152,7 @@ type journal struct {
 	PilotReservations map[string]bool   `json:"managed_pilot_reservations,omitempty"`
 }
 type Research struct {
+	revision       uint64
 	mu             sync.Mutex
 	filename       string
 	db             journal
@@ -296,7 +308,11 @@ func (r *Research) save() error {
 		return err
 	}
 	defer dir.Close()
-	return dir.Sync()
+	if err := dir.Sync(); err != nil {
+		return err
+	}
+	r.revision++
+	return nil
 }
 func (r *Research) hasFacts(city, id string) bool {
 	r.mu.Lock()
@@ -362,20 +378,20 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		if !ok {
 			return Detail{}, false
 		}
-		return m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot))), true
+		return m.canonicalDetail(m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)))), true
 	}
 	if MetroCity(city) {
 		return Detail{}, false
 	}
 	d, ok := m.detailWithSite(city, id, false)
-	return m.attachPurpose(m.attachPhoto(d)), ok
+	return m.canonicalDetail(m.attachPurpose(m.attachPhoto(d))), ok
 }
 func (m *Map) EnrichedDetail(city, id string) (Detail, bool) {
 	if MetroCity(city) {
 		return m.Detail(city, id)
 	}
 	d, ok := m.detailWithSite(city, id, true)
-	return m.attachPurpose(m.attachPhoto(d)), ok
+	return m.canonicalDetail(m.attachPurpose(m.attachPhoto(d))), ok
 }
 func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	d, ok := m.detailBuilding(city, id)
@@ -1003,6 +1019,20 @@ func (r *Research) run(id string, req ResearchRequest) {
 		rec.Reason = "no_verified_facts"
 	}
 
+	if req.Scope == "building" {
+		rec.FactClaims = houses.MergeBuildingClaims(old.FactClaims, old.Info)
+		if err == nil && !req.PhotoOnly {
+			for field, values := range result.Claims {
+				if houses.BuildingField(field) {
+					if rec.FactClaims == nil {
+						rec.FactClaims = map[string][]Fact{}
+					}
+					rec.FactClaims[field] = append(rec.FactClaims[field], values...)
+				}
+			}
+			rec.FactClaims = houses.MergeBuildingClaims(rec.FactClaims, result.Facts)
+		}
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	// The card and its exact trace commit marker share one atomic file.
@@ -1018,6 +1048,7 @@ func (r *Research) run(id string, req ResearchRequest) {
 		if req.PhotoOnly || req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
 			rec.Status = "partial"
 			rec.Info = old.Info
+			rec.FactClaims = old.FactClaims
 			rec.Stage = "failed"
 			rec.Reason = "storage_failed"
 			rec.Photo = old.Photo
@@ -1172,13 +1203,22 @@ func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *i
 	r.mu.Lock()
 	for key, rec := range r.db.Records {
 		id, ok := strings.CutPrefix(key, "samui/")
-		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly || rec.Refresh) && (len(rec.Info) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
-			if f, exists := m.Feature(city, id); exists && (m.uniqueFeature(f) || rec.AnchorID != "" && m.validBuildingAnchor(city, id, rec.AnchorID, rec.AnchorVersion)) && (len(rec.Info) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
+		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly || rec.Refresh || len(rec.FactClaims) > 0) && (len(rec.Info) > 0 || len(rec.FactClaims) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
+			if f, exists := m.Feature(city, id); exists && (m.uniqueFeature(f) || rec.AnchorID != "" && m.validBuildingAnchor(city, id, rec.AnchorID, rec.AnchorVersion)) && (len(rec.Info) > 0 || len(rec.FactClaims) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
 				candidates = append(candidates, candidate{id, rec.At})
 			}
 		}
 	}
 	r.mu.Unlock()
+	known := map[string]bool{}
+	for _, c := range candidates {
+		known[c.id] = true
+	}
+	for _, c := range m.additionalFeed(city) {
+		if !known[c.id] {
+			candidates = append(candidates, candidate{c.id, c.at})
+		}
+	}
 	sort.Slice(candidates, func(i, j int) bool {
 		if candidates[i].at.Equal(candidates[j].at) {
 			return candidates[i].id < candidates[j].id
