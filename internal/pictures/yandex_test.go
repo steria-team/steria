@@ -28,7 +28,7 @@ func yandexServer(test *testing.T, path string, status int, reply string) (*Yand
 		writer.Write([]byte(reply))
 	}))
 	test.Cleanup(server.Close)
-	yandex := NewYandex("folder", "key", "1024x1024")
+	yandex := NewYandex("folder", "key")
 	yandex.url = server.URL
 	return yandex, &body
 }
@@ -40,19 +40,16 @@ func TestYandexResearch(test *testing.T) {
 			{"type":"url_citation","url":"https://a.example"},
 			{"type":"url_citation","url":"https://b.example"},
 			{"type":"url_citation","url":"https://a.example"}]}]}]}`)
-	answer, sources, err := yandex.Research(context.Background(), "question", true)
+	answer, sources, err := yandex.Research(context.Background(), "question")
 	if err != nil || answer != "{}" || !reflect.DeepEqual(sources, []string{"https://a.example", "https://b.example"}) {
 		test.Errorf("got %q, %q, %v", answer, sources, err)
 	}
 	if (*body)["tools"] == nil || (*body)["input"] != "question" || (*body)["model"] != "gpt://folder/aliceai-llm" {
 		test.Errorf("unexpected body %v", *body)
 	}
-	if _, _, err := yandex.Research(context.Background(), "question", false); err != nil || (*body)["tools"] != nil {
-		test.Errorf("no search was asked for, got body %v, error %v", *body, err)
-	}
 
 	unfinished, _ := yandexServer(test, "/responses", 200, `{"status":"incomplete","output":[]}`)
-	if _, _, err := unfinished.Research(context.Background(), "question", true); err == nil {
+	if _, _, err := unfinished.Research(context.Background(), "question"); err == nil {
 		test.Error("no error for an unfinished answer")
 	}
 }
@@ -62,15 +59,14 @@ func TestYandexPaint(test *testing.T) {
 	encoded := base64.StdEncoding.EncodeToString([]byte(jpeg))
 	yandex, body := yandexServer(test, "/images/generations", 200, `{"data":[{"b64_json":"`+encoded+`"}]}`)
 	picture, err := yandex.Paint(context.Background(), "дом")
-	if err != nil || string(picture.Data) != jpeg || picture.MIME != "image/jpeg" {
-		test.Errorf("got %+v, %v", picture, err)
+	if err != nil || string(picture) != jpeg {
+		test.Errorf("got %q, %v", picture, err)
 	}
 	if (*body)["model"] != "art://folder/aliceai-image-art-3.0" || (*body)["size"] != "1024x1024" {
 		test.Errorf("unexpected body %v", *body)
 	}
 
-	page := base64.StdEncoding.EncodeToString([]byte("<html></html>"))
-	for _, reply := range []string{`{"data":[]}`, `{"data":[{"b64_json":"` + page + `"}]}`} {
+	for _, reply := range []string{`{"data":[]}`, `{"data":[{"b64_json":"?"}]}`} {
 		yandex, _ := yandexServer(test, "/images/generations", 200, reply)
 		if _, err := yandex.Paint(context.Background(), "дом"); err == nil {
 			test.Errorf("no error for %s", reply)

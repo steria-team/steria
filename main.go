@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -9,11 +10,13 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/httpapi"
+	"github.com/steria-team/steria/internal/pictures"
 )
 
 func main() {
@@ -37,8 +40,13 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load houses: %w", err)
 	}
+	illustrator, err := newIllustrator()
+	if err != nil {
+		// The rest of the server is of use without drawings.
+		log.Printf("no drawings of houses: %v", err)
+	}
 	server := &http.Server{
-		Handler:           httpapi.New(index),
+		Handler:           httpapi.New(index, illustrator),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -62,4 +70,30 @@ func run(ctx context.Context) error {
 		defer cancel()
 		return server.Shutdown(shutdown)
 	}
+}
+
+// newIllustrator reads the settings of the drawings. Each one costs money, so
+// their number per day is limited.
+func newIllustrator() (httpapi.Illustrator, error) {
+	key := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(os.Getenv("YANDEX_API_KEY")), "Api-Key "))
+	folder := strings.TrimSpace(os.Getenv("YANDEX_FOLDER_ID"))
+	dir := os.Getenv("PICTURES_DIR")
+	if key == "" || folder == "" || dir == "" {
+		return nil, errors.New("YANDEX_API_KEY, YANDEX_FOLDER_ID and PICTURES_DIR are not all set")
+	}
+	perDay := 20
+	if text := os.Getenv("PICTURES_PER_DAY"); text != "" {
+		number, err := strconv.Atoi(text)
+		if err != nil || number < 0 {
+			return nil, fmt.Errorf("invalid PICTURES_PER_DAY %q", text)
+		}
+		perDay = number
+	}
+	yandex := pictures.NewYandex(folder, key)
+	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, yandex, perDay)
+	if err != nil {
+		return nil, err
+	}
+	log.Printf("houses without a photo are drawn, at most %d a day", perDay)
+	return service, nil
 }

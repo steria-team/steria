@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"cmp"
 	"compress/gzip"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/csv"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -29,6 +31,8 @@ type House struct {
 	Lon *float64 `json:"lon"`
 	// Left out when no free photo of the house is known.
 	Photo *Photo `json:"photo,omitempty"`
+	// Path of a drawing by an AI, set by the server for houses without a photo.
+	Illustration string `json:"illustration,omitempty"`
 }
 
 type entry struct {
@@ -41,6 +45,7 @@ type Index struct {
 	entries []*entry
 	suggest suggester
 	photos  map[string]*Photo
+	byID    map[string]*entry
 }
 
 func Load() (*Index, error) {
@@ -66,7 +71,7 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 	if !slices.Equal(header, []string{"r_adress", "r_name", "r_architect", "r_style", "r_years_string", "lat", "lon"}) {
 		return nil, errors.New("unexpected house dataset columns")
 	}
-	index := &Index{byWord: make(map[string][]*entry), photos: make(map[string]*Photo, len(photos))}
+	index := &Index{byWord: make(map[string][]*entry), photos: make(map[string]*Photo, len(photos)), byID: make(map[string]*entry)}
 	for _, photo := range photos {
 		index.photos[photo.ID] = photo
 	}
@@ -89,6 +94,9 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 			Photo: photos[photoKey(row[0], row[5], row[6])],
 		}}
 		index.entries = append(index.entries, item)
+		if id := item.house.ID(); index.byID[id] == nil {
+			index.byID[id] = item
+		}
 		for _, word := range parsed.street {
 			index.byWord[word] = append(index.byWord[word], item)
 		}
@@ -113,6 +121,26 @@ func coordinate(value string) *float64 {
 		return nil
 	}
 	return &number
+}
+
+// ID names the house in the API. It stays the same while the address and the
+// coordinates in the dataset do.
+func (house House) ID() string {
+	text := house.Address
+	if house.Lat != nil && house.Lon != nil {
+		text += fmt.Sprintf("|%f|%f", *house.Lat, *house.Lon)
+	}
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:8])
+}
+
+// ByID returns the house with the given ID.
+func (index *Index) ByID(id string) (House, bool) {
+	item, ok := index.byID[id]
+	if !ok {
+		return House{}, false
+	}
+	return item.house, true
 }
 
 // Photo returns the photo with the given ID.

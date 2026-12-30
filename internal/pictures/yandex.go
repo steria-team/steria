@@ -17,6 +17,8 @@ const (
 	yandexURL        = "https://ai.api.cloud.yandex.net/v1"
 	yandexTextModel  = "aliceai-llm"
 	yandexImageModel = "aliceai-image-art-3.0"
+	// The only size that the documentation shows.
+	yandexSize = "1024x1024"
 
 	maxAnswer = 40 << 20
 )
@@ -26,23 +28,19 @@ type Yandex struct {
 	// Folder is the ID of the cloud folder that pays for the requests.
 	Folder string
 	Key    string
-	// Size of the pictures, such as 1024x1024.
-	Size string
 
 	url    string
 	client *http.Client
 }
 
-func NewYandex(folder, key, size string) *Yandex {
-	return &Yandex{Folder: folder, Key: key, Size: size, url: yandexURL, client: &http.Client{Timeout: 5 * time.Minute}}
+func NewYandex(folder, key string) *Yandex {
+	return &Yandex{Folder: folder, Key: key, url: yandexURL, client: &http.Client{Timeout: 5 * time.Minute}}
 }
 
-func (yandex *Yandex) Research(ctx context.Context, prompt string, search bool) (string, []string, error) {
+func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []string, error) {
 	body := map[string]any{
 		"model": "gpt://" + yandex.Folder + "/" + yandexTextModel, "input": prompt, "temperature": 0.2,
-	}
-	if search {
-		body["tools"] = []map[string]string{{"type": "web_search", "search_context_size": "high"}}
+		"tools": []map[string]string{{"type": "web_search"}},
 	}
 	var reply struct {
 		Status string
@@ -83,31 +81,22 @@ func (yandex *Yandex) Research(ctx context.Context, prompt string, search bool) 
 	return answer.String(), sources, nil
 }
 
-func (yandex *Yandex) Paint(ctx context.Context, prompt string) (Picture, error) {
+func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) {
 	var reply struct {
 		Data []struct {
 			Base64 string `json:"b64_json"`
 		}
 	}
 	err := yandex.post(ctx, "/images/generations", map[string]any{
-		"model": "art://" + yandex.Folder + "/" + yandexImageModel, "prompt": prompt, "size": yandex.Size,
+		"model": "art://" + yandex.Folder + "/" + yandexImageModel, "prompt": prompt, "size": yandexSize,
 	}, &reply)
 	if err != nil {
-		return Picture{}, err
+		return nil, err
 	}
 	if len(reply.Data) == 0 || reply.Data[0].Base64 == "" {
-		return Picture{}, errors.New("no picture in the answer")
+		return nil, errors.New("no picture in the answer")
 	}
-	data, err := base64.StdEncoding.DecodeString(reply.Data[0].Base64)
-	if err != nil {
-		return Picture{}, fmt.Errorf("picture: %w", err)
-	}
-	mime := http.DetectContentType(data)
-	switch mime {
-	case "image/png", "image/jpeg", "image/webp":
-		return Picture{Data: data, MIME: mime}, nil
-	}
-	return Picture{}, fmt.Errorf("the answer is %s, not a picture", mime)
+	return base64.StdEncoding.DecodeString(reply.Data[0].Base64)
 }
 
 func (yandex *Yandex) post(ctx context.Context, path string, body, reply any) error {

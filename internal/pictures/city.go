@@ -8,8 +8,6 @@ type City struct {
 	Name string
 	// Look is the technique, palette and light.
 	Look string
-	// Neutral is the scene drawn when nothing is known about a building.
-	Neutral string
 }
 
 // frame is the same for every city, so that the cards look like one series.
@@ -20,7 +18,5 @@ var Cities = map[string]City{
 		Name: "Санкт-Петербург",
 		Look: "Акварель с тонкой тушью, старая открытка Петербурга: приглушённые охра, серо-голубой, гранит, " +
 			"низкое северное небо, мягкий свет, мокрая мостовая.",
-		Neutral: "Пустынная гранитная набережная в тумане, вдали едва намеченные силуэты крыш, большое небо. " +
-			"Ни одного узнаваемого здания. Без надписей и рамки.",
 	},
 }
