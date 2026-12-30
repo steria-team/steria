@@ -23,6 +23,14 @@ type russianWebSearch struct{ provider russianSearchProvider }
 func (r russianWebSearch) SearchWeb(ctx context.Context, q string) ([]webSearchResult, error) {
 	return r.provider.SearchWebRussian(ctx, q)
 }
+func (r russianWebSearch) SearchWebGeneral(ctx context.Context, q string) ([]webSearchResult, error) {
+	if general, ok := r.provider.(interface {
+		SearchWebRussianGeneral(context.Context, string) ([]webSearchResult, error)
+	}); ok {
+		return general.SearchWebRussianGeneral(ctx, q)
+	}
+	return r.SearchWeb(ctx, q)
+}
 func (r russianWebSearch) ExtractBuilding(ctx context.Context, p string) (string, error) {
 	return r.provider.ExtractBuilding(ctx, p)
 }

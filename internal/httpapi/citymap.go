@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
@@ -136,7 +137,11 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		case "":
 			d, status, err = m.StartPhoto(city, id, user, visitors.Owner(token))
 		case "yandex":
-			d, status, err = m.StartYandexPhoto(city, id, user, visitors.Owner(token))
+			if r.URL.Query().Get("night") == "1" {
+				d, status, err = m.StartNightPhoto(city, id, user, visitors.Owner(token))
+			} else {
+				d, status, err = m.StartYandexPhoto(city, id, user, visitors.Owner(token))
+			}
 		default:
 			writeError(w, 400, "unsupported photo discovery")
 			return
@@ -150,6 +155,9 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			return
 		}
 		if h, ok := d.House.(houses.House); ok {
+			if candidate, yes := m.ApproximateCandidate(d); yes {
+				h = candidate
+			}
 			d.House = describe(illustrator, purposes, h)
 		}
 		if status == 202 {
@@ -186,6 +194,9 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			return
 		}
 		if h, ok := d.House.(houses.House); ok {
+			if candidate, yes := m.ApproximateCandidate(d); yes {
+				h = candidate
+			}
 			d.House = describe(illustrator, purposes, h)
 		}
 		if status == 202 {
@@ -210,6 +221,61 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		writeJSON(w, 200, m.Quota(user, visitors.Owner(token)))
 	})
 	mux.HandleFunc("OPTIONS /v1/research/quota", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("GET /v1/research/night", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer || visitors == nil {
+			writeError(w, 401, "sign in as owner")
+			return
+		}
+		if _, ok := visitors.User(token); !ok {
+			writeError(w, 401, "sign in as owner")
+			return
+		}
+		if !visitors.Owner(token) {
+			writeError(w, 403, "owner only")
+			return
+		}
+		writeJSON(w, 200, m.NightProgress())
+	})
+	mux.HandleFunc("OPTIONS /v1/research/night", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("POST /v1/research/night/batch", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer || visitors == nil {
+			writeError(w, 401, "sign in as owner")
+			return
+		}
+		user, ok := visitors.User(token)
+		if !ok {
+			writeError(w, 401, "sign in as owner")
+			return
+		}
+		if !visitors.Owner(token) {
+			writeError(w, 403, "owner only")
+			return
+		}
+		var body struct {
+			Items []citymap.NightBatchItem `json:"items"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&body) != nil {
+			writeError(w, 400, "invalid batch")
+			return
+		}
+		out, status, err := m.StartNightBatch(user, true, body.Items)
+		if err != nil {
+			writeError(w, 500, "night batch unavailable")
+			return
+		}
+		if status == 202 {
+			w.Header().Set("Retry-After", "3")
+		}
+		writeJSON(w, status, out)
+	})
+	mux.HandleFunc("OPTIONS /v1/research/night/batch", preflight("POST, OPTIONS"))
+
 	for _, method := range []string{"GET /v1/feature/{id}", "POST /v1/feature/{id}/research"} {
 		mux.HandleFunc(method, func(w http.ResponseWriter, r *http.Request) {
 			city := r.URL.Query().Get("city")
@@ -264,7 +330,15 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				}
 				var err error
 				owner := visitors.Owner(token)
-				detail, status, err = m.StartAlgorithmAccuracy(r.Context(), city, id, user, owner, r.URL.Query().Get("algorithm"), r.URL.Query().Get("accuracy"))
+				if r.URL.Query().Get("night") == "1" {
+					if r.URL.Query().Get("algorithm") != "managed" {
+						writeError(w, 400, "night experiment requires managed")
+						return
+					}
+					detail, status, err = m.StartNightResearch(city, id, user, owner, r.URL.Query().Get("accuracy"))
+				} else {
+					detail, status, err = m.StartAlgorithmAccuracy(r.Context(), city, id, user, owner, r.URL.Query().Get("algorithm"), r.URL.Query().Get("accuracy"))
+				}
 				if err != nil {
 					writeError(w, 500, "research unavailable")
 					return
@@ -273,6 +347,9 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				detail.Quota = &quota
 			}
 			if h, ok := detail.House.(houses.House); ok {
+				if candidate, yes := m.ApproximateCandidate(detail); yes {
+					h = candidate
+				}
 				described := describe(illustrator, purposes, h)
 				detail.House = described
 				detail.BuildingFacts = described.BuildingFacts

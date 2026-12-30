@@ -220,7 +220,10 @@ func (service *Service) recordProblems(id string, diagnostics []diagnostic, stat
 	if strings.HasSuffix(id, betaSuffix) {
 		algorithm, edition = "beta", BetaEdition
 	}
-	houseID := strings.TrimSuffix(id, betaSuffix)
+	if strings.HasSuffix(id, approximateSuffix) {
+		algorithm, edition = "approximate", ApproximateEdition
+	}
+	houseID := strings.TrimSuffix(strings.TrimSuffix(id, betaSuffix), approximateSuffix)
 	for _, item := range diagnostics {
 		pos := slices.IndexFunc(data, func(p Problem) bool {
 			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status && p.HTTPStatus == item.httpStatus && p.ProviderCode == item.providerCode && p.Operation == item.operation && p.ProviderParameter == item.providerParameter

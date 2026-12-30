@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"sync"
 
 	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
@@ -69,7 +70,14 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(photoLookup))
 	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(lookup, illustrator))
-	startDrawing := startIllustration(lookup, illustrator, visitors)
+	drawingLock := &sync.Mutex{}
+	startDrawing := startIllustration(lookup, illustrator, visitors, drawingLock)
+	approximate := approximateHandler(lookup, illustrator, purposes, visitors, drawingLock)
+	mux.HandleFunc("GET "+illustrationPath+"{id}/approximate", approximate)
+	mux.HandleFunc("POST "+illustrationPath+"{id}/approximate", approximate)
+	mux.HandleFunc("GET "+illustrationPath+"{id}/approximate/story", approximate)
+	mux.HandleFunc("OPTIONS "+illustrationPath+"{id}/approximate", preflight("GET, HEAD, POST, OPTIONS"))
+	mux.HandleFunc("OPTIONS "+illustrationPath+"{id}/approximate/story", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("POST "+illustrationPath+"{id}", startDrawing)
 	mux.HandleFunc("GET "+illustrationPath+"{id}/beta", illustration(lookup, illustrator))
 	mux.HandleFunc("POST "+illustrationPath+"{id}/beta", startDrawing)
@@ -160,6 +168,9 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 								mapCityAttribution(writer, city)
 								writer.Header().Set("Cache-Control", "no-store")
 								if h, ok := d.House.(houses.House); ok {
+									if candidate, yes := maps[0].ApproximateCandidate(d); yes {
+										h = candidate
+									}
 									writeJSON(writer, 200, describe(illustrator, purposes, h))
 								} else {
 									writeError(writer, 404, "no building card")

@@ -100,6 +100,7 @@ func startDrawing(illustrator Illustrator, house houses.House, user string, owne
 // illustrate adds the address of the drawing to a house. The edition makes
 // browsers forget the previous drawing.
 func illustrate(illustrator Illustrator, house houses.House) houses.House {
+	house = illustrateApproximate(illustrator, house)
 	if house.Photo.DisplayOnly() {
 		house.Illustration, house.IllustrationBeta = "", ""
 		return house
@@ -261,10 +262,11 @@ func userIllustrations(index houseByID, illustrator Illustrator, visitors *auth.
 		pictures.Ready: "ready", pictures.Drawing: "drawing", pictures.Unknown: "unknown", pictures.Failed: "failed",
 	}
 	type item struct {
-		House  houses.House   `json:"house"`
-		Status string         `json:"status"`
-		Stage  pictures.Stage `json:"stage,omitempty"`
-		At     time.Time      `json:"at"`
+		House   houses.House   `json:"house"`
+		Status  string         `json:"status"`
+		Stage   pictures.Stage `json:"stage,omitempty"`
+		At      time.Time      `json:"at"`
+		Variant string         `json:"variant,omitempty"`
 	}
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
@@ -287,8 +289,14 @@ func userIllustrations(index houseByID, illustrator Illustrator, visitors *auth.
 		items := []item{}
 		for _, order := range orders {
 			// The dataset may have lost the house since then.
-			if house, ok := index.ByID(order.House); ok {
-				items = append(items, item{illustrate(illustrator, house), statuses[order.Status], order.Stage, order.At})
+			house, ok := index.ByID(order.House)
+			if order.Variant == "approximate" {
+				if lookup, yes := index.(approximateLookup); yes {
+					house, ok = lookup.ApproximateByID(order.House, order.City, order.FeatureID)
+				}
+			}
+			if ok {
+				items = append(items, item{House: illustrate(illustrator, house), Status: statuses[order.Status], Stage: order.Stage, At: order.At, Variant: order.Variant})
 			}
 		}
 		attribute(writer)

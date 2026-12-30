@@ -1,7 +1,6 @@
 package citymap
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -207,6 +206,14 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 // StartYandexPhoto is an explicit paid-discovery opt-in; ordinary manual
 // and automatic photo search never authorize this separate pilot.
 func (m *Map) StartYandexPhoto(city, id, user string, owner bool) (Detail, int, error) {
+	if owner && nightConfigured() {
+		d, ok := m.Detail(city, id)
+		if !ok {
+			return d, 404, nil
+		}
+		d.PhotoReason = "night_explicit_required"
+		return d, 403, nil
+	}
 	return m.startPhoto(city, id, user, owner, false, true)
 }
 
@@ -381,7 +388,7 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 
 func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic bool) {
 	defer func() { <-r.slots }()
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := nightWorkerContext(req, 45*time.Second)
 	defer cancel()
 	res, err := r.researcher(ctx, req, func(stage string) {
 		if stage == "photos" {
@@ -410,7 +417,13 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.db.Records[k] = rec
+	if req.NightExperiment {
+		r.nightFinishLocked(req.City, req.ID, "photo", rec.Status, err != nil || res.PhotoFailure.Code != "")
+	}
 	if err := r.save(); err != nil {
+		if req.NightExperiment {
+			r.db.NightStoppedReason = "storage_failure"
+		}
 		r.db.Records[k] = record{Status: "failed", Stage: "failed", Reason: "storage_failed", At: now, AutoPhotoAttempt: automatic}
 		return
 	}
