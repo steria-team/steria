@@ -92,3 +92,51 @@ ODbL 1.0, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyrigh
 4 конфликта имён, 4 жилых/частных типа, 1 конфликт номера. На остальных
 контурах нет подтверждённого публичного POI. Эти точные цифры зафиксированы
 в тесте текущего снимка; при обновлении PBF повторить измерение.
+
+## Мегаполисы: Москва и Бангкок
+
+Пакеты `msk.pack` и `bangkok.pack` содержат неизменяемый дисковый индекс
+(не исходный региональный PBF). Источники/маски и воспроизводимые
+офлайн-импортеры находятся в `metropolises/<city>/`; во время serving
+импорт и внешние запросы не выполняются. Подготовка:
+`go run ./cmd/citypack -city ... -input ... -out ... -snapshot ...
+-hoith ...` / `-landmarks ... -osm ...`, далее
+`map-data/package_metropolis.sh <city> <pack-parent> map-data`.
+Docker проверяет SHA-256 восстановленного архива, распаковывает и
+удаляет транспортные части; сервер проверяет все хеши манифеста
+дискового пакета. Размер каждой transport-части максимум 1 MiB.
+Не добавляйте сырой PBF/GeoJSON архив или промежуточную SQLite в Git.
+OSM и HOITH — ODbL 1.0, © OpenStreetMap contributors,
+© how-old-is-this.house, 2024; отдельные публичные источники фактов
+Бангкока атрибутированы в карточках. Москва/Бангкок не запускают
+дорогостоящий поиск или построение изображения.
+
+### Precision audit: names and source freshness (Samui)
+
+The source label is not necessarily an institution name. Single letters
+(`A`, `B`), numeric-only labels and short unit/building designators are
+retained in the original contour metadata but excluded from public
+identity, name search/suggestions and paid lookup admission. If an
+unambiguously contained public POI has its own distinctive name, it
+can remain a separate site identity; the raw building label is not
+promoted. A separately identifiable numbered address may still be
+searched. Old saved records are not deleted or automatically refreshed.
+The OSM category is a source tag, not a verified purpose of a building.
+
+Re-running the same dated snapshot and tests with this narrower guard:
+408 decision records; 284 accepted (267 unique public POI and 17
+explicit named public footprints), 262 formerly unnamed contours.
+Three labels now rejected as `anonymous_building_label` (including the
+two A/B hotel building labels); all 9,463 source geometries remain
+unchanged. The earlier 287 count refers to the previous benchmark
+policy, not to current accepted identities.
+
+OSM names indicate the name as recorded in a dated OSM snapshot,
+not the current trading name or independent verification. A possible
+renaming (e.g. historical Samui Beach Resort vs. a current operator at
+the same address) is not resolved by proximity or shared postal address:
+retain the original name with OSM provenance and date; only a separately
+reviewed crosswalk with exact public identity, matching location/address,
+source URL and check date can establish the current **site** name,
+without renaming individual footprints. Do not perform new paid
+research automatically when the source name may be stale.

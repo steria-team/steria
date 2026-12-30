@@ -21,8 +21,13 @@ import (
 var data []byte
 
 type ResearchSource struct {
-	URL   string `json:"url"`
-	Title string `json:"title,omitempty"`
+	URL        string `json:"url"`
+	Title      string `json:"title,omitempty"`
+	SourceID   string `json:"source_id,omitempty"`
+	Match      string `json:"match,omitempty"`
+	License    string `json:"license,omitempty"`
+	LicenseURL string `json:"license_url,omitempty"`
+	Snapshot   string `json:"snapshot,omitempty"`
 }
 type ResearchFact struct {
 	Value      string         `json:"value"`
@@ -31,6 +36,7 @@ type ResearchFact struct {
 	Confidence string         `json:"confidence,omitempty"`
 	Verified   *bool          `json:"verified,omitempty"`
 	Evidence   string         `json:"evidence,omitempty"`
+	Precision  string         `json:"precision,omitempty"`
 }
 
 // IsVerified treats records written before provenance was introduced as
@@ -51,16 +57,19 @@ func (f ResearchFact) WithProvenance(verified bool) ResearchFact {
 }
 
 type House struct {
+	SiteScope       string                  `json:"site_scope,omitempty"`
+	SiteInfo        map[string]ResearchFact `json:"site_info,omitempty"`
 	ResearchInfo    map[string]ResearchFact `json:"research_info,omitempty"`
 	ResearchSources []ResearchSource        `json:"research_sources,omitempty"`
 	// City and feature identify a mapped non-SPB building, independently of its evolving facts.
-	CityID    string  `json:"city_id,omitempty"`
-	FeatureID string  `json:"feature_id,omitempty"`
-	Address   string  `json:"r_adress"`
-	Name      string  `json:"r_name"`
-	Architect *string `json:"r_architect"`
-	Style     *string `json:"r_style"`
-	Years     *string `json:"r_years_string"`
+	DistrictID string  `json:"district_id,omitempty"`
+	CityID     string  `json:"city_id,omitempty"`
+	FeatureID  string  `json:"feature_id,omitempty"`
+	Address    string  `json:"r_adress"`
+	Name       string  `json:"r_name"`
+	Architect  *string `json:"r_architect"`
+	Style      *string `json:"r_style"`
+	Years      *string `json:"r_years_string"`
 	// Centre of the building outline; nil when the dataset has none.
 	Lat *float64 `json:"lat"`
 	Lon *float64 `json:"lon"`
@@ -178,9 +187,9 @@ func coordinate(value string) *float64 {
 // ID names the house in the API. It stays the same while the address and the
 // coordinates in the dataset do.
 func (house House) ID() string {
-	if house.CityID == "samui" && house.FeatureID != "" {
+	if (house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok") && house.FeatureID != "" {
 		sum := sha256.Sum256([]byte(house.CityID + "/" + house.FeatureID))
-		return "samui-" + hex.EncodeToString(sum[:8])
+		return house.CityID + "-" + hex.EncodeToString(sum[:8])
 	}
 	text := house.Address
 	if house.Lat != nil && house.Lon != nil {

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.17.2
+  version: 0.18.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -36,22 +36,29 @@ paths:
                       type: object
                       required: [id, name, lat, lon, zoom, bounds, footprints]
                       properties:
-                        id: {type: string, enum: [spb, samui]}
+                        id: {type: string, enum: [spb, samui, msk, bangkok]}
                         name: {type: string}
                         lat: {type: number}
                         lon: {type: number}
                         zoom: {type: integer}
                         bounds: {type: array, minItems: 4, maxItems: 4, items: {type: number}}
                         footprints: {type: boolean}
+                        coverage: {type: string}
+                        coverage_note: {type: string}
+                        snapshot: {type: string, format: date-time}
+                        building_count: {type: integer}
+                        site_count: {type: integer}
+                        research_enabled: {type: boolean}
+                        illustration_enabled: {type: boolean}
 
   /v1/city/houses:
     get:
-      summary: Уже исследованные карточки Самуи (без оплаты)
+      summary: Исследованные карточки Самуи и импортированные источниковые карточки мегаполисов (без оплаты)
       parameters:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui]}
+          schema: {type: string, enum: [samui, msk, bangkok]}
         - name: offset
           in: query
           schema: {type: integer, minimum: 0, default: 0}
@@ -60,7 +67,7 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
         '200':
-          description: Подтверждённые данные по времени последней проверки, новые первыми
+          description: Самуи по времени проверки; мегаполисы по стабильным ID импортированных карточек
           content:
             application/json:
               schema:
@@ -82,7 +89,7 @@ paths:
       parameters:
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
         - name: bbox
           in: query
           required: true
@@ -124,7 +131,7 @@ paths:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui]}
+          schema: {type: string, enum: [samui, bangkok]}
         - name: q
           in: query
           schema: {type: string, maxLength: 120}
@@ -157,9 +164,9 @@ paths:
 
   /v1/feature/{id}/osm:
     get:
-      summary: Экспериментальная локальная идентичность объекта OSM на Самуи
+      summary: Экспериментальная локальная идентичность объекта OSM на Самуи и в историческом Бангкоке
       description: |
-        Только при MAP_OSM_ENRICHMENT_ENABLED=true. Не оплачивает запросы, не меняет
+        Самуи требует MAP_OSM_ENRICHMENT_ENABLED=true, Бангкок — загруженный проверенный пак. Не оплачивает запросы, не меняет
         карточку. scope=site означает публичный объект внутри контура, НЕ
         архитектурное имя или назначение всего здания. Категория — исходный тег OSM.
       parameters:
@@ -170,7 +177,7 @@ paths:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui]}
+          schema: {type: string, enum: [samui, bangkok]}
       responses:
         '200':
           description: Решение локальной идентификации; отказ не содержит имени или адреса POI
@@ -258,7 +265,7 @@ paths:
           schema: {type: string}
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
         - name: enrichment
           in: query
           description: 1 отображает статус последней/активной site-попытки; без параметра верхнеуровневый статус здания сохраняется
@@ -333,7 +340,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MapDetail'
         '503':
-          description: Поиск или эксперимент отключён
+          description: Поиск или эксперимент отключён (Москва и Бангкок только чтение; city_research_not_enabled)
           content:
             application/json:
               schema:
@@ -342,11 +349,11 @@ paths:
   /v1/house:
     get:
       summary: Найти здание по адресу или точному названию
-      description: Для Самуи только уникальные метаданные карты, без AI-запросов. Поля feature_id и city_id указывают на карточку объекта карты.
+      description: Для Самуи и мегаполисов только уникальные метаданные карты, без AI-запросов. Поля feature_id и city_id указывают на карточку объекта карты.
       parameters:
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
         - name: address
           in: query
           required: true
@@ -547,11 +554,11 @@ paths:
       description: |
         До шести вариантов, лучшие первыми. Ищет по адресу и по названию здания.
         Если ничего не подошло, список пуст. Для Самуи подсказки только по импортированным
-        названиям/адресам, без AI-запросов; неоднозначные результаты не предлагаются.
+        названиям/адресам, без AI-запросов; неоднозначные результаты не предлагаются. Москва/Бангкок используют ограниченный индекс префиксов.
       parameters:
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
         - name: q
           in: query
           description: Введённый текст. Больше 100 символов подсказок не дают.
@@ -1302,7 +1309,8 @@ components:
       required: [id, city, status, lat, lon, sources]
       properties:
         id: {type: string}
-        city: {type: string, enum: [spb, samui]}
+        city: {type: string, enum: [spb, samui, msk, bangkok]}
+        district_id: {type: string}
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
         stage: {type: string, enum: [identification, research, searching_web, reading_sources, extracting, checking_sources, photos, saving, done, failed]}
         photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
@@ -1314,6 +1322,7 @@ components:
         site_status: {type: string}
         site_stage: {type: string}
         site_reason: {type: string}
+        site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
           description: Только публичные имя/назначение объекта внутри здания; не факты здания
@@ -1340,6 +1349,11 @@ components:
             properties:
               url: {type: string}
               title: {type: string}
+              source_id: {type: string}
+              match: {type: string}
+              license: {type: string}
+              license_url: {type: string}
+              snapshot: {type: string}
         info:
           type: object
           additionalProperties:
@@ -1351,10 +1365,16 @@ components:
                 properties:
                   url: {type: string}
                   title: {type: string}
+                  source_id: {type: string}
+                  match: {type: string}
+                  license: {type: string}
+                  license_url: {type: string}
+                  snapshot: {type: string}
               checked_at: {type: string, format: date-time}
-              confidence: {type: string, enum: [verified, ai_found]}
+              confidence: {type: string, enum: [verified, ai_found, source_reported]}
               verified: {type: boolean, description: Подтверждённый источник; старые записи без поля считаются verified}
-              evidence: {type: string, enum: [exact_excerpt, citation_identity_match]}
+              evidence: {type: string, enum: [exact_excerpt, citation_identity_match, source_dataset, public_source]}
+              precision: {type: string}
         reason: {type: string}
     House:
       type: object
@@ -1362,12 +1382,17 @@ components:
       properties:
         feature_id:
           type: string
-          description: Стабильный ID объекта карты (Самуи)
+          description: Стабильный ID объекта карты
         city_id:
           type: string
+        district_id: {type: string}
+        site_scope: {type: string, enum: [site, organization]}
+        site_info:
+          type: object
+          additionalProperties: {type: object}
         research_info:
           type: object
-          description: Проверенные сведения Самуи с источником и временем проверки
+          description: Сведения с источником и временем проверки; imported source_reported не подтверждён AI
           additionalProperties:
             type: object
             required: [value, source, checked_at]
@@ -1378,10 +1403,16 @@ components:
                 properties:
                   url: {type: string, format: uri}
                   title: {type: string}
+                  source_id: {type: string}
+                  match: {type: string}
+                  license: {type: string}
+                  license_url: {type: string}
+                  snapshot: {type: string}
               checked_at: {type: string, format: date-time}
-              confidence: {type: string, enum: [verified, ai_found]}
+              confidence: {type: string, enum: [verified, ai_found, source_reported]}
               verified: {type: boolean}
-              evidence: {type: string, enum: [exact_excerpt, citation_identity_match]}
+              evidence: {type: string, enum: [exact_excerpt, citation_identity_match, source_dataset, public_source]}
+              precision: {type: string}
         research_sources:
           type: array
           items:
@@ -1389,6 +1420,11 @@ components:
             properties:
               url: {type: string, format: uri}
               title: {type: string}
+              source_id: {type: string}
+              match: {type: string}
+              license: {type: string}
+              license_url: {type: string}
+              snapshot: {type: string}
         r_adress:
           type: string
           example: '191123, г.Санкт-Петербург, Манежный переулок, дом 15-17, литера А'
@@ -1499,7 +1535,7 @@ components:
       properties:
         feature_id:
           type: string
-          description: Стабильный ID объекта карты (Самуи)
+          description: Стабильный ID объекта карты
         city_id:
           type: string
         name:

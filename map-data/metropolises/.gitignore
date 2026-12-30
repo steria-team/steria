@@ -1,0 +1,9 @@
+**/raw/
+**/out/
+**/repeat/
+**/__pycache__/
+**/*.pbf
+**/*.sqlite
+**/*.sqlite-*
+**/*.tar.gz
+**/*.log

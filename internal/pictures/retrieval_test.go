@@ -263,3 +263,104 @@ func TestRobotsLeadingUTF8BOM(t *testing.T) {
 		t.Fatal("embedded BOM accepted")
 	}
 }
+
+type targetedWikiFake struct{ queries []string }
+
+func (f *targetedWikiFake) SearchWeb(_ context.Context, q string) ([]webSearchResult, error) {
+	f.queries = append(f.queries, q)
+	if q == `"Wat Lamai" site:en.wikipedia.org` {
+		return []webSearchResult{{URL: "https://unapproved.example/Wat_Lamai"}, {URL: "https://en.wikipedia.org/wiki/Wat_Lamai"}}, nil
+	}
+	return []webSearchResult{{URL: "https://unapproved.example/Wat_Lamai"}, {URL: "https://www.booking.com/hotel/th/near-wat-lamai.html"}}, nil
+}
+func (f *targetedWikiFake) ExtractBuilding(context.Context, string) (string, error) {
+	return "", errors.New("unexpected extract")
+}
+
+func TestManagedTargetsReviewedWikiWithinExistingBudget(t *testing.T) {
+	req := citymap.ResearchRequest{City: "samui", Name: "Wat Lamai", Accuracy: "strict", RetrievalIdentity: &citymap.RetrievalIdentity{Name: "Wat Lamai", Aliases: []string{"วัดละไม"}, Scope: "site"}}
+	fake := &targetedWikiFake{}
+	const article = "https://en.wikipedia.org/wiki/Wat_Lamai"
+	const quote = "Wat Lamai is a temple in Koh Samui."
+	reads, extracts := 0, 0
+	r := &managedRetrieval{search: fake, sourceHosts: map[string]bool{"en.wikipedia.org": true, "th.wikipedia.org": true}, wait: func(context.Context) error { return nil }, read: func(_ context.Context, url string) (string, error) {
+		reads++
+		if url != article {
+			t.Fatal("unexpected source", url)
+		}
+		return quote, nil
+	}}
+	got, err := r.research(context.Background(), req, func(string) {}, func(_ context.Context, prompt string) (string, error) {
+		extracts++
+		if !strings.Contains(prompt, article) || strings.Contains(prompt, "unapproved.example") {
+			t.Fatal(prompt)
+		}
+		b, _ := json.Marshal(map[string]any{"facts": []proposedFact{{Field: "purpose", Value: "temple", URL: article, Excerpt: quote}}})
+		return string(b), nil
+	})
+	if err != nil || len(fake.queries) != 3 || reads != 1 || extracts != 1 || got["purpose"].Value != "temple" {
+		t.Fatal(got, err, fake.queries, reads, extracts)
+	}
+	if !strings.Contains(fake.queries[0], `"Wat Lamai" Koh Samui`) || !strings.HasSuffix(fake.queries[0], "site:en.wikipedia.org") ||
+		!strings.Contains(fake.queries[1], `"วัดละไม" เกาะสมุย`) || !strings.HasSuffix(fake.queries[1], "site:th.wikipedia.org") {
+		t.Fatal(fake.queries)
+	}
+	// Unreviewed or disabled hosts are never selected into the query plan.
+	onlyThai := retrievalQueries(req, map[string]bool{"th.wikipedia.org": true, "en.wikipedia.org": false})
+	for _, q := range onlyThai {
+		if !strings.HasSuffix(q.Text, "site:th.wikipedia.org") {
+			t.Fatal(q)
+		}
+	}
+	if len(retrievalQueries(req, nil)) != 0 {
+		t.Fatal("empty allowlist should not spend")
+	}
+}
+
+func TestManagedReviewedBilingualTempleDefinition(t *testing.T) {
+	const article = "https://en.wikipedia.org/wiki/Wat_Example"
+	const valid = "Wat Example (Thai: วัดตัวอย่าง, literally meaning example) is a Buddhist temple in Ko Samui."
+	req := citymap.ResearchRequest{City: "samui", Name: "วัดตัวอย่าง", Scope: "site", Accuracy: "strict", RetrievalIdentity: &citymap.RetrievalIdentity{Name: "วัดตัวอย่าง", Aliases: []string{"Wat Example"}, Scope: "site"}}
+	for _, tc := range []struct {
+		name, text, value, field, url string
+		edit                          func(*citymap.ResearchRequest)
+		want                          bool
+	}{
+		{"exact bilingual definition", valid, "buddhist temple", "purpose", article, nil, true},
+		{"literal generic category", valid, "temple", "purpose", article, nil, true},
+		{"untrusted alias", valid, "temple", "purpose", article, func(r *citymap.ResearchRequest) { r.RetrievalIdentity.Aliases = []string{"Other Wat"} }, false},
+		{"building scope", valid, "temple", "purpose", article, func(r *citymap.ResearchRequest) { r.Scope = "building"; r.RetrievalIdentity.Scope = "building" }, false},
+		{"wrong Thai name", strings.Replace(valid, "วัดตัวอย่าง", "วัดผิด", 1), "temple", "purpose", article, nil, false},
+		{"annex", "Wat Example Annex (Thai: วัดตัวอย่าง) is a Buddhist temple in Ko Samui.", "temple", "purpose", article, nil, false},
+		{"nearby", "Building near Wat Example (Thai: วัดตัวอย่าง) is a Buddhist temple in Ko Samui.", "temple", "purpose", article, nil, false},
+		{"different predicate", "Wat Example (Thai: วัดตัวอย่าง) is beside a Buddhist temple in Ko Samui.", "temple", "purpose", article, nil, false},
+		{"different city", "Wat Example (Thai: วัดตัวอย่าง) is a Buddhist temple in Phuket.", "temple", "purpose", article, nil, false},
+		{"name prefix collision", "Wat Example (Thai: วัดตัวอย่างใหม่) is a Buddhist temple in Ko Samui.", "temple", "purpose", article, nil, false},
+		{"not reviewed wiki", valid, "temple", "purpose", "https://example.com/temple", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := req
+			copyID := *req.RetrievalIdentity
+			q.RetrievalIdentity = &copyID
+			if tc.edit != nil {
+				tc.edit(&q)
+			}
+			f := proposedFact{Field: tc.field, Value: tc.value, URL: tc.url, Excerpt: tc.text}
+			if got := managedQuoteIdentity(q, f); got != tc.want {
+				t.Fatalf("identity %v want %v", got, tc.want)
+			}
+		})
+	}
+	fake := &managedFake{docs: []webSearchResult{{URL: article}}}
+	r := &managedRetrieval{search: fake, sourceHosts: map[string]bool{"en.wikipedia.org": true}, wait: func(context.Context) error { return nil }, read: func(context.Context, string) (string, error) { return valid, nil }}
+	got, e := r.research(context.Background(), req, func(string) {}, func(context.Context, string) (string, error) {
+		b, _ := json.Marshal(map[string]any{"facts": []proposedFact{
+			{Field: "purpose", Value: "buddhist temple", URL: article, Excerpt: valid},
+			{Field: "years", Value: "1932", URL: article, Excerpt: valid},
+		}})
+		return string(b), nil
+	})
+	if e != nil || !got["purpose"].IsVerified() || got["purpose"].Value != "buddhist temple" || got["years"].Value != "" || fake.calls > 3 {
+		t.Fatal(got, e, fake.calls)
+	}
+}

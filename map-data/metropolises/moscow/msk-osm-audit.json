@@ -1,0 +1,43 @@
+{
+  "source": "OpenStreetMap",
+  "source_url": "https://www.openstreetmap.org/relation/102269",
+  "snapshot": "2026-12-29T00:11:00Z",
+  "retrieved_at": "2026-12-30T15:51:28.199680+00:00",
+  "relation": {
+    "id": 102269,
+    "version": 432,
+    "name": "Москва",
+    "admin_level": "4",
+    "ISO3166-2": "RU-MOW"
+  },
+  "bbox": [
+    36.8031012,
+    55.1421745,
+    37.9674277,
+    56.0212238
+  ],
+  "test_points": {
+    "Kremlin": true,
+    "Zelenograd": true,
+    "Troitsk": true,
+    "Kommunarka": true,
+    "Podolsk_outside": false,
+    "Khimki_outside": false
+  },
+  "source_md5": "427d96a157ddf50c4f6bde947b01f977",
+  "counts": {
+    "ways_total": 1486817,
+    "ways_missing_refs": 271,
+    "missing_way_node_refs": 2891,
+    "building_closed_ways": 381854,
+    "building_relation_areas_assembled": 14980,
+    "building_closed_ways_missing_refs": 21,
+    "building_relations": 14998,
+    "building_relation_members_missing_ways": 110,
+    "building_relations_missing_way_refs": 18,
+    "building_relations_nested_members": 1,
+    "building_relations_unassembled": 18,
+    "mask_members_total": 471,
+    "mask_missing_members": 0
+  }
+}

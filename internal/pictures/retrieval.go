@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -101,7 +102,7 @@ func (r *managedRetrieval) waitSearch(ctx context.Context) error {
 
 func queryText(s string) string {
 	s = strings.Map(func(c rune) rune {
-		if unicode.IsControl(c) || unicode.In(c, unicode.Cf) || strings.ContainsRune("\"<>", c) {
+		if unicode.IsControl(c) || unicode.In(c, unicode.Cf) || strings.ContainsRune("\"<>:|()!&", c) {
 			return ' '
 		}
 		return c
@@ -112,7 +113,7 @@ func queryText(s string) string {
 	}
 	return string(runes)
 }
-func retrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
+func retrievalQueries(req citymap.ResearchRequest, sourceHosts map[string]bool) []retrievalQuery {
 	name, addr, local := queryText(req.Name), queryText(req.Address), ""
 	thaiName := ""
 	if x := req.RetrievalIdentity; x != nil && (x.Scope == "building" || x.Scope == "site") {
@@ -137,13 +138,60 @@ func retrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 	if exact == "" {
 		exact = addr
 	}
-	base := "\"" + exact + "\" Koh Samui " + local
-	// Only known names are used. Thai terms describe the locality/search goal,
-	// never an invented Thai transliteration of an English property name.
+	// The production allowlist is intentionally narrow. A broad search
+	// followed by rejecting all non-approved hosts wastes the paid budget.
+	// Target reviewed hosts directly; the operator is only a search hint,
+	// never authorization (the independent URL/read policy still applies).
+	var approved []string
+	for host, on := range sourceHosts {
+		if on {
+			approved = append(approved, host)
+		}
+	}
+	sort.Strings(approved)
+	if len(approved) == 0 {
+		return nil
+	}
+	enHost, thHost := approved[0], approved[0]
+	if len(approved) > 1 {
+		thHost = approved[1]
+	}
+	if sourceHosts["en.wikipedia.org"] {
+		enHost = "en.wikipedia.org"
+	}
+	if sourceHosts["th.wikipedia.org"] {
+		thHost = "th.wikipedia.org"
+	}
 	if thaiName == "" {
 		thaiName = exact
 	}
-	return []retrievalQuery{{"en", strings.TrimSpace(base + " official " + addr)}, {"th", strings.TrimSpace("\"" + thaiName + "\" เกาะสมุย " + local + " " + addr + " ที่อยู่ อาคาร")}, {"en", strings.TrimSpace(base + " building architecture construction address " + addr)}}
+	// Prefer a short, known literal title with locality; don't add
+	// "official" or "architecture" to a Wikipedia query, since the
+	// article may not use those words. A third query relaxes only the
+	// search terms, not the trusted host or evidence checks.
+	q := func(lang, anchor, location, host string) retrievalQuery {
+		text := "\"" + anchor + "\" " + location
+		if local != "" && len(strings.Fields(text+" "+local)) <= 35 && utf8.RuneCountInString(text+" "+local+" site:"+host) <= 400 {
+			text += " " + local
+		}
+		if addr != "" && addr != anchor && len(strings.Fields(text+" "+addr)) <= 35 && utf8.RuneCountInString(text+" "+addr+" site:"+host) <= 400 {
+			text += " " + addr
+		}
+		return retrievalQuery{lang, strings.TrimSpace(text) + " site:" + host}
+	}
+	thirdHost := enHost
+	for _, host := range approved {
+		if host != enHost && host != thHost {
+			thirdHost = host
+			break
+		}
+	}
+	return []retrievalQuery{
+		q("en", exact, "Koh Samui", enHost),
+		q("th", thaiName, "เกาะสมุย", thHost),
+		{"en", "\"" + exact + "\" site:" + thirdHost},
+	}
+
 }
 
 func safeRetrievalURL(target string) (*url.URL, bool) {
@@ -538,6 +586,78 @@ func sourceEvidence(req citymap.ResearchRequest, raw string) string {
 // A selected public page may mention neighboring properties. Reject any
 // candidate quote which points to a different named branch, building or site;
 // never let the more permissive precision tier weaken this guard.
+// reviewedWikiTempleAlias handles a narrow, directly attested bilingual
+// definition: exact reviewed English alias, followed by an explicit Thai
+// canonical name in the same parenthesis and an immediate temple predicate.
+// It cannot infer an alias from the page or the model, cannot generalize a
+// site to a building, and does not admit unrelated mentions or other fields.
+func reviewedWikiTempleAlias(req citymap.ResearchRequest, f proposedFact) bool {
+	id := req.RetrievalIdentity
+	if req.City != "samui" || req.Scope != "site" || id == nil || id.Scope != "site" || f.Field != "purpose" || !sameName(req.Name, id.Name) {
+		return false
+	}
+	u, ok := safeRetrievalURL(f.URL)
+	if !ok || u.Hostname() != "en.wikipedia.org" {
+		return false
+	}
+	value := normalizeEvidence(f.Value)
+	if value != "temple" && value != "buddhist temple" {
+		return false
+	}
+	canonical := cleanFeatureText(req.Name)
+	if canonical == "" || !strings.ContainsFunc(canonical, func(r rune) bool { return unicode.Is(unicode.Thai, r) }) {
+		return false
+	}
+	text := cleanFeatureText(f.Excerpt)
+	for _, rawAlias := range id.Aliases {
+		alias := cleanFeatureText(rawAlias)
+		if utf8.RuneCountInString(alias) < 5 || genericIdentity(normalizeEvidence(alias)) || strings.ContainsFunc(alias, func(r rune) bool { return unicode.Is(unicode.Thai, r) }) {
+			continue
+		}
+		// The quote must start with the site's actual alias, not "near",
+		// an adjacent business, or an annex with the same substring.
+		rest, found := strings.CutPrefix(text, alias)
+		if !found {
+			continue
+		}
+		inside, found := strings.CutPrefix(strings.TrimSpace(rest), "(")
+		if !found {
+			continue
+		}
+		inside, tail, found := strings.Cut(inside, ")")
+		if !found || strings.Contains(inside, "(") {
+			continue
+		}
+		lang, body, found := strings.Cut(inside, ":")
+		if !found || strings.TrimSpace(lang) != "thai" {
+			continue
+		}
+		afterName, found := strings.CutPrefix(strings.TrimSpace(body), canonical)
+		if !found {
+			continue
+		}
+		if afterName != "" && !strings.HasPrefix(afterName, " ") && !strings.HasPrefix(afterName, ",") {
+			continue
+		}
+		// Only a pronunciation/gloss annotation is allowed after the Thai
+		// name. A competing alias/property name cannot become its identity.
+		gloss := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(afterName), ","))
+		if gloss != "" && !strings.HasPrefix(gloss, "pronounced ") && !strings.HasPrefix(gloss, "literally meaning ") {
+			continue
+		}
+		tail = normalizeEvidence(tail)
+		for _, predicate := range []string{"is a buddhist temple in ko samui", "is a buddhist temple in koh samui", "is a temple in ko samui", "is a temple in koh samui"} {
+			if strings.HasPrefix(tail, predicate+" ") || tail == predicate {
+				if value == "buddhist temple" && !strings.Contains(predicate, "buddhist temple") {
+					continue
+				}
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func managedQuoteIdentity(req citymap.ResearchRequest, f proposedFact) bool {
 	evidence := normalizeEvidence(f.Excerpt)
 	name := normalizeEvidence(req.Name)
@@ -558,6 +678,9 @@ func managedQuoteIdentity(req citymap.ResearchRequest, f proposedFact) bool {
 		}
 	}
 	if f.Field == "purpose" {
+		if reviewedWikiTempleAlias(req, f) {
+			return true
+		}
 		value := normalizeEvidence(f.Value)
 		if value == "hotel" || value == "гостиница" || value == "отель" {
 			return explicitHotelPurpose(req.Name, "Hotel", f.Excerpt)
@@ -573,7 +696,7 @@ func managedQuoteIdentity(req citymap.ResearchRequest, f proposedFact) bool {
 }
 func (r *managedRetrieval) research(ctx context.Context, req citymap.ResearchRequest, stage func(string), extract func(context.Context, string) (string, error)) (map[string]citymap.Fact, error) {
 	stage("searching_web")
-	queries := retrievalQueries(req)
+	queries := retrievalQueries(req, r.sourceHosts)
 	seen := map[string]bool{}
 	hosts := map[string]bool{}
 	selected := map[string]string{}

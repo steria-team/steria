@@ -14,8 +14,12 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 	mux.HandleFunc("GET /v1/cities", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"cities": m.Cities()}) })
 	mux.HandleFunc("GET /v1/city/houses", func(w http.ResponseWriter, r *http.Request) {
 		city := r.URL.Query().Get("city")
-		if city != "samui" {
+		if city != "samui" && !citymap.MetroCity(city) {
 			writeError(w, 400, "unsupported city")
+			return
+		}
+		if !m.CityAvailable(city) {
+			writeError(w, 404, "city unavailable")
 			return
 		}
 		offset, limit := 0, 20
@@ -39,7 +43,7 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			result[i] = describe(illustrator, purposes, h)
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		mapAttribution(w)
+		mapCityAttribution(w, city)
 		writeJSON(w, 200, struct {
 			Houses     []houses.House `json:"houses"`
 			Total      int            `json:"total"`
@@ -51,6 +55,10 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		city := r.URL.Query().Get("city")
 		if !citymap.ValidCity(city) {
 			writeError(w, 400, "unsupported city")
+			return
+		}
+		if !m.CityAvailable(city) {
+			writeError(w, 404, "city unavailable")
 			return
 		}
 		pieces := strings.Split(r.URL.Query().Get("bbox"), ",")
@@ -73,12 +81,12 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		mapAttribution(w)
+		mapCityAttribution(w, city)
 		writeJSON(w, 200, m.Features(city, b, zoom))
 	})
 	mux.HandleFunc("GET /v1/osm/search", func(w http.ResponseWriter, r *http.Request) {
 		city := r.URL.Query().Get("city")
-		if city != "samui" {
+		if city != "samui" && city != "bangkok" {
 			writeError(w, 400, "unsupported city")
 			return
 		}
@@ -97,11 +105,11 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			limit = n
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		mapAttribution(w)
+		mapCityAttribution(w, city)
 		writeJSON(w, 200, struct {
 			Enabled bool                      `json:"enabled"`
 			Results []citymap.OSMSearchResult `json:"results"`
-		}{m.OSMEnabled(), m.OSMSearch(city, q, limit)})
+		}{m.OSMEnabledForCity(city), m.OSMSearch(city, q, limit)})
 	})
 	mux.HandleFunc("OPTIONS /v1/osm/search", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/research/quota", func(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +132,10 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			city := r.URL.Query().Get("city")
 			if !citymap.ValidCity(city) {
 				writeError(w, 400, "unsupported city")
+				return
+			}
+			if !m.CityAvailable(city) {
+				writeError(w, 404, "city unavailable")
 				return
 			}
 			id := r.PathValue("id")
@@ -167,7 +179,7 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			if status == 202 {
 				w.Header().Set("Retry-After", "3")
 			}
-			mapAttribution(w)
+			mapCityAttribution(w, city)
 			writeJSON(w, status, detail)
 		})
 	}
@@ -244,4 +256,13 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 func mapAttribution(w http.ResponseWriter) {
 	w.Header().Set("X-Data-Attribution", "(c) OpenStreetMap contributors; (c) how-old-is-this.house, 2024; ODbL 1.0")
 	w.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+}
+
+func mapCityAttribution(w http.ResponseWriter, city string) {
+	if city == "bangkok" {
+		w.Header().Set("X-Data-Attribution", "(c) OpenStreetMap contributors; ODbL 1.0; landmark sources per fact")
+		w.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+		return
+	}
+	mapAttribution(w)
 }

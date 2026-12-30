@@ -23,6 +23,7 @@ type Fact = houses.ResearchFact
 type Detail struct {
 	ID                       string          `json:"id"`
 	City                     string          `json:"city"`
+	DistrictID               string          `json:"district_id,omitempty"`
 	Status                   string          `json:"status"`
 	Stage                    string          `json:"stage,omitempty"`
 	PhotoStatus              string          `json:"photo_status,omitempty"`
@@ -44,6 +45,7 @@ type Detail struct {
 	SiteStatus               string          `json:"site_status,omitempty"`
 	SiteStage                string          `json:"site_stage,omitempty"`
 	SiteReason               string          `json:"site_reason,omitempty"`
+	SiteScope                string          `json:"site_scope,omitempty"`
 	SiteInfo                 map[string]Fact `json:"site_info,omitempty"`
 	ManagedSiteAvailable     bool            `json:"managed_site_available,omitempty"`
 	ResearchAccuracy         string          `json:"research_accuracy,omitempty"`
@@ -262,7 +264,7 @@ func (r *Research) read(city, id string) record {
 func (r *Research) readKey(k string) record { r.mu.Lock(); defer r.mu.Unlock(); return r.db.Records[k] }
 func genericManagedName(name string) bool {
 	s := searchKey(name)
-	if s == "" {
+	if s == "" || anonymousOSMName(s) {
 		return true
 	}
 	switch s {
@@ -280,6 +282,9 @@ func distinctiveManagedAddress(a, local string) bool {
 	return strings.ContainsAny(a, "0123456789") && len(strings.Fields(a)) >= 3 && (strings.TrimSpace(local) != "" || strings.Contains(strings.ToLower(a), "samui") || strings.Contains(a, "สมุย"))
 }
 func (m *Map) managedAnchor(city, id string) (*OSMIdentity, bool) {
+	if city != "samui" {
+		return nil, false
+	}
 	x, ok := m.OSMIdentity(city, id)
 	if !ok || x.Name == "" && x.Address == "" {
 		return nil, false
@@ -303,8 +308,25 @@ func (m *Map) validBuildingAnchor(city, id, sourceID string, version int) bool {
 	x, ok := m.managedAnchor(city, id)
 	return ok && x.Scope == "building" && x.SourceID == sourceID && x.SourceVersion == version
 }
-func (m *Map) Detail(city, id string) (Detail, bool)         { return m.detailWithSite(city, id, false) }
-func (m *Map) EnrichedDetail(city, id string) (Detail, bool) { return m.detailWithSite(city, id, true) }
+func (m *Map) Detail(city, id string) (Detail, bool) {
+	if d := m.metro[city]; d != nil {
+		f, ok := d.byID(id)
+		if !ok {
+			return Detail{}, false
+		}
+		return metroDetail(city, f, d.manifest.Snapshot), true
+	}
+	if MetroCity(city) {
+		return Detail{}, false
+	}
+	return m.detailWithSite(city, id, false)
+}
+func (m *Map) EnrichedDetail(city, id string) (Detail, bool) {
+	if MetroCity(city) {
+		return m.Detail(city, id)
+	}
+	return m.detailWithSite(city, id, true)
+}
 func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	d, ok := m.detailBuilding(city, id)
 	if !ok {
@@ -465,7 +487,7 @@ func (m *Map) uniqueFeature(f *Feature) bool {
 	if m.samuiSearch == nil {
 		return false
 	}
-	name, address := strings.TrimSpace(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
+	name, address := samuiSearchName(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
 	label := name
 	if name != "" && address != "" && searchKey(name) != searchKey(address) {
 		label = name + " — " + address
@@ -589,6 +611,14 @@ func (m *Map) StartAlgorithm(ctx context.Context, city, id, user string, owner b
 	return m.StartAlgorithmAccuracy(ctx, city, id, user, owner, algorithm, "")
 }
 func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, owner bool, algorithm, accuracy string) (Detail, int, error) {
+	if MetroCity(city) {
+		d, ok := m.Detail(city, id)
+		if !ok {
+			return d, 404, nil
+		}
+		d.Reason = "city_research_not_enabled"
+		return d, 503, nil
+	}
 	d, ok := m.detailBuilding(city, id)
 	if !ok {
 		return d, 404, nil
@@ -629,6 +659,13 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 	}
 	site := anchor != nil && anchor.Scope == "site"
 	reqName, reqAddress := d.Name, d.Address
+	if d.City == "samui" && anonymousOSMName(reqName) {
+		reqName = ""
+		if anchor == nil && !distinctiveManagedAddress(reqAddress, "") {
+			d.Reason = "unidentified_building"
+			return d, 200, nil
+		}
+	}
 	if anchor != nil {
 		if site || reqName == "" {
 			reqName = anchor.Name
@@ -1051,6 +1088,9 @@ func (m *Map) Photo(id string) (*houses.Photo, bool) {
 // HouseFeed is a bounded, deterministic read-only list of previously verified
 // cards. A feature with only OSM metadata or a failed lookup is not a result.
 func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *int) {
+	if MetroCity(city) {
+		return m.metroFeed(city, offset, limit)
+	}
 	found := make([]houses.House, 0)
 	if city != "samui" || m.research == nil {
 		return found, 0, nil

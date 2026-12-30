@@ -151,7 +151,7 @@ func TestOSMActualSnapshot(t *testing.T) {
 		}
 	}
 	t.Logf("actual %d buildings, results %d, accepted formerly unnamed %d, reasons %v, accepted categories %v", len(m.indexes["samui"].features), len(m.osm.results), acceptedUnnamed, count, byCategory)
-	if len(m.indexes["samui"].features) != 9463 || acceptedUnnamed != 263 || count["unique_public_poi_inside"] != 268 || count["ambiguous_poi"] != 103 || count["name_conflict"] != 4 || count["private_or_residential"] != 4 || count["explicit_named_public_footprint"] != 19 {
+	if len(m.indexes["samui"].features) != 9463 || acceptedUnnamed != 262 || count["unique_public_poi_inside"] != 267 || count["anonymous_building_label"] != 3 || count["ambiguous_poi"] != 103 || count["name_conflict"] != 4 || count["private_or_residential"] != 4 || count["explicit_named_public_footprint"] != 17 {
 		t.Fatal(count)
 	}
 }
@@ -330,8 +330,8 @@ func TestManagedRejectsGenericOSMLabels(t *testing.T) {
 		x.Name = label
 		x.Address = ""
 		m.osm.results[id] = x
-		if _, ok := m.OSMIdentity("samui", id); !ok {
-			t.Fatal("display should retain accepted label")
+		if _, ok := m.OSMIdentity("samui", id); ok == anonymousOSMName(label) {
+			t.Fatal("anonymous labels must not be published as accepted names; ordinary source categories unchanged", label)
 		}
 		if _, ok := m.managedAnchor("samui", id); ok {
 			t.Fatal("unsafe generic label", label)
@@ -342,9 +342,15 @@ func TestManagedRejectsGenericOSMLabels(t *testing.T) {
 	x.Address = "124/119 Lamai Beach"
 	x.Locality = "Maret"
 	m.osm.results[id] = x
-	if _, ok := m.managedAnchor("samui", id); !ok {
-		t.Fatal("distinctive address not accepted")
+	if _, ok := m.managedAnchor("samui", id); ok {
+		t.Fatal("address of anonymous POI is not a verified public site identity")
 	}
+	x.Name = "Hotel"
+	m.osm.results[id] = x
+	if _, ok := m.managedAnchor("samui", id); !ok {
+		t.Fatal("distinctive address not accepted for a generic public category")
+	}
+
 	x.Name = "วัด"
 	x.Address = ""
 	x.Locality = ""
@@ -453,5 +459,94 @@ func TestManagedPilotDurableDistinctReservations(t *testing.T) {
 	}
 	if classic.Load() != 1 || paid.Load() != 1 {
 		t.Fatal(classic.Load(), paid.Load())
+	}
+}
+
+func TestOSMAnonymousNamePrecision(t *testing.T) {
+	for _, name := range []string{"A", "B", "a", "B.", "1", "99", "１２３", "#12", "A1", "B-2", "01A", "Building A", "Block C", "Unit 34", "Villa 12", "อาคาร A", "ตึก ก", "ห้อง 2", "A/B", "---"} {
+		if publicOSMName(name) {
+			t.Errorf("accepted anonymous label %q", name)
+		}
+	}
+	for _, name := range []string{"J&Ariya Hotel", "J&Ariya", "KFC", "Wat Lamai", "วัดศิลางู", "Fai", "4U Resort", "Samui Beach Resort", "The Sea Koh Samui"} {
+		if !publicOSMName(name) {
+			t.Errorf("rejected real name %q", name)
+		}
+	}
+	if got := publicOSMAliases([]string{"A", "B-2", "J&Ariya"}); len(got) != 1 || got[0] != "J&Ariya" {
+		t.Fatal(got)
+	}
+}
+func TestOSMActualAnonymousLabelsNotSearchableOrResearchable(t *testing.T) {
+	dir := filepath.Join("..", "..", "map-data")
+	m, err := Load(dir, nil, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if err = m.EnableOSMEnrichment(dir); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	if e := m.EnableFullResearch(t.TempDir(), 10, 3, func(context.Context, ResearchRequest, func(string)) (ResearchResult, error) {
+		calls.Add(1)
+		return ResearchResult{}, nil
+	}); e != nil {
+		t.Fatal(e)
+	}
+	m.EnableManagedRetrieval(true)
+	for id, name := range map[string]string{"samui-osm-way-1356858371": "B", "samui-osm-way-1356858372": "A"} {
+		f, ok := m.Feature("samui", id)
+		if !ok || f.Properties.Name != name || f.Geometry.Type == "Point" {
+			t.Fatal("original footprint/label lost", f)
+		}
+		d, ok := m.OSMDetail("samui", id)
+		if !ok || d.Decision != "rejected" || d.Reason != "anonymous_building_label" || d.Name != "" || d.BuildingType != "hotel" || d.Purpose != "building:hotel" {
+			t.Fatal(d)
+		}
+		if _, ok = m.OSMIdentity("samui", id); ok {
+			t.Fatal("anonymous label returned as identity")
+		}
+		if _, ok = m.Lookup("samui", name); ok {
+			t.Fatal("anonymous canonical search resolves")
+		}
+		for _, s := range m.Suggest("samui", name) {
+			if s.FeatureID == id {
+				t.Fatal("anonymous suggestion", s)
+			}
+		}
+		for _, algorithm := range []string{"classic", "managed"} {
+			got, code, e := m.StartAlgorithmAccuracy(context.Background(), "samui", id, "owner", true, algorithm, "")
+			if code != 200 || e != nil || got.Reason != "unidentified_building" || calls.Load() != 0 {
+				t.Fatal(got, code, e, calls.Load())
+			}
+		}
+		if m.research.db.PilotReservations[key("samui", id)] {
+			t.Fatal("paid reservation for anonymous label")
+		}
+	}
+}
+
+func TestAnonymousFootprintDoesNotEraseDistinctPublicPOIOrAddress(t *testing.T) {
+	m, dir := osmFixture(t)
+	id := "samui-osm-way-1"
+	f, _ := m.Feature("samui", id)
+	f.Properties.Name = "A"
+	f.Properties.Address = "12 Shore Road Koh Samui"
+	m.samuiSearch = buildSearch(m.indexes["samui"])
+	if _, ok := m.Lookup("samui", "A"); ok {
+		t.Fatal("anonymous name searchable")
+	}
+	if d, ok := m.Lookup("samui", f.Properties.Address); !ok || d.ID != id {
+		t.Fatal(d, ok)
+	}
+	// Fixture POI has no conflicting numbered address and is independently
+	// named, so it is still a site-only anchor, not the name of the footprint.
+	if err := m.EnableOSMEnrichment(dir); err != nil {
+		t.Fatal(err)
+	}
+	x, ok := m.OSMIdentity("samui", id)
+	if !ok || x.Name != "Island Coffee" || x.Scope != "site" || f.Properties.Name != "A" {
+		t.Fatal(x, ok, f.Properties)
 	}
 }

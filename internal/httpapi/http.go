@@ -116,13 +116,17 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 					writeError(writer, 400, "unsupported city")
 					return
 				}
+				if citymap.MetroCity(city) && (len(maps) == 0 || maps[0] == nil || !maps[0].CityAvailable(city)) {
+					writeError(writer, 404, "city unavailable")
+					return
+				}
 				if request.Method == http.MethodGet || request.Method == http.MethodHead {
 					if request.URL.Path == "/v1/suggest" {
 						suggestions := []citymap.SearchSuggestion{}
 						if len(maps) > 0 && maps[0] != nil {
 							suggestions = maps[0].Suggest(city, request.URL.Query().Get("q"))
 						}
-						mapAttribution(writer)
+						mapCityAttribution(writer, city)
 						writer.Header().Set("Cache-Control", "public, max-age=3600")
 						writeJSON(writer, 200, map[string]any{"suggestions": suggestions})
 						return
@@ -134,7 +138,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 						}
 						if len(maps) > 0 && maps[0] != nil {
 							if d, ok := maps[0].Lookup(city, request.URL.Query().Get("address")); ok {
-								mapAttribution(writer)
+								mapCityAttribution(writer, city)
 								writer.Header().Set("Cache-Control", "no-store")
 								if h, ok := d.House.(houses.House); ok {
 									writeJSON(writer, 200, describe(illustrator, purposes, h))

@@ -429,3 +429,90 @@ func TestResearchTraceOwnerOnly(t *testing.T) {
 	}
 
 }
+
+func TestMetropolisAPIReadOnlyAndDisabled(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "msk.geojson")
+	if e := os.WriteFile(input, []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"msk-osm-way-1","geometry":{"type":"Point","coordinates":[37.6,55.75]},"properties":{"name":"Metro Fixture","address":"Test Street 1","source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/way/1"}}]}`), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := citymap.BuildMetroPack(citymap.PackBuildOptions{City: "msk", Input: input, OutputDir: dir, Snapshot: "2026-12-26T00:00:00Z"}); e != nil {
+		t.Fatal(e)
+	}
+	m, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	app := New(nil, nil, nil, nil, "", nil, m)
+	if r := request(app, "GET", "/v1/cities", ""); r.Code != 200 || strings.Contains(r.Body.String(), `"id":"msk"`) {
+		t.Fatal(r.Code, r.Body)
+	}
+	if r := request(app, "GET", "/v1/suggest?city=msk&q=Metro", ""); r.Code != 404 {
+		t.Fatal(r.Code, r.Body)
+	}
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	for _, tc := range []struct{ path, want string }{
+		{"/v1/cities", `"research_enabled":false`},
+		{"/v1/map/features?city=msk&bbox=37.59,55.74,37.61,55.76&zoom=17", "msk-osm-way-1"},
+		{"/v1/feature/msk-osm-way-1?city=msk", `"confidence":"source_reported"`},
+		{"/v1/house?city=msk&address=Test+Street+1", `"r_name":"Metro Fixture"`},
+		{"/v1/suggest?city=msk&q=Metro", "msk-osm-way-1"},
+		{"/v1/city/houses?city=msk", `"houses":[]`},
+	} {
+		r := request(app, "GET", tc.path, "")
+		if r.Code != 200 || !strings.Contains(r.Body.String(), tc.want) || strings.Contains(r.Body.String(), `"purpose_url":`) || strings.Contains(r.Body.String(), `"illustration":`) {
+			t.Fatal(tc, r.Code, r.Body)
+		}
+	}
+	if r := request(app, "GET", "/v1/feature/msk-osm-way-1?city=bangkok", ""); r.Code != 404 {
+		t.Fatal(r.Code, r.Body)
+	}
+	if r := request(app, "POST", "/v1/feature/msk-osm-way-1/research?city=msk", ""); r.Code != 401 {
+		t.Fatal(r.Code, r.Body)
+	}
+}
+
+func TestActualMetroHTTPPack(t *testing.T) {
+	dir := os.Getenv("METRO_REAL_PACK_DIR")
+	if dir == "" {
+		t.Skip("actual pack not provided")
+	}
+	m, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	app := New(nil, nil, nil, nil, "", nil, m)
+	for _, tc := range []struct{ path, want string }{
+		{"/v1/cities", `"building_count":20803`},
+		{"/v1/map/features?city=bangkok&bbox=100.51,13.716,100.53,13.735&zoom=17", "bangkok-osm-"},
+		{"/v1/feature/bangkok-osm-way-231293478?city=bangkok", "1935–1939"},
+		{"/v1/house?city=bangkok&address=Grand+Postal+Building", `"confidence":"source_reported"`},
+		{"/v1/suggest?city=bangkok&q=Grand+Postal", "bangkok-osm-way-231293478"},
+		{"/v1/city/houses?city=bangkok", `"total":6`},
+		{"/v1/osm/search?city=bangkok&q=coffee", `"scope":"site"`},
+	} {
+		r := request(app, "GET", tc.path, "")
+		if r.Code != 200 || !strings.Contains(r.Body.String(), tc.want) || strings.Contains(r.Body.String(), `"purpose_url":`) || strings.Contains(r.Body.String(), `"illustration":`) {
+			t.Fatal(tc, r.Code, r.Body)
+		}
+	}
+	if m.CityAvailable("msk") {
+		for _, tc := range []struct{ path, want string }{
+			{"/v1/cities", `"building_count":290204`},
+			{"/v1/map/features?city=msk&bbox=37.60,55.74,37.63,55.76&zoom=17", "msk-osm-"},
+			{"/v1/city/houses?city=msk", `"confidence":"source_reported"`},
+		} {
+			r := request(app, "GET", tc.path, "")
+			if r.Code != 200 || !strings.Contains(r.Body.String(), tc.want) || strings.Contains(r.Body.String(), `"purpose_url":`) || strings.Contains(r.Body.String(), `"illustration":`) {
+				t.Fatal(tc, r.Code, r.Body)
+			}
+		}
+	}
+}
