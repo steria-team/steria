@@ -74,6 +74,83 @@ func sameName(target, actual string) bool {
 	}
 	return false
 }
+
+// A narrow lodging listing suffix is a notice, not part of the map name.
+var numberedLodgingAddress = regexp.MustCompile(`^[0-9]{1,4}(?:/[0-9]{1,4})?\s`)
+var lodgingNotice = regexp.MustCompile(`^(?:[1-9][0-9]? floors? )?(?:no elevator|no lift)(?: [0-9]{1,2} ?(?:am|pm) [0-9]{1,2} ?(?:am|pm))?$`)
+
+func lodgingIdentity(target, actual string) bool {
+	t, a := normalizeEvidence(target), normalizeEvidence(actual)
+	if genericIdentity(t) || !phraseContains(t, "hotel") || !strings.HasPrefix(a, t+" ") {
+		return false
+	}
+	return lodgingNotice.MatchString(strings.TrimPrefix(a, t+" "))
+}
+
+// The provider's declared source metadata can support an uncertain lodging
+// match when its excerpt omits the location. Require a named hotel, a
+// numbered Samui address and independently cited source; never infer a city.
+func lodgingLocation(city, name, address string, f proposedFact) bool {
+	if city != "samui" || !phraseContains(normalizeEvidence(name), "hotel") || genericIdentity(normalizeEvidence(name)) ||
+		f.MatchedName == "" || !sameName(name, f.MatchedName) && !lodgingIdentity(name, f.MatchedName) ||
+		!cityMention(city, f.MatchedCity) || !cityMention(city, f.MatchedAddress) ||
+		!numberedLodgingAddress.MatchString(strings.TrimSpace(f.MatchedAddress)) ||
+		address != "" && !addressEqual(address, f.MatchedAddress) {
+		return false
+	}
+	for _, suffix := range []string{"annex", "branch", "phase", "roadside", "beachfront", "restaurant", "apartments"} {
+		if !phraseContains(normalizeEvidence(name), suffix) && phraseContains(normalizeEvidence(f.Excerpt), normalizeEvidence(name)+" "+suffix) {
+			return false
+		}
+	}
+	for _, bad := range []string{"bangkok", "phuket", "pattaya", "chiang mai", "krabi", "koh phangan", "ko phangan", "koh tao", "ko tao", "бангкок", "пхукет", "паттайя"} {
+		if phraseContains(normalizeEvidence(f.MatchedCity+" "+f.MatchedAddress+" "+f.Excerpt), bad) {
+			return false
+		}
+	}
+	return true
+}
+func canonicalListingSlug(name, target string) bool {
+	u, err := url.Parse(target)
+	if err != nil || !(u.Hostname() == "booking.com" || strings.HasSuffix(u.Hostname(), ".booking.com")) || !strings.HasPrefix(u.Path, "/hotel/") {
+		return false
+	}
+	pieces := strings.Split(strings.TrimSuffix(u.Path, "/"), "/")
+	if len(pieces) != 4 || pieces[2] != "th" {
+		return false
+	}
+	slug, ok := strings.CutSuffix(pieces[3], ".html")
+	if !ok {
+		return false
+	}
+	// Booking localizes a canonical listing with a language suffix.
+	if stem, locale, localized := strings.Cut(slug, "."); localized {
+		switch locale {
+		case "en-gb", "en-us", "ru", "th", "en":
+			slug = stem
+		default:
+			return false
+		}
+	}
+	return normalizeEvidence(slug) == normalizeEvidence(name)
+}
+func explicitHotelPurpose(name, value, excerpt string) bool {
+	v, e, n := normalizeEvidence(value), normalizeEvidence(excerpt), normalizeEvidence(name)
+	if !(v == "hotel" || strings.HasPrefix(v, "hotel offering accommodation") || strings.HasPrefix(v, "hotel providing accommodation") || strings.HasPrefix(v, "hotel with guest rooms") || strings.HasPrefix(v, "hotel accommodation")) || !nameAppears(name, e) {
+		return false
+	}
+	// The category must describe the selected property, not facilities or
+	// a nearby hotel. Do not classify amenities in isolation.
+	if phraseContains(v, "near hotel") || phraseContains(v, "hotel amenities") || phraseContains(v, "hotel restaurant") {
+		return false
+	}
+	for _, phrase := range []string{"guestrooms at " + n, "guest rooms at " + n, "rooms at " + n, n + " offers accommodation", n + " offers rooms", n + " provides accommodation", n + " is a hotel"} {
+		if phraseContains(e, phrase) {
+			return true
+		}
+	}
+	return false
+}
 func nameAppears(target, evidence string) bool {
 	for _, alias := range aliasList(target) {
 		if !genericIdentity(alias) && utf8.RuneCountInString(alias) >= 5 && phraseContains(evidence, alias) {
@@ -124,13 +201,13 @@ func declaredIdentityMatches(city, name, address string, f proposedFact) bool {
 	if f.MatchedCity != "" && !cityMention(city, f.MatchedCity) {
 		return false
 	}
-	if name != "" && f.MatchedName != "" && !sameName(name, f.MatchedName) {
+	if name != "" && f.MatchedName != "" && !sameName(name, f.MatchedName) && !(lodgingLocation(city, name, address, f) && lodgingIdentity(name, f.MatchedName)) {
 		return false
 	}
 	if address != "" && f.MatchedAddress != "" && !addressEqual(address, f.MatchedAddress) {
 		return false
 	}
-	if f.Field == "name" && f.MatchedName != "" && !sameName(f.Value, f.MatchedName) {
+	if f.Field == "name" && f.MatchedName != "" && !sameName(f.Value, f.MatchedName) && !(lodgingLocation(city, name, address, f) && sameName(name, f.Value) && lodgingIdentity(name, f.MatchedName)) {
 		return false
 	}
 	return true
@@ -241,7 +318,9 @@ func relaxedEvidenceReason(city, name, address string, f proposedFact, page stri
 			return "source_identity_mismatch"
 		}
 	} else if !cityMention(city, f.Excerpt) {
-		return "missing_city_evidence"
+		if !lodgingLocation(city, name, address, f) || restricted && !canonicalListingSlug(name, f.URL) || f.Field != "name" && !(f.Field == "purpose" && explicitHotelPurpose(name, f.Value, f.Excerpt)) {
+			return "missing_city_evidence"
+		}
 	}
 	if name != "" && !nameAppears(name, evidence) {
 		return "identity_mismatch"

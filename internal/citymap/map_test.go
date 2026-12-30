@@ -314,6 +314,15 @@ func TestLegacyNegativeOneRefreshPersistsAcrossRestart(t *testing.T) {
 		}
 	}
 	wait(m, "not_found")
+	// Model a 0.16.2 policy-2 negative, not just the oldest unversioned cache.
+	m.research.mu.Lock()
+	prior := m.research.db.Records[key("samui", id)]
+	prior.AlgorithmVersion = 2
+	m.research.db.Records[key("samui", id)] = prior
+	if err := m.research.save(); err != nil {
+		t.Fatal(err)
+	}
+	m.research.mu.Unlock()
 	m = loadFixture(t)
 	gate := make(chan struct{})
 	var calls atomic.Int32

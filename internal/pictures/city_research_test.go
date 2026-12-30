@@ -3,6 +3,7 @@ package pictures
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/steria-team/steria/internal/citymap"
 	"net/url"
 	"os"
@@ -259,5 +260,85 @@ func TestResearchTraceRecordsRealFactAndPhotoDecisions(t *testing.T) {
 	run, ok := m.TraceDetail("samui", "samui-osm-way-1", id)
 	if !ok || len(run.Facts) != 3 || run.Facts[0].Decision != "verified" || run.Facts[1].Reason != "opening_not_construction" || run.Facts[2].Reason != "uncited_source" || len(run.Photos) != 2 || run.Photos[0].Reason != "not_a_single_file" || run.Photos[1].Reason != "unsupported_media" || len(run.SavedFacts) != 1 {
 		t.Fatal(run, ok)
+	}
+}
+
+func TestBonnyHotelActualListingAndPurpose(t *testing.T) {
+	const booking = "https://www.booking.com/hotel/th/bonny-hotel.html"
+	const ohotel = "https://bonny4floors.ohotel.com/"
+	nameFact := proposedFact{Field: "name", Value: "Bonny Hotel 4 Floors No Elevator 8AM-9PM", URL: booking, Excerpt: "Bonny Hotel 4 Floors No Elevator 8AM-9PM is just 3 minutes’ walk from Lamai Beach and the restaurants and bars in Lamai’s town centre.", MatchedName: "Bonny Hotel 4 Floors No Elevator 8AM-9PM", MatchedAddress: "124/119 Lamai Beach, Maret, Koh Samui, 84310 Lamai, Thailand", MatchedCity: "Koh Samui"}
+	purpose := proposedFact{Field: "purpose", Value: "Hotel offering accommodation with amenities including Wi-Fi, air conditioning, cable TV, mini-fridge, and private bathrooms with hot showers", URL: ohotel, Excerpt: "Guestrooms at Bonny Hotel provide essential amenities including cable TV, mini-fridge, and private bathrooms with hot showers. Some rooms also offer garden views and additional space for up to three persons.", MatchedName: "Bonny Hotel", MatchedAddress: "124/119 M.3 T.Maret, Lamai Beach (Koh Samui), 84310", MatchedCity: "Koh Samui"}
+	check := func(facts []proposedFact, address string, page string) map[string]citymap.Fact {
+		t.Helper()
+		raw, _ := json.Marshal(map[string]any{"facts": facts})
+		got, err := verifyFeatureFactsMode(context.Background(), "samui", "Bonny hotel", address, string(raw), []string{booking, ohotel, "https://www.booking.com/hotel/th/bonny-hotel-annex.html"}, func(_ context.Context, u string) (string, error) {
+			if u == booking {
+				t.Fatal("restricted listing was fetched")
+			}
+			if page == "" {
+				return "", fmt.Errorf("unavailable")
+			}
+			return page, nil
+		}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	got := check([]proposedFact{nameFact, purpose}, "", "")
+	if got["name"].Value != "Bonny hotel" || got["name"].IsVerified() || got["purpose"].Value != "Hotel" || got["purpose"].IsVerified() {
+		t.Fatal(got)
+	}
+	if got := check([]proposedFact{purpose}, "", "Bonny Hotel Phuket "+purpose.Excerpt); len(got) != 0 {
+		t.Fatal(got)
+	}
+	got = check([]proposedFact{purpose}, "", "Koh Samui "+purpose.Excerpt)
+	if got["purpose"].Value != "Hotel" || !got["purpose"].IsVerified() {
+		t.Fatal(got)
+	}
+	for _, tc := range []struct {
+		name    string
+		f       proposedFact
+		address string
+	}{
+		{"wrong city", func() proposedFact { f := nameFact; f.MatchedCity = "Phuket"; return f }(), ""},
+		{"wrong address", nameFact, "125/119 Lamai Beach, Maret"},
+		{"near name", func() proposedFact {
+			f := nameFact
+			f.MatchedName = "Bonny Hotel Annex"
+			f.Value = f.MatchedName
+			return f
+		}(), ""},
+		{"wrong slug", func() proposedFact {
+			f := nameFact
+			f.URL = "https://www.booking.com/hotel/th/bonny-hotel-annex.html"
+			return f
+		}(), ""},
+		{"unrecognized suffix", func() proposedFact {
+			f := nameFact
+			f.MatchedName = "Bonny Hotel Restaurant"
+			f.Value = f.MatchedName
+			return f
+		}(), ""},
+		{"amenities alone", func() proposedFact { f := purpose; f.Excerpt = "Wi-Fi and mini-fridge near Bonny Hotel."; return f }(), ""},
+		{"restaurant in hotel", func() proposedFact { f := purpose; f.Value = "Restaurant in Bonny Hotel"; return f }(), ""},
+		{"annex excerpt", func() proposedFact {
+			f := purpose
+			f.Excerpt = "Guestrooms at Bonny Hotel Annex provide accommodation in Koh Samui."
+			return f
+		}(), ""},
+		{"near hotel", func() proposedFact {
+			f := purpose
+			f.Excerpt = "Guestrooms near Bonny Hotel feature air conditioning."
+			return f
+		}(), ""},
+		{"other object", func() proposedFact { f := purpose; f.MatchedName = "Bonny Hotel Annex"; return f }(), ""},
+		{"postal code only", func() proposedFact { f := purpose; f.MatchedAddress = "84310 Koh Samui"; return f }(), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := check([]proposedFact{tc.f}, tc.address, ""); len(got) != 0 {
+				t.Fatal(got)
+			}
+		})
 	}
 }
