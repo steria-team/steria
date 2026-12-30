@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -56,4 +57,38 @@ func point(query url.Values) (*houses.Point, error) {
 
 func writeError(writer http.ResponseWriter, status int, text string) {
 	writeJSON(writer, status, map[string]any{"message": map[string]string{"Error": text}})
+}
+
+func cityNearby(m *citymap.Map, illustrator Illustrator, purposes Purposes) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		query := request.URL.Query()
+		city, id := query.Get("city"), query.Get("feature_id")
+		origin, err := point(query)
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+		if id == "" && origin == nil {
+			writeError(writer, http.StatusBadRequest, "feature_id or lat and lon required")
+			return
+		}
+		result, err := m.Nearby(city, id, origin)
+		if err != nil {
+			status := http.StatusNotFound
+			if errors.Is(err, citymap.ErrNearbyBusy) {
+				status = http.StatusServiceUnavailable
+			}
+			writeError(writer, status, err.Error())
+			return
+		}
+		if id != "" {
+			result.House = describe(illustrator, purposes, result.House)
+		}
+		for i := range result.Nearby {
+			result.Nearby[i].House = describe(illustrator, purposes, result.Nearby[i].House)
+		}
+		mapCityAttribution(writer, city)
+		writer.Header().Set("Cache-Control", "no-store")
+		writeJSON(writer, http.StatusOK, result)
+	}
 }

@@ -1,0 +1,283 @@
+package citymap
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/steria-team/steria/internal/houses"
+)
+
+// Explicit photo requests use the same durable quota and worker pool as
+// research, but never mutate existing building facts or site research.
+func photoKey(city, id string) string { return "photo/" + key(city, id) }
+func licensedCity(city string) bool   { return city == "samui" || MetroCity(city) }
+
+func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
+	h, ok := d.House.(houses.House)
+	if !ok || !licensedCity(d.City) {
+		return ResearchRequest{}, "photo_search_disabled"
+	}
+	f, ok := m.Feature(d.City, d.ID)
+	if !ok {
+		return ResearchRequest{}, "unidentified_building"
+	}
+	name, address := strings.TrimSpace(d.Name), strings.TrimSpace(d.Address)
+	if MetroCity(d.City) {
+		name, address = strings.TrimSpace(h.Name), strings.TrimSpace(h.Address)
+	}
+	// A POI occupying a building is not necessarily the building itself.
+	// Do not borrow a site name or aliases into photo matching.
+	anchor, accepted := m.OSMIdentity(d.City, d.ID)
+	if accepted && anchor.Scope == "site" && searchKey(name) == searchKey(anchor.Name) {
+		name = ""
+	}
+	if genericManagedName(name) {
+		name = ""
+	}
+	if !strings.ContainsAny(address, "0123456789") {
+		address = ""
+	}
+	if accepted && anchor.Scope == "building" {
+		if name == "" && !genericManagedName(anchor.Name) {
+			name = anchor.Name
+		}
+		if address == "" && strings.ContainsAny(anchor.Address, "0123456789") {
+			address = anchor.Address
+		}
+	}
+	if name == "" && address == "" {
+		return ResearchRequest{}, "unidentified_building"
+	}
+	if d.City == "samui" && !m.uniqueFeature(f) && !(accepted && anchor.Scope == "building") {
+		return ResearchRequest{}, "ambiguous_building"
+	}
+	if MetroCity(d.City) {
+		// Only a unique canonical source label identifies a footprint; the
+		// separate site index cannot authorize an illustration.
+		unique := false
+		for _, label := range []string{name, address} {
+			if label == "" {
+				continue
+			}
+			if matched, ok := m.metro[d.City].lookup(label); ok && matched.ID == d.ID {
+				unique = true
+			}
+		}
+		if !unique {
+			return ResearchRequest{}, "ambiguous_building"
+		}
+	}
+	req := ResearchRequest{City: d.City, ID: d.ID, Name: name, Address: address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: true, ExplicitPhoto: true, Scope: "building"}
+	if accepted && anchor.Scope == "building" {
+		req.RetrievalIdentity = &RetrievalIdentity{Name: anchor.Name, Address: anchor.Address, Locality: anchor.Locality, Scope: "building", Aliases: anchor.Aliases}
+	}
+	return req, ""
+}
+
+func photoIdentityFingerprint(req ResearchRequest) string {
+	raw, _ := json.Marshal(req)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+func (m *Map) attachPhoto(d Detail) Detail {
+	if !licensedCity(d.City) {
+		return d
+	}
+	h, ok := d.House.(houses.House)
+	if !ok {
+		return d
+	}
+	available := false
+	d.PhotoSearchAvailable = &available
+	if m.research == nil || !m.research.photoBackfill {
+		return d
+	}
+	r := m.research
+	rec := r.readKey(photoKey(d.City, d.ID))
+	req, reason := m.photoIdentity(d)
+	if rec.Status != "researching" && rec.PhotoIdentity != "" && (reason != "" || rec.PhotoIdentity != photoIdentityFingerprint(req)) {
+		rec = record{}
+	}
+	if reason == "" && rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo) {
+		p := rec.Photo
+		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt}
+		d.PhotoStatus = "ready"
+		d.Sources = append(d.Sources, Source{URL: p.Page, Title: "Wikimedia Commons · " + p.License})
+		h.ResearchSources = d.Sources
+		d.House = h
+		return d
+	}
+	if h.Photo != nil {
+		return d
+	}
+	if rec.Status == "researching" {
+		d.PhotoStatus = "searching"
+		d.PhotoStage = rec.Stage
+		return d
+	}
+	if rec.Status != "" {
+		d.PhotoReason = rec.Reason
+		switch rec.Status {
+		case "failed", "partial":
+			d.PhotoStatus = "failed"
+		default:
+			d.PhotoStatus = "not_found"
+		}
+	}
+	if reason != "" {
+		d.PhotoReason = reason
+		return d
+	}
+	if d.PhotoStatus == "searching" {
+		return d
+	}
+	if rec.Status == "" || rec.Status == "failed" && r.now().Sub(rec.At) >= 10*time.Minute || rec.Status == "partial" && r.now().Sub(rec.At) >= 10*time.Minute || rec.Status == "not_found" && r.now().Sub(rec.At) >= 30*24*time.Hour {
+		available = true
+	}
+	return d
+}
+
+// StartPhoto is explicit, authenticated, globally and personally limited for
+// visitors, single-flight per building across text and photo research.
+func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error) {
+	d, ok := m.Detail(city, id)
+	if !ok {
+		return d, 404, nil
+	}
+	if user == "" {
+		return d, 401, nil
+	}
+	if !licensedCity(d.City) || m.research == nil || !m.research.photoBackfill {
+		d.PhotoReason = "photo_search_disabled"
+		return d, 503, nil
+	}
+	if d.PhotoStatus == "ready" || d.PhotoStatus == "searching" {
+		if d.PhotoStatus == "searching" {
+			return d, 202, nil
+		}
+		return d, 200, nil
+	}
+	if d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable {
+		return d, 200, nil
+	}
+	req, reason := m.photoIdentity(d)
+	if reason != "" {
+		d.PhotoReason = reason
+		return d, 200, nil
+	}
+	r := m.research
+	k := photoKey(city, id)
+	r.mu.Lock()
+	prior := r.db.Records[k]
+	fingerprint := photoIdentityFingerprint(req)
+	stale := prior.PhotoIdentity != "" && prior.PhotoIdentity != fingerprint
+	if prior.Status == "researching" {
+		r.mu.Unlock()
+		d, _ = m.Detail(city, id)
+		return d, 202, nil
+	}
+	now := r.now().UTC()
+	if !stale && (prior.Photo != nil || prior.Status == "not_found" && now.Sub(prior.At) < 30*24*time.Hour || (prior.Status == "failed" || prior.Status == "partial") && now.Sub(prior.At) < 10*time.Minute) {
+		r.mu.Unlock()
+		d, _ = m.Detail(city, id)
+		return d, 200, nil
+	}
+	if r.db.Records[key(city, id)].Status == "researching" || r.db.Records[siteKey(city, id)].Status == "researching" {
+		r.mu.Unlock()
+		d.PhotoReason = "busy"
+		return d, 429, nil
+	}
+	if r.db.Day != now.Format(time.DateOnly) {
+		r.db.Day = now.Format(time.DateOnly)
+		r.db.Total = 0
+		r.db.OwnerTotal = 0
+		r.db.Users = map[string]int{}
+	}
+	if !owner && (r.db.Total >= r.limit || r.db.Users[user] >= r.perUser) {
+		r.mu.Unlock()
+		d.PhotoReason = "daily_limit"
+		return d, 429, nil
+	}
+	if len(r.db.Records) >= 50000 && prior.Status == "" {
+		r.mu.Unlock()
+		d.PhotoReason = "catalog_limit"
+		return d, 503, nil
+	}
+	select {
+	case r.slots <- struct{}{}:
+	default:
+		r.mu.Unlock()
+		d.PhotoReason = "busy"
+		return d, 429, nil
+	}
+	r.db.Records[k] = record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint}
+	if owner {
+		r.db.OwnerTotal++
+	} else {
+		r.db.Total++
+		r.db.Users[user]++
+	}
+	if err := r.save(); err != nil {
+		if prior.Status == "" {
+			delete(r.db.Records, k)
+		} else {
+			r.db.Records[k] = prior
+		}
+		if owner {
+			r.db.OwnerTotal--
+		} else {
+			r.db.Total--
+			r.db.Users[user]--
+		}
+		<-r.slots
+		r.mu.Unlock()
+		return d, 500, err
+	}
+	r.mu.Unlock()
+	go r.runExplicitPhoto(k, req)
+	d, _ = m.Detail(city, id)
+	return d, 202, nil
+}
+
+func (r *Research) runExplicitPhoto(k string, req ResearchRequest) {
+	defer func() { <-r.slots }()
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	res, err := r.researcher(ctx, req, func(stage string) {
+		if stage == "photos" {
+			r.setStage(k, stage)
+		}
+	})
+	r.setStage(k, "saving")
+	now := r.now().UTC()
+	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req)}
+	if err != nil {
+		rec.Status = "failed"
+		rec.Stage = "failed"
+		rec.Reason = "photo_search_failed"
+	}
+	if err == nil && res.Photo != nil && validLicensedPhoto(res.Photo) && photoNear(req.Lat, req.Lon, res.Photo) {
+		rec.Status = "known"
+		rec.Reason = ""
+		rec.Photo = res.Photo
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.db.Records[k] = rec
+	if err := r.save(); err != nil {
+		r.db.Records[k] = record{Status: "failed", Stage: "failed", Reason: "storage_failed", At: now}
+		return
+	}
+	if rec.Photo != nil {
+		id := houses.House{CityID: req.City, FeatureID: req.ID}.ID()
+		if old, ok := r.photoIDs[id]; ok && old != key(req.City, req.ID) {
+			r.photoIDs[id] = ""
+		} else {
+			r.photoIDs[id] = key(req.City, req.ID)
+		}
+	}
+}

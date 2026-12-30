@@ -347,3 +347,11 @@ func (index *Index) EachMapPoint(visit func(*House)) {
 		}
 	}
 }
+
+// MapHouseID distinguishes map-scoped IDs from the legacy address hash.
+func MapHouseID(id string) bool {
+	return strings.HasPrefix(id, "samui-") || strings.HasPrefix(id, "msk-") || strings.HasPrefix(id, "bangkok-")
+}
+func (house House) RequiresLicensedPhoto() bool {
+	return house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok"
+}

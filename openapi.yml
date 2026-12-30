@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.18.2
+  version: 0.18.3
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -50,6 +50,7 @@ paths:
                         site_count: {type: integer}
                         research_enabled: {type: boolean}
                         illustration_enabled: {type: boolean}
+                        photo_search_enabled: {type: boolean}
 
   /v1/city/houses:
     get:
@@ -294,6 +295,35 @@ paths:
         '401':
           description: Требуется вход
 
+  /v1/feature/{id}/photo:
+    post:
+      summary: Явно найти лицензированное фото выбранного здания (без текстового AI)
+      description: Только авторизованный пользователь; поиск выполняется на сервере независимо от браузера, с общей квотой и сохранением результата. Географические и лицензионные ограничения не ослабляются.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: city
+          in: query
+          required: true
+          schema: {type: string, enum: [samui, msk, bangkok]}
+      responses:
+        '200':
+          description: Результат или уже сохранённое состояние
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MapDetail'}
+        '202':
+          description: Поиск выполняется; GET карточки показывает photo_status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MapDetail'}
+        '401': {description: Требуется вход}
+        '404': {description: Контур не найден}
+        '429': {description: Квота исчерпана или работники заняты}
+        '503': {description: Поиск фото недоступен}
+
   /v1/feature/{id}/research:
     post:
       summary: Явно запросить исследование здания или однократную бесплатную попытку поиска лицензированного фото
@@ -409,16 +439,27 @@ paths:
   /v1/house/nearby:
     get:
       summary: Найти здание и до пяти ближайших к нему
+      description: Без city или с spb сохраняется поиск по адресу. Самуи, Москва и Бангкок используют локальные контуры, максимум 3 км, без запуска исследований. feature_id задаёт точный центр; координаты без ID задают точку, а не определяют здание.
       parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+            enum: [spb, samui, msk, bangkok]
+        - name: feature_id
+          in: query
+          description: ID выбранного контура для samui, msk, bangkok; исключается из списка.
+          schema:
+            type: string
         - name: address
           in: query
-          required: true
+          required: false
           schema:
             type: string
           example: Невский 28
         - name: lat
           in: query
-          description: Уточняет, какое из зданий с этим адресом нужно; передаётся вместе с lon
+          description: Уточняет адрес в СПб; в других городах задаёт центр поиска без feature_id. Передаётся вместе с lon.
           schema:
             type: number
         - name: lon
@@ -436,6 +477,9 @@ paths:
                 properties:
                   house:
                     $ref: '#/components/schemas/House'
+                  truncated:
+                    type: boolean
+                    description: Лимит локального поиска достигнут; ближайшие не гарантированы.
                   nearby:
                     type: array
                     maxItems: 5
@@ -450,9 +494,11 @@ paths:
                               description: Расстояние между центрами зданий в метрах
                               example: 28
         '400':
-          description: Нет address, либо lat и lon заданы не вместе или не числами
+          description: Нет адреса (СПб) или ID/точки (другие города), неподдерживаемый город или неверные координаты
         '404':
-          description: Здание не найдено или адрес неоднозначный
+          description: Здание не найдено, адрес неоднозначный или данные города недоступны
+        '503':
+          description: Локальный индекс занят; повторите чтение позже
 
   /v1/architect:
     get:
@@ -905,6 +951,7 @@ paths:
                       required: [house_id, algorithm, edition, stage, category, status, first_at, last_at, count]
                       properties:
                         house_id: {type: string}
+                        city: {type: string, enum: [spb, samui, msk, bangkok]}
                         algorithm: {type: string, enum: [classic, beta]}
                         edition: {type: string}
                         stage: {type: string}
@@ -1332,7 +1379,10 @@ components:
         district_id: {type: string}
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
         stage: {type: string, enum: [identification, research, searching_web, reading_sources, extracting, checking_sources, photos, saving, done, failed]}
-        photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
+        photo_status: {type: string, enum: [not_tried, searching, not_found, ready, failed]}
+        photo_search_available: {type: boolean}
+        photo_stage: {type: string, enum: [photos, saving]}
+        photo_reason: {type: string}
         research_scope: {type: string, enum: [site, building]}
         building_status: {type: string}
         building_stage: {type: string}
