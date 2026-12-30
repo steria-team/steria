@@ -4,3 +4,6 @@
 !internal/
 !internal/**
 **/*_test.go
+
+!map-data/
+!map-data/**

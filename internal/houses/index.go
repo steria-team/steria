@@ -283,3 +283,13 @@ func (item *entry) preferredTo(other *entry) bool {
 	}
 	return item.house.Address < other.house.Address
 }
+
+// EachMapPoint visits immutable legacy records with coordinates. The callback
+// must not modify the record. This avoids copying the full dataset for a map.
+func (index *Index) EachMapPoint(visit func(*House)) {
+	for _, item := range index.byID {
+		if item.house.Lat != nil && item.house.Lon != nil {
+			visit(&item.house)
+		}
+	}
+}

@@ -1,0 +1,107 @@
+package pictures
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/steria-team/steria/internal/citymap"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestVerifiedCityFacts(t *testing.T) {
+	answer := `{"facts":[{"field":"architect","value":"Architect A","url":"https://example.org/confirmed","excerpt":"Hotel Example, 12 Main Street, originally designed by Architect A"},{"field":"years","value":"1900","url":"https://example.org/confirmed","excerpt":"Hotel Example, 12 Main Street, opened in 1900"},{"field":"style","value":"Gothic","url":"https://example.org/other","excerpt":"Hotel Example is Gothic"},{"field":"purpose","value":"School","url":"https://example.org/confirmed","excerpt":"Other Building is a School"}]}`
+	got, err := verifyFeatureFacts(context.Background(), "samui", "Hotel Example", "12 Main Street", answer, []string{"https://example.org/confirmed"}, func(context.Context, string) (string, error) {
+		return "<p>Koh Samui</p><p>Hotel Example, 12 Main Street, originally designed by Architect A</p><p>Hotel Example, 12 Main Street, opened in 1900</p><p>Other Building is a School</p>", nil
+	})
+	if err != nil || len(got) != 1 || got["architect"].Value != "Architect A" {
+		t.Fatal(got, err)
+	}
+}
+
+// Synthetic fixtures, not copies of external websites: verify that a model
+// cannot assign site dates or renovation architects to an anonymous pavilion,
+// or conflate the two same-name SALA resort phases.
+func TestSamuiScopeAndConstructionEvidence(t *testing.T) {
+	const airport = "https://www.bangkokair.com/eng/samui-international-airport"
+	const renovation = "https://www.d103group.com/experience/10/Samui-International--Airport-Revitalization-Project"
+	const beach = "https://www.onion.co.th/project/sala-samui-chaweng-beach-resort/"
+	const road = "https://www.onion.co.th/project/sala-samui-chaweng-beach-roadside/"
+	cases := []struct {
+		title, name, address, url, field, value, excerpt string
+		accept                                           bool
+	}{
+		{"anonymous nearby airport", "", "", airport, "years", "1989", "Samui International Airport opened in 1989", false},
+		{"site date is not construction", "Samui International Airport", "99 Airport Road", airport, "years", "1989", "Samui International Airport, 99 Airport Road, opened in 1989", false},
+		{"renovation architect", "Samui Airport Terminal", "99 Airport Road", renovation, "architect", "Design103", "Samui Airport Terminal, 99 Airport Road, revitalization project designed by Design103", false},
+		{"broad resort phase ambiguity", "SALA Samui Chaweng Beach Resort", "", beach, "architect", "Onion", "SALA Samui Chaweng Beach Resort originally designed by Onion", false},
+		{"wrong phase despite same address", "SALA Samui Chaweng Beach Resort beachfront", "99 Beach Road", road, "architect", "Onion", "SALA Samui Chaweng Beach Resort beachfront and roadside phase, 99 Beach Road, originally designed by Onion", false},
+		{"exact building construction", "Example North Pavilion", "25 Shore Road", "https://example.org/pavilion", "years", "2010", "Example North Pavilion, 25 Shore Road, constructed in 2010", true},
+		{"exact building original architect", "Example North Pavilion", "25 Shore Road", "https://example.org/pavilion", "architect", "Architect A", "Example North Pavilion, 25 Shore Road, originally designed by Architect A", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.title, func(t *testing.T) {
+			answer, _ := json.Marshal(map[string]any{"facts": []proposedFact{{Field: tc.field, Value: tc.value, URL: tc.url, Excerpt: tc.excerpt}}})
+			got, err := verifyFeatureFacts(context.Background(), "samui", tc.name, tc.address, string(answer), []string{tc.url}, func(context.Context, string) (string, error) { return "<p>Koh Samui</p><p>" + tc.excerpt + "</p>", nil })
+			if err != nil || (len(got) == 1) != tc.accept {
+				t.Fatal(got, err)
+			}
+			if tc.accept && (got[tc.field].Source.URL != tc.url || got[tc.field].CheckedAt == "") {
+				t.Fatal(got)
+			}
+		})
+	}
+}
+
+func TestVerifiedBuildingFactsPersist(t *testing.T) {
+	snapshotDir, catalogDir := t.TempDir(), t.TempDir()
+	snapshot := `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-21","geometry":{"type":"Polygon","coordinates":[[[99.99,9.5],[100.01,9.5],[100.01,9.52],[99.99,9.52],[99.99,9.5]]]},"properties":{"name":"Example North Pavilion","address":"25 Shore Road","source":"OpenStreetMap"}},{"type":"Feature","id":"samui-osm-way-22","geometry":{"type":"Polygon","coordinates":[[[99.99,9.5],[100.01,9.5],[100.01,9.52],[99.99,9.52],[99.99,9.5]]]},"properties":{"source":"OpenStreetMap"}}]}`
+	if err := os.WriteFile(filepath.Join(snapshotDir, "samui.geojson"), []byte(snapshot), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const source = "https://example.org/pavilion"
+	m, err := citymap.Load(snapshotDir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	fn := func(ctx context.Context, city, name, address string) (map[string]citymap.Fact, error) {
+		answer := `{"facts":[{"field":"architect","value":"Architect A","url":"https://example.org/pavilion","excerpt":"Example North Pavilion, 25 Shore Road, originally designed by Architect A"},{"field":"years","value":"1989","url":"https://example.org/pavilion","excerpt":"Example North Pavilion, 25 Shore Road, opened in 1989"}]}`
+		return verifyFeatureFacts(ctx, city, name, address, answer, []string{source}, func(context.Context, string) (string, error) {
+			return "Koh Samui. Example North Pavilion, 25 Shore Road, originally designed by Architect A. Example North Pavilion, 25 Shore Road, opened in 1989.", nil
+		})
+	}
+	if err := m.EnableResearch(catalogDir, 1, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	if d, code, err := m.Start(context.Background(), "samui", "samui-osm-way-22", "user"); err != nil || code != 200 || d.Reason != "unidentified_building" {
+		t.Fatal(d, code, err)
+	}
+	if d, code, err := m.Start(context.Background(), "samui", "samui-osm-way-21", "user"); err != nil || code != 202 {
+		t.Fatal(d, code, err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		d, _ := m.Detail("samui", "samui-osm-way-21")
+		if d.Status == "partial" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	reopened, err := citymap.Load(snapshotDir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if err := reopened.EnableResearch(catalogDir, 1, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := reopened.Detail("samui", "samui-osm-way-21")
+	if !ok || d.Status != "partial" || len(d.Info) != 1 || d.Info["architect"].Value != "Architect A" || d.Info["architect"].Source.URL != source || d.Info["architect"].CheckedAt == "" {
+		t.Fatal(d)
+	}
+}

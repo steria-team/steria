@@ -7,6 +7,12 @@ RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X github.com/steria-team/steria/internal/httpapi.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     -o /steria .
 RUN mkdir /pictures
+COPY map-data /map-data
+RUN set -e; if ls /map-data/spb.geojson.gz.part* >/dev/null 2>&1; then \
+      cat /map-data/spb.geojson.gz.part* > /map-data/spb.geojson.gz && \
+      rm /map-data/spb.geojson.gz.part*; \
+    fi; \
+    if [ -f /map-data/SHA256SUMS ]; then cd /map-data && sha256sum -c SHA256SUMS; fi
 
 FROM scratch
 # Needed to load photos over HTTPS.
@@ -14,6 +20,12 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /steria /steria
 # Mount a volume here to keep the drawings of houses between releases.
 COPY --from=build --chown=65532:65532 /pictures /pictures
+# Prepared OSM snapshots are read-only and distinct from the persistent volume.
+COPY --from=build /map-data /map-data
+ENV GOMEMLIMIT=300MiB
+ENV MAP_DATA_CACHE_DIR=/pictures/catalog
+ENV MAP_RESEARCH_DIR=/pictures/catalog
+ENV MAP_DATA_DIR=/map-data
 ENV PICTURES_DIR=/pictures
 USER 65532:65532
 EXPOSE 5000

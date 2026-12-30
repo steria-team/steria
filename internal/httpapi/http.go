@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -13,7 +14,7 @@ import (
 // have photos and what their names tell, and architects only have works. The
 // code of the owner allows to remove all drawings. Without visitors anyone can
 // start a drawing.
-func New(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service) http.Handler {
+func New(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("test"))
@@ -88,8 +89,54 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 	mux.HandleFunc("OPTIONS /v1/version", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /{$}", preflight("POST, OPTIONS"))
 
+	if len(maps) > 0 && maps[0] != nil {
+		addCityMap(mux, maps[0], illustrator, purposes, visitors)
+	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")
+		switch request.URL.Path {
+		case "/v1/house", "/v1/suggest", "/v1/house/nearby", "/v1/architect", "/v1/architect/biography":
+			city := request.URL.Query().Get("city")
+			if request.Method != http.MethodOptions && city != "" && city != "spb" {
+				if !citymap.ValidCity(city) {
+					writeError(writer, 400, "unsupported city")
+					return
+				}
+				if request.Method == http.MethodGet || request.Method == http.MethodHead {
+					if request.URL.Path == "/v1/suggest" {
+						suggestions := []citymap.SearchSuggestion{}
+						if len(maps) > 0 && maps[0] != nil {
+							suggestions = maps[0].Suggest(city, request.URL.Query().Get("q"))
+						}
+						mapAttribution(writer)
+						writer.Header().Set("Cache-Control", "public, max-age=3600")
+						writeJSON(writer, 200, map[string]any{"suggestions": suggestions})
+						return
+					}
+					if request.URL.Path == "/v1/house" {
+						if !request.URL.Query().Has("address") {
+							writeError(writer, 400, "address required")
+							return
+						}
+						if len(maps) > 0 && maps[0] != nil {
+							if d, ok := maps[0].Lookup(city, request.URL.Query().Get("address")); ok {
+								mapAttribution(writer)
+								writeJSON(writer, 200, struct {
+									houses.House
+									FeatureID string `json:"feature_id"`
+									CityID    string `json:"city_id"`
+								}{houses.House{Address: d.Address, Name: d.Name, Lat: &d.Lat, Lon: &d.Lon}, d.ID, d.City})
+								return
+							}
+						}
+						writeError(writer, 404, "no unique matching building in this city")
+						return
+					}
+				}
+				writeError(writer, 404, "legacy address or architect search is unavailable in this city")
+				return
+			}
+		}
 		mux.ServeHTTP(writer, request)
 	})
 }
