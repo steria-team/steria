@@ -131,3 +131,83 @@ func TestSamuiUnnamedAddressAndDiscoveryRestrictions(t *testing.T) {
 		}
 	}
 }
+
+func TestSamuiTwoTierProvenance(t *testing.T) {
+	const official = "https://official.example/hotel"
+	const listing = "https://www.booking.com/hotel/th/example.html"
+	for _, tc := range []struct {
+		name, address, field, value, excerpt, source, page, matchedName, matchedAddress, matchedCity string
+		cited                                                                                        bool
+		want                                                                                         string
+	}{
+		{"Example Hotel", "25 Shore Road", "years", "2010", "Example Hotel, 25 Shore Road, constructed in 2010", official, "Koh Samui. Example Hotel, 25 Shore Road, constructed in 2010", "", "", "", true, "verified"},
+		{"Example Hotel", "", "years", "2010", "Example Hotel on Koh Samui: original building was constructed in 2010", official, "", "", "", "Koh Samui", true, "ai_found"},
+		{"Example Hotel", "25 Shore Road", "purpose", "Hotel", "Example Hotel at 25 Shore Rd., Koh Samui is a hotel", official, "Koh Samui, Example Hotel, 25 Shore Road; property type hotel", "Example Hotel", "25 Shore Rd, Koh Samui", "Koh Samui", true, "ai_found"},
+		{"Example Hotel", "25 Shore Road", "purpose", "Hotel", "Example Hotel, 25 Shore Road, Koh Samui is a Hotel", listing, "", "", "", "Koh Samui", true, "ai_found"},
+		{"Example Hotel", "", "purpose", "Hotel", "Example Hotel, Koh Samui is a Hotel", official, "", "", "", "", false, ""},
+		{"Example Hotel", "25 Shore Road", "purpose", "Hotel", "Example Hotel, 26 Shore Road, Koh Samui is a Hotel", official, "", "Example Hotel", "26 Shore Road", "Koh Samui", true, ""},
+		{"Example Hotel", "", "purpose", "Hotel", "Example Hotel Annex in Koh Samui is a Hotel", official, "", "", "", "", true, ""},
+		{"Example Hotel", "", "years", "2010", "Example Hotel, Koh Samui opened in 2010", official, "", "", "", "", true, ""},
+		{"Example Hotel", "", "years", "2010", "Example Hotel, Koh Samui built in 1989 and opened in 2010", official, "", "", "", "", true, ""},
+		{"Example Hotel", "", "years", "2010", "Example Hotel, Koh Samui building constructed in 2010", official, "Example Hotel in Koh Samui was built in 2011", "", "", "", true, ""},
+		{"Example Hotel", "", "purpose", "Hotel", "Example Hotel in Koh Samui is a Hotel", official, "Example Hotel in Phuket, Thailand", "", "", "", true, ""},
+		{"", "", "purpose", "Hotel", "Example Hotel in Koh Samui is a Hotel", official, "", "", "", "", true, ""},
+		{"Example Hotel", "", "purpose", "Hotel", "Example Hotel in Koh Samui is a Hotel", official, "", "", "", "Phuket", true, ""},
+	} {
+		t.Run(tc.excerpt+" "+tc.want, func(t *testing.T) {
+			answer, _ := json.Marshal(map[string]any{"facts": []proposedFact{{Field: tc.field, Value: tc.value, URL: tc.source, Excerpt: tc.excerpt, MatchedName: tc.matchedName, MatchedAddress: tc.matchedAddress, MatchedCity: tc.matchedCity}}})
+			var citations []string
+			if tc.cited {
+				citations = []string{tc.source}
+			}
+			calls := 0
+			got, err := verifyFeatureFactsMode(context.Background(), "samui", tc.name, tc.address, string(answer), citations, func(context.Context, string) (string, error) {
+				calls++
+				return tc.page, nil
+			}, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fact, ok := got[tc.field]
+			if tc.want == "" {
+				if ok {
+					t.Fatal("unexpected fact", fact)
+				}
+			} else if !ok || fact.Confidence != tc.want || fact.Verified == nil || *fact.Verified != (tc.want == "verified") || fact.Source.URL != tc.source || fact.Evidence == "" || fact.CheckedAt == "" {
+				t.Fatal(got)
+			}
+			if tc.source == listing && calls != 0 {
+				t.Fatal("restricted website fetched")
+			}
+		})
+	}
+}
+
+func TestSamuiProvenanceConflicts(t *testing.T) {
+	strict := proposedFact{Field: "years", Value: "2010", URL: "https://official.example", Excerpt: "Example Hotel, 25 Shore Road, built in 2010"}
+	soft := proposedFact{Field: "years", Value: "2011", URL: "https://other.example", Excerpt: "Example Hotel, 25 Shore Rd., Koh Samui, built in 2011"}
+	soft2 := proposedFact{Field: "years", Value: "2012", URL: "https://third.example", Excerpt: "Example Hotel, 25 Shore Rd., Koh Samui, built in 2012"}
+	read := func(ctx context.Context, source string) (string, error) {
+		if source == strict.URL {
+			return "Koh Samui. " + strict.Excerpt, nil
+		}
+		return "", nil
+	}
+	for _, tc := range []struct {
+		facts []proposedFact
+		want  string
+	}{
+		{[]proposedFact{soft, strict}, "2010"},
+		{[]proposedFact{strict, soft}, "2010"},
+		{[]proposedFact{soft, soft2}, ""},
+	} {
+		answer, _ := json.Marshal(map[string]any{"facts": tc.facts})
+		got, err := verifyFeatureFactsMode(context.Background(), "samui", "Example Hotel", "25 Shore Road", string(answer), []string{strict.URL, soft.URL, soft2.URL}, read, true)
+		if err != nil || got["years"].Value != tc.want {
+			t.Fatal(got, err)
+		}
+		if tc.want != "" && !got["years"].IsVerified() {
+			t.Fatal("weaker claim replaced verified fact")
+		}
+	}
+}

@@ -25,10 +25,31 @@ type ResearchSource struct {
 	Title string `json:"title,omitempty"`
 }
 type ResearchFact struct {
-	Value     string         `json:"value"`
-	Source    ResearchSource `json:"source"`
-	CheckedAt string         `json:"checked_at"`
+	Value      string         `json:"value"`
+	Source     ResearchSource `json:"source"`
+	CheckedAt  string         `json:"checked_at"`
+	Confidence string         `json:"confidence,omitempty"`
+	Verified   *bool          `json:"verified,omitempty"`
+	Evidence   string         `json:"evidence,omitempty"`
 }
+
+// IsVerified treats records written before provenance was introduced as
+// verified. An explicit ai_found or false always wins over legacy defaults.
+func (f ResearchFact) IsVerified() bool {
+	return (f.Confidence == "" || f.Confidence == "verified") && (f.Verified == nil || *f.Verified)
+}
+func (f ResearchFact) WithProvenance(verified bool) ResearchFact {
+	f.Verified = &verified
+	if verified {
+		f.Confidence = "verified"
+		f.Evidence = "exact_excerpt"
+	} else {
+		f.Confidence = "ai_found"
+		f.Evidence = "citation_identity_match"
+	}
+	return f
+}
+
 type House struct {
 	ResearchInfo    map[string]ResearchFact `json:"research_info,omitempty"`
 	ResearchSources []ResearchSource        `json:"research_sources,omitempty"`
