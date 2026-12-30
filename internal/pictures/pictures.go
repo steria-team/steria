@@ -95,7 +95,7 @@ func look(ctx context.Context, studio *job, load photoLoader, city City, house h
 	stage(Searching)
 	found, searchErr := studio.FindPhotos(ctx, photoQuery(house))
 	if searchErr != nil {
-		log.Printf("photos of %s: %v", house.Address, searchErr)
+		log.Printf("photos of %s: %s", house.ID(), category(searchErr))
 		studio.note("поиск фото", searchErr)
 	}
 	if house.Photo != nil {
@@ -118,8 +118,9 @@ func look(ctx context.Context, studio *job, load photoLoader, city City, house h
 		}
 	}
 	if err != nil {
-		log.Printf("no use of the photos of %s: %v", house.Address, err)
+		log.Printf("no use of the photos of %s: %s", house.ID(), category(err))
 		if facts, err = research(ctx, studio, city, house); err != nil {
+			studio.terminalStage = "researching"
 			return Facts{}, err
 		}
 	}
@@ -133,11 +134,11 @@ func look(ctx context.Context, studio *job, load photoLoader, city City, house h
 		if err = review(ctx, studio, house, seen, &facts); err == nil {
 			return facts, nil
 		}
-		log.Printf("review by the photos of %s: %v", house.Address, err)
+		log.Printf("review by the photos of %s: %s", house.ID(), category(err))
 		studio.note("ревью по фото", err)
 	}
 	if err := review(ctx, studio, house, nil, &facts); err != nil {
-		log.Printf("review for %s: %v", house.Address, err)
+		log.Printf("review for %s: %s", house.ID(), category(err))
 		studio.note("ревью промпта", err)
 	}
 	return facts, nil
@@ -367,16 +368,23 @@ func deref(value *string) string {
 
 // parseAnswer also accepts JSON after the thoughts of a model, in a code fence
 // or in a sentence.
+var errInvalidAnswer = errors.New("invalid model answer")
+
+type invalidAnswer struct{ error }
+
+func (e invalidAnswer) Is(target error) bool { return target == errInvalidAnswer }
+func (e invalidAnswer) Unwrap() error        { return e.error }
+
 func parseAnswer(answer string, value any) error {
 	if _, after, ok := strings.Cut(answer, "</think>"); ok {
 		answer = after
 	}
 	start := strings.Index(answer, "{")
 	if start < 0 {
-		return fmt.Errorf("no JSON in the answer %.200q", answer)
+		return invalidAnswer{fmt.Errorf("no JSON in the answer %.200q", answer)}
 	}
 	if err := json.NewDecoder(strings.NewReader(answer[start:])).Decode(value); err != nil {
-		return fmt.Errorf("answer %.200q: %w", answer[start:], err)
+		return invalidAnswer{fmt.Errorf("answer %.200q: %w", answer[start:], err)}
 	}
 	return nil
 }

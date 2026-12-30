@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.12.1
+  version: 0.12.2
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -531,6 +531,61 @@ paths:
           description: ИИ ищет, узнавайте результат запросом GET
         '401':
           description: Новый поиск может начать только вошедший пользователь
+
+  /v1/illustrations/problems:
+    get:
+      summary: Журнал проблем генерации (только владелец)
+      description: Действующая сессия владельца в заголовке Authorization Bearer. Не содержит промптов и сырых ответов модели.
+      parameters:
+        - name: algorithm
+          in: query
+          schema: {type: string, enum: [classic, beta]}
+        - name: status
+          in: query
+          schema: {type: string, enum: [failed, recovered, unknown]}
+        - name: from
+          in: query
+          schema: {type: string, format: date-time}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Группы проблем по времени последнего появления
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [problems, total]
+                properties:
+                  problems:
+                    type: array
+                    items:
+                      type: object
+                      required: [house_id, algorithm, edition, stage, category, status, first_at, last_at, count]
+                      properties:
+                        house_id: {type: string}
+                        algorithm: {type: string, enum: [classic, beta]}
+                        edition: {type: string}
+                        stage: {type: string}
+                        category: {type: string}
+                        status: {type: string, enum: [failed, recovered, unknown]}
+                        first_at: {type: string, format: date-time}
+                        last_at: {type: string, format: date-time}
+                        count: {type: integer}
+                  total: {type: integer}
+                  next_offset: {type: integer}
+        '400':
+          description: Неверный фильтр
+        '401':
+          description: Требуется вход
+        '403':
+          description: Только для владельца
+        '404':
+          description: Журнал недоступен
 
   /v1/illustrations/stats:
     get:

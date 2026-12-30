@@ -184,6 +184,15 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 		house, ok := find(strings.TrimSuffix(id, betaSuffix))
 		if _, err := os.Stat(service.path(id, ".jpg")); err == nil || !ok || tries >= maxTries {
 			log.Printf("the drawing of %s is not resumed after %d attempts", id, tries)
+			if err != nil {
+				category := "retry_limit"
+				if !ok {
+					category = "house_unavailable"
+				}
+				if problemErr := service.recordProblems(id, []diagnostic{{"queued", category}}, "failed"); problemErr != nil {
+					log.Print("generation problems journal: could not write")
+				}
+			}
 			delete(service.queue.Tries, id)
 			continue
 		}

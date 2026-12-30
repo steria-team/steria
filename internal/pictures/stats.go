@@ -119,7 +119,9 @@ func (service *Service) settle(address string, job *job, drawn bool, failure err
 	}
 	if failure != nil {
 		known.Failed++
-		job.note("рисунок не получился", failure)
+		if !job.safeNotes {
+			job.note("рисунок не получился", failure)
+		}
 	}
 	known.Spent += job.spent
 	if len(job.problems) > 0 {
@@ -139,11 +141,21 @@ func (service *Service) settle(address string, job *job, drawn bool, failure err
 // wrong. Failed requests are not billed.
 type job struct {
 	Studio
-	spent    float64
-	problems []string
+	spent         float64
+	problems      []string
+	diagnostics   []diagnostic
+	terminalStage string
+	safeNotes     bool
 }
 
 func (job *job) note(what string, err error) {
+	if err == nil {
+		return
+	}
+	job.diagnostics = append(job.diagnostics, noteDiagnostic(what, err))
+	if job.safeNotes {
+		return
+	}
 	text := []rune(oneLine(what + ": " + err.Error()))
 	job.problems = append(job.problems, string(text[:min(len(text), 900)]))
 }

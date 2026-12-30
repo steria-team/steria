@@ -161,6 +161,33 @@ func TestSignInToDraw(test *testing.T) {
 			test.Errorf("unexpected statistics for a visitor: %s", answer)
 		}
 	}
+	problems := func(session, suffix string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/v1/illustrations/problems"+suffix, nil)
+		req.Header.Set("Authorization", "Bearer "+session)
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		return out
+	}
+	for _, session := range []string{"", "forged"} {
+		if got := problems(session, ""); got.Code != 401 || strings.Contains(got.Body.String(), "house_id") {
+			test.Fatalf("%d %s", got.Code, got.Body)
+		}
+	}
+	if got := problems(first, ""); got.Code != 403 || strings.Contains(got.Body.String(), "house_id") {
+		test.Fatalf("%d %s", got.Code, got.Body)
+	}
+	if got := problems(owner, "?algorithm=beta&status=failed&offset=1&limit=20"); got.Code != 200 || !strings.Contains(got.Body.String(), "house_id") || got.Header().Get("Cache-Control") != "no-store" {
+		test.Fatalf("%d %s", got.Code, got.Body)
+	}
+	for _, q := range []string{"?algorithm=x", "?status=x", "?from=x", "?offset=-1", "?limit=101"} {
+		if got := problems(owner, q); got.Code != 400 {
+			test.Fatalf("%s: %d %s", q, got.Code, got.Body)
+		}
+	}
+	if got := request(New(index, fake, nil, nil, "", nil), "GET", "/v1/illustrations/problems", ""); got.Code != 401 {
+		test.Fatalf("no auth: %d", got.Code)
+	}
+
 	if draw(signIn("3")); fake.unlimited {
 		test.Error("a visitor has no limits")
 	}
@@ -190,4 +217,11 @@ func (fake *drawer) Start(house houses.House, user string, unlimited bool) (pict
 	fake.orders = map[string][]pictures.Order{user: {{House: house.ID(), Status: pictures.Drawing, Stage: pictures.Studying}, {House: "gone"}}}
 	fake.started++
 	return pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}, nil
+}
+
+func (fake *drawer) Problems(filter pictures.ProblemFilter) pictures.ProblemPage {
+	if filter.Algorithm != "beta" || filter.Status != "failed" || filter.Offset != 1 || filter.Limit != 20 {
+		panic("filter not conveyed")
+	}
+	return pictures.ProblemPage{Problems: []pictures.Problem{{HouseID: "safe-id"}}, Total: 1}
 }

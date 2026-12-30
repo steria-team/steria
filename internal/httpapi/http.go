@@ -63,6 +63,8 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 	mux.HandleFunc("GET "+illustrationPath+"{id}/story", illustrationStory(index, illustrator))
 	mux.HandleFunc("POST /v1/illustrations/reset", resetIllustrations(illustrator, ownerCode))
 	mux.HandleFunc("OPTIONS /v1/illustrations/reset", preflight("POST, OPTIONS"))
+	mux.HandleFunc("GET /v1/illustrations/problems", illustrationProblems(illustrator, visitors))
+	mux.HandleFunc("OPTIONS /v1/illustrations/problems", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/stats", illustrationStats(illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/stats", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/mine", userIllustrations(index, illustrator, visitors))
