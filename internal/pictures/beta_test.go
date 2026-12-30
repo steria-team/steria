@@ -501,28 +501,32 @@ func (fake *licensedOnlyStudio) FindPhotos(context.Context, string) ([]WebPhoto,
 func (fake *licensedOnlyStudio) Research(context.Context, string) (string, []string, error) {
 	panic("Samui must not draw from invented textual fallback")
 }
-func TestSamuiDrawsBothVariantsOnlyFromLicensedPhoto(t *testing.T) {
-	fake := &licensedOnlyStudio{}
-	s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.load = loadAll
-	h := houses.House{CityID: "samui", FeatureID: "sample", Address: "25 Shore Road", Name: "Example Hotel"}
-	if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Unknown || s.started != 0 {
-		t.Fatal(p, err)
-	}
-	h.Photo = &houses.Photo{Source: "https://upload.wikimedia.org/wikipedia/commons/Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Photographer", License: "CC BY 4.0"}
-	if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Drawing {
-		t.Fatal(p, err)
-	}
-	classic, beta := waitVariants(t, s, h)
-	if classic.Status != Ready || beta.Status != Ready || len(fake.prompts) != 2 {
-		t.Fatal(classic, beta, fake.prompts)
-	}
-	story, err := s.StoryBeta(h)
-	if err != nil || story == nil || story.Photo == nil || story.Photo.Author != "Photographer" || len(story.Sources) != 1 {
-		t.Fatal(story, err)
+func TestMapCitiesDrawBothVariantsOnlyFromLicensedPhoto(t *testing.T) {
+	for _, city := range []string{"samui", "msk", "bangkok"} {
+		t.Run(city, func(t *testing.T) {
+			fake := &licensedOnlyStudio{}
+			s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.load = loadAll
+			h := houses.House{CityID: city, FeatureID: "sample", Address: "25 Shore Road", Name: "Example Hotel"}
+			if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Unknown || s.started != 0 {
+				t.Fatal(p, err)
+			}
+			h.Photo = &houses.Photo{Source: "https://upload.wikimedia.org/wikipedia/commons/Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Photographer", License: "CC BY 4.0"}
+			if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Drawing {
+				t.Fatal(p, err)
+			}
+			classic, beta := waitVariants(t, s, h)
+			if classic.Status != Ready || beta.Status != Ready || len(fake.prompts) != 2 {
+				t.Fatal(classic, beta, fake.prompts)
+			}
+			story, err := s.StoryBeta(h)
+			if err != nil || story == nil || story.Photo == nil || story.Photo.Author != "Photographer" || len(story.Sources) != 1 {
+				t.Fatal(story, err)
+			}
+		})
 	}
 }
 

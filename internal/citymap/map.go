@@ -44,6 +44,7 @@ type City struct {
 	SiteCount           int     `json:"site_count,omitempty"`
 	BuildingCount       int     `json:"building_count,omitempty"`
 	ResearchEnabled     *bool   `json:"research_enabled,omitempty"`
+	PhotoSearchEnabled  *bool   `json:"photo_search_enabled,omitempty"`
 	IllustrationEnabled *bool   `json:"illustration_enabled,omitempty"`
 }
 
@@ -492,7 +493,17 @@ func inside(r [][]float64, x, y float64) bool {
 	}
 	return v
 }
-func (m *Map) Cities() []City { return append([]City(nil), m.cities...) }
+func (m *Map) Cities() []City {
+	result := append([]City(nil), m.cities...)
+	for i := range result {
+		if licensedCity(result[i].ID) {
+			enabled := m.research != nil && m.research.photoBackfill
+			result[i].PhotoSearchEnabled = &enabled
+			result[i].IllustrationEnabled = &enabled
+		}
+	}
+	return result
+}
 func (m *Map) Features(city string, b Bounds, zoom int) FeatureCollection {
 	if d := m.metro[city]; d != nil {
 		return d.features(b, zoom)

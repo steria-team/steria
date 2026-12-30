@@ -85,22 +85,32 @@ func (proxy *photoProxy) ServeHTTP(writer http.ResponseWriter, request *http.Req
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Link", "<"+photo.Page+`>; rel="license"`)
 	// The ID changes together with the photo.
-	header.Set("Cache-Control", "public, max-age=2592000, immutable")
+	if houses.MapHouseID(photo.ID) {
+		header.Set("Cache-Control", "no-cache")
+	} else {
+		header.Set("Cache-Control", "public, max-age=2592000, immutable")
+	}
 	writer.Write(file.body)
 }
 
 // get returns the photo from memory or loads it, once for all who wait for it.
+func photoCacheKey(p *houses.Photo) string {
+	if houses.MapHouseID(p.ID) {
+		return p.ID + "|" + p.Source
+	}
+	return p.ID
+}
 func (proxy *photoProxy) get(ctx context.Context, photo *houses.Photo) (*photoFile, error) {
 	proxy.mutex.Lock()
-	if element, ok := proxy.files[photo.ID]; ok {
+	if element, ok := proxy.files[photoCacheKey(photo)]; ok {
 		proxy.recent.MoveToFront(element)
 		proxy.mutex.Unlock()
 		return element.Value.(*photoFile), nil
 	}
-	load, ok := proxy.loading[photo.ID]
+	load, ok := proxy.loading[photoCacheKey(photo)]
 	if !ok {
 		load = &photoLoad{done: make(chan struct{})}
-		proxy.loading[photo.ID] = load
+		proxy.loading[photoCacheKey(photo)] = load
 		// Goes on without the first visitor: others may wait for it too.
 		go proxy.run(load, photo)
 	}
@@ -120,9 +130,9 @@ func (proxy *photoProxy) run(load *photoLoad, photo *houses.Photo) {
 
 	proxy.mutex.Lock()
 	defer proxy.mutex.Unlock()
-	delete(proxy.loading, photo.ID)
+	delete(proxy.loading, photoCacheKey(photo))
 	if load.err == nil {
-		proxy.files[photo.ID] = proxy.recent.PushFront(load.file)
+		proxy.files[photoCacheKey(photo)] = proxy.recent.PushFront(load.file)
 		proxy.size += len(load.file.body)
 		for proxy.size > proxy.limit {
 			oldest := proxy.recent.Remove(proxy.recent.Back()).(*photoFile)
@@ -161,10 +171,10 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 	}
 	request.Header.Set("User-Agent", photoUserAgent)
 	client := proxy.client
-	if strings.HasPrefix(photo.ID, "samui-") {
+	if houses.MapHouseID(photo.ID) {
 		copy := *client
 		copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 4 || req.URL.Scheme != "https" || req.URL.Hostname() != "upload.wikimedia.org" || req.URL.Port() != "" {
+			if len(via) >= 4 || req.URL.Scheme != "https" || (req.URL.Hostname() != "upload.wikimedia.org" && req.URL.Hostname() != "thumb.wikimedia.org") || req.URL.Port() != "" || req.URL.User != nil || !strings.HasPrefix(req.URL.Path, "/wikipedia/commons/") || req.URL.Hostname() == "thumb.wikimedia.org" && !strings.HasPrefix(req.URL.Path, "/wikipedia/commons/thumb/") {
 				return errors.New("restricted photo redirect")
 			}
 			return nil
@@ -181,7 +191,7 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 		return nil, time.Duration(seconds) * time.Second, fmt.Errorf("status %d", response.StatusCode)
 	}
 	contentType := response.Header.Get("Content-Type")
-	if !strings.HasPrefix(contentType, "image/") || strings.HasPrefix(photo.ID, "samui-") && !strings.HasPrefix(contentType, "image/jpeg") && !strings.HasPrefix(contentType, "image/png") {
+	if !strings.HasPrefix(contentType, "image/") || houses.MapHouseID(photo.ID) && !strings.HasPrefix(contentType, "image/jpeg") && !strings.HasPrefix(contentType, "image/png") {
 		return nil, 0, fmt.Errorf("not an image: %q", contentType)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, photoMaxBytes+1))
@@ -191,5 +201,5 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 	if len(body) > photoMaxBytes {
 		return nil, 0, errors.New("photo is too large")
 	}
-	return &photoFile{photo.ID, contentType, body}, 0, nil
+	return &photoFile{photoCacheKey(photo), contentType, body}, 0, nil
 }

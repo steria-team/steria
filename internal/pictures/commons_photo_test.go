@@ -195,3 +195,111 @@ func TestCommonsManagedNoFallbackOnProviderError(t *testing.T) {
 		}
 	}
 }
+
+func TestExplicitCommonsBuildingCities(t *testing.T) {
+	for _, tc := range []struct {
+		city, name, address, alias, suffix string
+	}{
+		{"msk", "Манеж", "Манежная площадь, 1", "Moscow Manege", "Moscow"},
+		{"bangkok", "อาคารไปรษณีย์กลาง", "Charoen Krung Road 1160", "Grand Postal Building", "Bangkok"},
+		{"spb", "Зимний дворец", "Дворцовая площадь 2", "Winter Palace", "Saint Petersburg"},
+	} {
+		t.Run(tc.city, func(t *testing.T) {
+			req := citymap.ResearchRequest{City: tc.city, Scope: "building", Name: tc.name, Address: tc.address, Lat: 9.5, Lon: 100,
+				RetrievalIdentity: &citymap.RetrievalIdentity{Scope: "building", Aliases: []string{tc.alias}}}
+			good := managedCandidate(tc.alias+" facade", tc.alias+" exterior "+tc.address)
+			var calls []url.Values
+			p, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, [][]commonsPage{nil, nil, {good}}, &calls))
+			if p == nil || e != nil || len(calls) != 3 || !strings.HasSuffix(calls[1].Get("gsrsearch"), " "+tc.suffix) {
+				t.Fatal(p, e, calls)
+			}
+			req.Scope = "site"
+			calls = nil
+			if p, e = findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e != nil || len(calls) != 0 {
+				t.Fatal(p, e, calls)
+			}
+			req.Scope = "building"
+			req.RetrievalIdentity.Scope = "site"
+			calls = nil
+			if p, e = findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e != nil || len(calls) != 0 {
+				t.Fatal(p, e, calls)
+			}
+		})
+	}
+}
+func TestExplicitCommonsAddressOnly(t *testing.T) {
+	req := citymap.ResearchRequest{City: "msk", Scope: "building", Address: "Манежная площадь, 1", Lat: 9.5, Lon: 100}
+	good := managedCandidate("Манежная площадь 1 фасад", "Манежная площадь, 1 фасад")
+	var calls []url.Values
+	p, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, [][]commonsPage{nil, {good}}, &calls))
+	if p == nil || e != nil || len(calls) != 2 {
+		t.Fatal(p, e, calls)
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*commonsPage)
+	}{
+		{"different number", func(p *commonsPage) {
+			*p = managedCandidate("Манежная площадь 11 фасад", "Манежная площадь 11 фасад")
+		}},
+		{"fraction", func(p *commonsPage) {
+			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Манежная площадь 1/2 фасад"}
+		}},
+		{"corps", func(p *commonsPage) {
+			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Манежная площадь 1 корпус 2 фасад"}
+		}},
+		{"number suffix", func(p *commonsPage) {
+			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Манежная площадь 1а фасад"}
+		}},
+		{"nearby", func(p *commonsPage) {
+			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Рядом Манежная площадь 1 фасад"}
+		}},
+		{"far footprint", func(p *commonsPage) { p.Coordinates[0].Lat = 9.502 }},
+		{"no coordinate", func(p *commonsPage) { p.Coordinates = nil }},
+		{"unlicensed", func(p *commonsPage) {
+			p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC BY-SA 4.0"}
+		}},
+		{"other exterior", func(p *commonsPage) {
+			*p = managedCandidate("Другой фасад", "Манежная площадь 1 фасад")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := managedCandidate("Манежная площадь 1 фасад", "Манежная площадь, 1 фасад")
+			tc.mutate(&candidate)
+			var calls []url.Values
+			if p, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, [][]commonsPage{{candidate}, {candidate}}, &calls)); p != nil || e != nil || len(calls) != 2 {
+				t.Fatal(p, e, calls)
+			}
+		})
+	}
+	for _, address := range []string{"Манежная площадь", "Moo 3", "Koh Samui 84310", "Bangkok 10500", "корпус 1"} {
+		req.Address = address
+		calls = nil
+		if p, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e != nil || len(calls) != 0 {
+			t.Fatal(p, e, calls)
+		}
+	}
+}
+
+func TestCommonsCurrentThumbnailMetadata(t *testing.T) {
+	p := managedCandidate("Example Hotel facade", "Example Hotel exterior")
+	p.ImageInfo[0].ThumbURL = strings.Replace(p.ImageInfo[0].ThumbURL, "upload.wikimedia.org", "thumb.wikimedia.org", 1) + "?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+	p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC0"}
+	p.ImageInfo[0].ExtMetadata["LicenseUrl"] = commonsMeta{Value: "http://creativecommons.org/publicdomain/zero/1.0/deed.en"}
+	req := citymap.ResearchRequest{City: "samui", Scope: "building", Name: "Example Hotel", Lat: 9.5, Lon: 100}
+	var calls []url.Values
+	got, err := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, [][]commonsPage{{p}}, &calls))
+	if got == nil || err != nil || strings.Contains(got.Source, "?") || !strings.HasPrefix(got.Source, "https://thumb.wikimedia.org/") || got.LicenseURL != "https://creativecommons.org/publicdomain/zero/1.0/" {
+		t.Fatal(got, err)
+	}
+	for _, u := range []string{
+		p.ImageInfo[0].ThumbURL + "&other=1",
+		strings.Replace(p.ImageInfo[0].ThumbURL, "thumb.wikimedia.org", "thumb.wikimedia.org.evil.test", 1),
+		strings.Replace(p.ImageInfo[0].ThumbURL, "/wikipedia/commons/thumb/", "/wikipedia/commons/", 1),
+		p.ImageInfo[0].ThumbURL + "#fragment",
+	} {
+		if normalizeCommonsThumb(u) != "" {
+			t.Fatal(u)
+		}
+	}
+}

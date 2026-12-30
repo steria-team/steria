@@ -49,13 +49,15 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		cancel()
 	}
 	result := citymap.ResearchResult{Facts: facts}
-	if req.City == "samui" && req.Scope != "site" && !req.SkipPhoto && ctx.Err() == nil {
+	if (req.City == "samui" || req.ExplicitPhoto) && req.Scope != "site" && !req.SkipPhoto && ctx.Err() == nil {
 		stage("photos")
 		// Commons serves a free, license-aware metadata API. Do not scrape
 		// Google Images, booking websites or official hotel photos.
 		var photo *citymap.LicensedPhoto
 		var photoErr error
-		if req.Managed {
+		if req.ExplicitPhoto {
+			photo, photoErr = findCommonsBuildingPhoto(ctx, req, publicClient())
+		} else if req.Managed {
 			hints := CommonsPhotoHints{}
 			if req.RetrievalIdentity != nil && req.RetrievalIdentity.Scope == "building" {
 				hints.Scope = "building"

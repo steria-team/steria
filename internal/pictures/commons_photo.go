@@ -133,6 +133,9 @@ func permittedCommonsLicense(name, link string) bool {
 		return false
 	}
 	prefix := strings.TrimSuffix(u.Path, "/")
+	if name == "CC0" && prefix == "/publicdomain/zero/1.0/deed.en" {
+		prefix = "/publicdomain/zero/1.0"
+	}
 	switch name {
 	case "CC0":
 		return prefix == "/publicdomain/zero/1.0"
@@ -146,9 +149,37 @@ func permittedCommonsLicense(name, link string) bool {
 	return false
 }
 
+// The current Wikimedia API uses the dedicated thumb domain and appends
+// these three fixed analytics parameters. Strip only the exact observed
+// parameters; reject any other query, fragment or host.
+func canonicalCommonsLicenseURL(license, raw string) string {
+	if license == "CC0" && permittedCommonsLicense(license, raw) {
+		return "https://creativecommons.org/publicdomain/zero/1.0/"
+	}
+	return strings.Replace(raw, "http://", "https://", 1)
+}
+
+func normalizeCommonsThumb(raw string) string {
+	s, e := url.Parse(raw)
+	if e != nil || s.Scheme != "https" || s.User != nil || s.Port() != "" || s.Fragment != "" ||
+		(s.Hostname() != "upload.wikimedia.org" || !strings.HasPrefix(s.Path, "/wikipedia/commons/")) &&
+			(s.Hostname() != "thumb.wikimedia.org" || !strings.HasPrefix(s.Path, "/wikipedia/commons/thumb/")) {
+		return ""
+	}
+	if s.RawQuery != "" {
+		q, err := url.ParseQuery(s.RawQuery)
+		if err != nil || len(q) != 3 || len(q["utm_source"]) != 1 || q.Get("utm_source") != "commons.wikimedia.org" ||
+			len(q["utm_campaign"]) != 1 || q.Get("utm_campaign") != "imageinfo" ||
+			len(q["utm_content"]) != 1 || q.Get("utm_content") != "thumbnail" {
+			return ""
+		}
+		s.RawQuery = ""
+	}
+	return s.String()
+}
+
 func safeCommonsPhotoURLs(source, page string) bool {
-	s, e := url.Parse(source)
-	if e != nil || s.Scheme != "https" || s.Hostname() != "upload.wikimedia.org" || s.User != nil || s.Port() != "" || !strings.HasPrefix(s.Path, "/wikipedia/commons/") {
+	if normalizeCommonsThumb(source) == "" {
 		return false
 	}
 	p, e := url.Parse(page)
@@ -176,6 +207,7 @@ func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identi
 			continue
 		}
 		i := p.ImageInfo[0]
+		i.ThumbURL = normalizeCommonsThumb(i.ThumbURL)
 		d.Page = i.DescriptionURL
 		if i.MediaType != "BITMAP" || i.MIME != "image/jpeg" && i.MIME != "image/png" || i.Width < 300 || i.Height < 300 {
 			reject("unsupported_media")
@@ -238,7 +270,7 @@ func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identi
 			decisions[chosenIndex].Decision, decisions[chosenIndex].Reason = "rejected", "closer_candidate_selected"
 		}
 		closest = nearest
-		chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: artist, License: license, LicenseURL: strings.Replace(licenseURL, "http://", "https://", 1), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: point.Lat, Lon: point.Lon}
+		chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: artist, License: license, LicenseURL: canonicalCommonsLicenseURL(license, licenseURL), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: point.Lat, Lon: point.Lon}
 		chosenIndex = len(decisions)
 		d.Decision, d.Reason = "accepted", "nearest_licensed_match"
 		decisions = append(decisions, d)
@@ -266,8 +298,40 @@ var commonsQID = regexp.MustCompile(`^Q[1-9][0-9]{0,15}$`)
 // All three are metadata-only, and every candidate passes the same guards.
 // The old pipeline remains on its original single geosearch.
 func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, client *http.Client, hints CommonsPhotoHints) (*citymap.LicensedPhoto, error) {
+	return findCommonsPhotoStrict(ctx, req, client, hints, false)
+}
+
+// findCommonsBuildingPhoto is explicit building-only, metadata-only discovery.
+func findCommonsBuildingPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client) (*citymap.LicensedPhoto, error) {
+	hints := CommonsPhotoHints{}
+	if req.RetrievalIdentity != nil {
+		hints.Scope = req.RetrievalIdentity.Scope
+		if hints.Scope == "building" {
+			hints.Aliases = req.RetrievalIdentity.Aliases
+		}
+	}
+	return findCommonsPhotoStrict(ctx, req, client, hints, true)
+}
+
+func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, client *http.Client, hints CommonsPhotoHints, explicit bool) (*citymap.LicensedPhoto, error) {
 	names := managedCommonsNames(req, hints)
-	if req.City != "samui" || req.Lat == 0 || req.Lon == 0 || math.IsNaN(req.Lat) || math.IsNaN(req.Lon) || math.Abs(req.Lat) > 90 || math.Abs(req.Lon) > 180 || len(names) == 0 || hints.Scope == "site" {
+	primaryCity, secondaryCity := "Samui", "เกาะสมุย"
+	validCity := req.City == "samui"
+	if explicit {
+		switch req.City {
+		case "spb":
+			validCity, primaryCity, secondaryCity = true, "Saint Petersburg", "Санкт-Петербург"
+		case "msk":
+			validCity, primaryCity, secondaryCity = true, "Moscow", "Москва"
+		case "bangkok":
+			validCity, primaryCity, secondaryCity = true, "Bangkok", "กรุงเทพมหานคร"
+		}
+	}
+	addressOnly := explicit && len(names) == 0 && numberedPhotoAddress(req.Address)
+	if addressOnly {
+		names = []string{normalizeEvidence(req.Address)}
+	}
+	if !validCity || explicit && req.Scope != "building" || req.Lat == 0 || req.Lon == 0 || math.IsNaN(req.Lat) || math.IsNaN(req.Lon) || math.Abs(req.Lat) > 90 || math.Abs(req.Lon) > 180 || len(names) == 0 || hints.Scope == "site" {
 		reason := "photo_identity_mismatch"
 		if req.Lat == 0 || req.Lon == 0 {
 			reason = "missing_coordinates"
@@ -297,7 +361,7 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 	}
 	// Normalized literal text is quoted; provider-specific search syntax
 	// cannot be injected through a map name or alias.
-	addSearch(`"` + names[0] + `" Samui`)
+	addSearch(`"` + names[0] + `" ` + primaryCity)
 	if hints.Scope == "building" && commonsQID.MatchString(hints.WikidataID) {
 		if image := safeCommonsHint(hints.WikidataImage, "File:"); image != "" {
 			params := base()
@@ -307,7 +371,7 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 			addSearch("haswbstatement:P180=" + hints.WikidataID)
 		}
 	} else if len(names) > 1 {
-		addSearch(`"` + names[1] + `" เกาะสมุย`)
+		addSearch(`"` + names[1] + `" ` + secondaryCity)
 	} else if hints.Scope == "building" {
 		if category := safeCommonsHint(hints.Category, "Category:"); category != "" {
 			addSearch(`incategory:"` + category + `"`)
@@ -339,7 +403,15 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 			seen[p.Title] = true
 			fresh = append(fresh, p)
 		}
-		chosen, items := selectCommonsPhoto(req, fresh, func(p commonsPage) bool { return managedPhotoIdentity(req, p, names) }, true)
+		chosen, items := selectCommonsPhoto(req, fresh, func(p commonsPage) bool {
+			if explicit && req.Address != "" && !exactNumberedPhotoAddress(req.Address, p.ImageInfo[0].ExtMetadata["ImageDescription"].Value) {
+				return false
+			}
+			if addressOnly && !exactNumberedPhotoAddress(req.Address, p.Title) {
+				return false
+			}
+			return managedPhotoIdentity(req, p, names)
+		}, true)
 		decisions = append(decisions, items...)
 		if chosen != nil {
 			// Keep accepted item within the trace cap even after earlier
@@ -350,6 +422,70 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 	}
 	req.Trace.Photos(decisions)
 	return nil, nil
+}
+
+// Preserve house-number fractions/hyphens and letters instead of generic
+// text normalization; require a street component as well as a number.
+func photoAddressText(raw string) string {
+	raw = strings.ToLower(photoText(raw))
+	var b strings.Builder
+	for _, r := range raw {
+		if unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsDigit(r) || r == '/' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+var validPhotoHouseNumber = regexp.MustCompile("^[0-9]{1,4}(?:[/\\-][0-9]{1,4})?[a-zа-яё]?$")
+
+func numberedPhotoAddress(raw string) bool {
+	v := photoAddressText(raw)
+	if utf8.RuneCountInString(v) < 5 || utf8.RuneCountInString(v) > 120 {
+		return false
+	}
+	tokens := strings.Fields(v)
+	hasHouse, hasStreet := false, false
+	for _, token := range tokens {
+		if validPhotoHouseNumber.MatchString(token) {
+			hasHouse = true
+			continue
+		}
+		switch token {
+		case "moo", "mu", "หมู่", "หมู่ที่", "soi", "ซอย", "samui", "koh", "ko", "bangkok", "thailand", "surat", "thani", "самуи", "бангкок", "москва", "moscow", "россия", "russia", "санкт-петербург", "корпус", "корп", "строение", "стр", "дом", "building", "unit", "block", "floor", "к", "с":
+			continue
+		}
+		if strings.ContainsFunc(token, unicode.IsLetter) {
+			hasStreet = true
+		}
+	}
+	return hasHouse && hasStreet
+}
+
+func exactNumberedPhotoAddress(target, raw string) bool {
+	if !numberedPhotoAddress(target) {
+		return false
+	}
+	needle, evidence := photoAddressText(target), photoAddressText(raw)
+	_, after, ok := strings.Cut(" "+evidence+" ", " "+needle+" ")
+	if !ok {
+		return false
+	}
+	following := strings.Fields(after)
+	if len(following) > 0 {
+		first := following[0]
+		for _, suffix := range []string{"корпус", "корп", "к", "строение", "стр", "с", "block", "unit", "building", "wing"} {
+			if first == suffix {
+				return false
+			}
+		}
+		if strings.ContainsFunc(first, unicode.IsDigit) {
+			return false
+		}
+	}
+	return true
 }
 
 func managedCommonsNames(req citymap.ResearchRequest, h CommonsPhotoHints) []string {
@@ -379,9 +515,9 @@ var commonsTitleFiller = map[string]bool{
 	"фасад": true, "вид": true, "здание": true, "самуи": true, "таиланд": true,
 }
 
-func commonsTitleNoise(text string) bool {
+func commonsTitleNoise(text string, city ...string) bool {
 	for _, word := range strings.Fields(text) {
-		if commonsTitleFiller[word] {
+		if commonsTitleFiller[word] || len(city) > 0 && metroPhotoCityWord(city[0], word) {
 			continue
 		}
 		if strings.IndexFunc(word, func(r rune) bool { return !unicode.IsDigit(r) }) == -1 && len(word) <= 8 {
@@ -390,6 +526,18 @@ func commonsTitleNoise(text string) bool {
 		return false
 	}
 	return true
+}
+
+func metroPhotoCityWord(city, word string) bool {
+	switch city {
+	case "msk":
+		return word == "москва" || word == "moscow" || word == "russia" || word == "россия"
+	case "bangkok":
+		return word == "bangkok" || word == "กรุงเทพมหานคร" || word == "กรุงเทพ"
+	case "spb":
+		return word == "saint" || word == "petersburg" || word == "санкт" || word == "петербург" || word == "russia" || word == "россия"
+	}
+	return false
 }
 
 func managedPhotoIdentity(req citymap.ResearchRequest, p commonsPage, names []string) bool {
@@ -411,7 +559,7 @@ func managedPhotoIdentity(req citymap.ResearchRequest, p commonsPage, names []st
 			continue
 		}
 		before, after, ok := strings.Cut(title, name)
-		if !ok || !commonsTitleNoise(before) || !commonsTitleNoise(after) {
+		if !ok || !commonsTitleNoise(before, req.City) || !commonsTitleNoise(after, req.City) {
 			continue
 		}
 		for _, alias := range names {

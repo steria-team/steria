@@ -75,7 +75,7 @@ func redirect(writer http.ResponseWriter, page string) {
 func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
 	if illustrator == nil || visitors == nil {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if h, ok := index.ByID(r.PathValue("id")); ok && h.CityID == "samui" {
+			if h, ok := index.ByID(r.PathValue("id")); ok && h.RequiresLicensedPhoto() {
 				writeError(w, http.StatusUnauthorized, "Sign in to draw the house")
 				return
 			}
