@@ -98,6 +98,23 @@ func safeFactURL(raw string) bool {
 	return e == nil && u.Scheme == "https" && u.Hostname() != "" && strings.Contains(u.Hostname(), ".") && net.ParseIP(u.Hostname()) == nil && !strings.HasSuffix(u.Hostname(), ".local") && !strings.HasSuffix(u.Hostname(), ".internal") && u.User == nil && u.Port() == "" && u.RawQuery == "" && u.Fragment == "" && !u.ForceQuery && len(raw) <= 900 && !strings.ContainsAny(raw, "\r\n\t")
 }
 
+// Reviewed immutable building-pack citations may need a precise article
+// query or PDF page fragment. These two exact public links are already in the
+// frozen Bangkok source manifest. No generic query/fragment exception and no
+// AI-produced facts; scope, publisher, source ID, and evidence must all agree.
+func safeReviewedPackFactURL(f ResearchFact) bool {
+	if f.Confidence != "source_reported" || f.Verified == nil || *f.Verified || f.Evidence != "public_source" || f.Source.Match != "mapped physical building" {
+		return false
+	}
+	switch f.Source.SourceID {
+	case "bangkok-landmark-way-231293478":
+		return f.Source.Title == "Thailand Post" && f.Source.URL == "https://www.thailandpost.co.th/index.php?addon=article&language=en&page=article_detail&topic_id=2746"
+	case "bangkok-landmark-way-245676490":
+		return f.Source.Title == "ACCU conservation report" && f.Source.URL == "https://www.nara.accu.or.jp/img/report/report2025.pdf#page=41"
+	}
+	return false
+}
+
 // Generic label is not an identified public building. Retain the original map
 // label on legacy fields, but never use it as the compact card identity.
 var codeBuildingLabel = regexp.MustCompile(`(?i)^[a-z][a-z0-9/-]{0,2}$`)
@@ -129,7 +146,7 @@ func GenericBuildingLabel(raw string) bool {
 	return false
 }
 func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
-	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || !safeFactURL(f.Source.URL) || field == "name" && GenericBuildingLabel(f.Value) {
+	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || (!safeFactURL(f.Source.URL) && !safeReviewedPackFactURL(f)) || field == "name" && GenericBuildingLabel(f.Value) {
 		return ResearchFact{}, false
 	}
 	f.Value = strings.TrimSpace(f.Value)
