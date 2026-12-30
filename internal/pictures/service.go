@@ -51,21 +51,23 @@ const (
 
 // Service draws each house once and keeps the picture in a folder.
 type Service struct {
-	dir                 string
-	city                City
-	studio              Studio
-	load                photoLoader
-	perDay              int
-	betaDisabled        bool
-	approximateEnabled  bool
-	approximateReserve  func(city, id, kind string) error
-	approximateFinish   func(city, id, kind string, success bool)
-	approximateDeadline time.Time
-	managed             *managedRetrieval
-	moscow              *managedRetrieval
-	purposeReader       *managedRetrieval
-	slots               chan struct{}
-	now                 func() time.Time
+	dir                          string
+	city                         City
+	studio                       Studio
+	load                         photoLoader
+	perDay                       int
+	betaDisabled                 bool
+	approximateEnabled           bool
+	geometryCanaryEnabled        bool
+	geometryCanaryStorageFailure func(city, id, kind string)
+	approximateReserve           func(city, id, kind string) error
+	approximateFinish            func(city, id, kind string, success bool)
+	approximateDeadline          time.Time
+	managed                      *managedRetrieval
+	moscow                       *managedRetrieval
+	purposeReader                *managedRetrieval
+	slots                        chan struct{}
+	now                          func() time.Time
 
 	mutex    sync.Mutex
 	drawing  map[string]Stage
@@ -90,6 +92,11 @@ type record struct {
 	SourceFacts          map[string]houses.ResearchFact `json:"source_facts,omitempty"`
 	NightReserved        bool                           `json:"night_reserved,omitempty"`
 	NightDeadline        time.Time                      `json:"night_deadline,omitzero"`
+	GeometryCanary       bool                           `json:"geometry_canary,omitempty"`
+	CanaryOutcome        string                         `json:"canary_outcome,omitempty"`
+	CanaryReason         string                         `json:"canary_reason,omitempty"`
+	CanaryPhoto          *houses.Photo                  `json:"canary_photo,omitempty"`
+	CanaryUsage          *GeometryCanaryUsage           `json:"canary_usage,omitempty"`
 }
 
 // Picture is a drawing, or what is known about it so far.
@@ -106,11 +113,15 @@ type Story struct {
 	Prompt string `json:"prompt"`
 	Unique string `json:"unique"`
 	// Photos is how many photos of the building were studied.
-	Photos      int                            `json:"photos"`
-	Photo       *houses.Photo                  `json:"photo,omitempty"`
-	Sources     []string                       `json:"sources,omitempty"`
-	Approximate bool                           `json:"approximate,omitempty"`
-	SourceFacts map[string]houses.ResearchFact `json:"source_facts,omitempty"`
+	Photos         int                            `json:"photos"`
+	Photo          *houses.Photo                  `json:"photo,omitempty"`
+	Sources        []string                       `json:"sources,omitempty"`
+	Approximate    bool                           `json:"approximate,omitempty"`
+	SourceFacts    map[string]houses.ResearchFact `json:"source_facts,omitempty"`
+	GeometryCanary bool                           `json:"geometry_canary,omitempty"`
+	Outcome        string                         `json:"outcome,omitempty"`
+	Reason         string                         `json:"reason,omitempty"`
+	CanaryUsage    *GeometryCanaryUsage           `json:"canary_usage,omitempty"`
 }
 
 // Edition changes when the drawings are made in a new way, so that each house
@@ -175,6 +186,9 @@ func (service *Service) path(id, extension string) string {
 	}
 	if strings.HasSuffix(id, approximateSuffix) {
 		return filepath.Join(service.dir, id+".v"+ApproximateEdition+extension)
+	}
+	if strings.HasSuffix(id, geometryCanarySuffix) {
+		return filepath.Join(service.dir, id+".v"+GeometryCanaryEdition+extension)
 	}
 	return filepath.Join(service.dir, id+".v"+Edition+extension)
 }
@@ -408,9 +422,18 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	checkpointErr := service.saveQueue()
 	service.mutex.Unlock()
 	var drawn bool
+	var canaryTerminalStorageFailed bool
 	if known != nil && known.NightReserved && service.approximateFinish != nil {
 		defer func() {
-			service.approximateFinish(known.ApproximateCity, known.ApproximateFeature, "approximate", drawn)
+			if known.GeometryCanary {
+				if canaryTerminalStorageFailed && service.geometryCanaryStorageFailure != nil {
+					service.geometryCanaryStorageFailure(GeometryCanaryCity, GeometryCanaryFeature, "geometry")
+				} else {
+					service.approximateFinish(GeometryCanaryCity, GeometryCanaryFeature, "geometry", drawn && !canaryTerminalStorageFailed)
+				}
+			} else {
+				service.approximateFinish(known.ApproximateCity, known.ApproximateFeature, "approximate", drawn)
+			}
 		}()
 	}
 	err := checkpointErr
@@ -460,6 +483,27 @@ func (service *Service) run(id string, house houses.House, known *record) {
 		}
 		job.diagnostics = append(job.diagnostics, diagnostic{stage: string(lastStage), category: reason})
 	}
+	if strings.HasSuffix(id, geometryCanarySuffix) && known != nil && known.GeometryCanary {
+		switch {
+		case drawn:
+			known.CanaryOutcome = "ready"
+			known.CanaryReason = ""
+		case err != nil:
+			known.CanaryOutcome = "failed"
+			known.CanaryReason = category(err)
+		default:
+			known.CanaryOutcome = "unknown"
+			known.CanaryReason = job.insufficientReason
+		}
+		if e := service.saveCanary(known); e != nil {
+			// A JPEG may already be durable. Retain it, but do not report
+			// the night attempt as safely completed without its metadata.
+			canaryTerminalStorageFailed = true
+			status = "failed"
+			job.diagnostics = append(job.diagnostics, diagnostic{stage: "storage", category: "storage"})
+			log.Print("geometry canary outcome storage failed")
+		}
+	}
 	if len(job.diagnostics) > 0 {
 		if problemErr := service.recordProblems(id, job.diagnostics, status); problemErr != nil {
 			log.Print("generation problems journal: could not write")
@@ -477,6 +521,18 @@ func (service *Service) run(id string, house houses.House, known *record) {
 
 // draw returns false without an error when too little is known about the house.
 func (service *Service) draw(ctx context.Context, job *job, id string, house houses.House, known *record) (bool, error) {
+	if strings.HasSuffix(id, geometryCanarySuffix) {
+		return service.drawGeometryCanary(ctx, job, id, house, known, func(stage Stage) {
+			service.mutex.Lock()
+			defer service.mutex.Unlock()
+			service.drawing[id] = stage
+			job.currentStage = stage
+			service.queue.InFlight[id] = stage
+			if e := service.saveQueue(); e != nil {
+				job.canaryStageErr = e
+			}
+		})
+	}
 	if strings.HasSuffix(id, approximateSuffix) {
 		return service.drawApproximate(ctx, job, id, known, func(stage Stage) {
 			service.mutex.Lock()

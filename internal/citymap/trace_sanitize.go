@@ -72,6 +72,95 @@ func safeTraceURL(raw string) string {
 	}
 	return u.String()
 }
+
+// Only a long path that would otherwise be removed by safeTraceURL
+// may retain a public HTTPS origin. This is a display label, not a citation
+// or a URL to fetch. Never reveal a redacted path, query or fragment.
+func safeRedactedTraceOrigin(raw string) string {
+	if len(raw) > 600 {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+		!traceLongSecret.MatchString(u.Path) || traceEmail.MatchString(u.Path) || privateTraceText.MatchString(u.Path) || traceJWT.MatchString(u.Path) ||
+		strings.ContainsAny(u.Path, "@\\") || strings.ContainsFunc(u.Path, unicode.IsControl) {
+		return ""
+	}
+	return safePublicTraceOrigin(u.Hostname())
+}
+
+// The origin on disk contains neither the original path nor any user data.
+// An arbitrary source_origin string is not trusted as a safe URL.
+func safeStoredTraceOrigin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Path != "" {
+		return ""
+	}
+	origin := safePublicTraceOrigin(u.Hostname())
+	if origin != raw {
+		return ""
+	}
+	return origin
+}
+
+func safePublicTraceOrigin(host string) string {
+	host = strings.ToLower(host)
+	// Avoid accidental disclosure via malformed, secret-bearing or private
+	// host labels, even though the path itself has already been redacted.
+	if len(host) > 253 || traceLongSecret.MatchString(host) || traceEmail.MatchString(host) || privateTraceText.MatchString(host) ||
+		!strings.Contains(host, ".") || net.ParseIP(host) != nil || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") ||
+		strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".test") || strings.HasSuffix(host, ".invalid") || strings.HasSuffix(host, ".onion") {
+		return ""
+	}
+	for _, label := range strings.Split(host, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return ""
+		}
+		for _, r := range label {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+				return ""
+			}
+		}
+	}
+	origin := "https://" + host
+	if safeTraceURL(origin) == "" {
+		return ""
+	}
+	return origin
+}
+
+func sanitizeTraceError(d TraceError) TraceError {
+	if !validTraceStage(d.Stage) {
+		d.Stage = "research"
+	}
+	d.Code = safeTraceReason(d.Code)
+	if d.HTTPStatus < 100 || d.HTTPStatus > 599 {
+		d.HTTPStatus = 0
+	}
+	switch d.Operation {
+	case "chat", "research", "paint", "photo_search":
+	default:
+		d.Operation = ""
+	}
+	// Reuse the existing fixed provider code vocabulary; no arbitrary
+	// provider error.message, raw payload or refusal text can reach JSON.
+	d.ProviderCode = sanitizeRetrieval(TraceRetrieval{ProviderCode: d.ProviderCode}).ProviderCode
+	policy := d.ProviderCode == "content_filter" || d.ProviderCode == "content_policy_violation" || d.ProviderCode == "image_content_policy_violation"
+	switch d.RefusalCause {
+	case "message_refusal", "finish_reason_content_filter":
+		if d.Code != "refused" || d.HTTPStatus != 200 || d.Operation != "chat" || d.ProviderCode != "content_filter" {
+			d.RefusalCause = ""
+		}
+	case "provider_http_policy":
+		if d.Code != "refused" || d.HTTPStatus < 300 || d.Operation == "" || !policy {
+			d.RefusalCause = ""
+		}
+	default:
+		d.RefusalCause = ""
+	}
+	return d
+}
+
 func traceField(field string) string {
 	switch field {
 	case "name", "architect", "years", "style", "purpose", "original_purpose", "description":

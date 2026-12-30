@@ -49,6 +49,8 @@ ENV MAP_MOSCOW_RESEARCH_PILOT_LIMIT=10
 ENV MAP_YANDEX_PHOTO_DISCOVERY_ENABLED=true
 # Explicitly approved fixed night cohort; server refuses after UTC21:10 30 Dec.
 ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
+# Canary start intentionally disabled; the owner can read historical status.
+ENV MAP_NIGHT_GEOMETRY_CANARY_ENABLED=false
 # Separate ordinary signed-in mode, no automatic AI action.
 ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
 ENV PICTURES_DIR=/pictures

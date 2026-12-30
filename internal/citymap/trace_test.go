@@ -284,3 +284,115 @@ func TestRetrievalTraceTypedProviderCodeSanitization(t *testing.T) {
 		t.Fatal(q)
 	}
 }
+
+func TestRefusalCauseTraceAllowlist(t *testing.T) {
+	for _, cause := range []string{"message_refusal", "finish_reason_content_filter", "provider_http_policy", "private payload"} {
+		d := TraceError{Stage: "extracting", Code: "refused", ProviderCode: "content_filter", Operation: "chat", HTTPStatus: 200, RefusalCause: cause}
+		if cause == "provider_http_policy" {
+			d.HTTPStatus = 400
+		}
+		got := sanitizeTraceError(d)
+		if cause == "private payload" {
+			d.RefusalCause = ""
+		}
+		if got != d {
+			t.Fatalf("%+v != %+v", got, d)
+		}
+	}
+	for _, bad := range []TraceError{
+		{Stage: "not-a-stage", Code: "private payload", ProviderCode: "private payload", Operation: "private payload", HTTPStatus: 999, RefusalCause: "message_refusal"},
+		{Stage: "extracting", Code: "invalid_response", ProviderCode: "content_filter", Operation: "chat", HTTPStatus: 200, RefusalCause: "message_refusal"},
+		{Stage: "extracting", Code: "refused", ProviderCode: "content_filter", Operation: "chat", HTTPStatus: 200, RefusalCause: "provider_http_policy"},
+		{Stage: "extracting", Code: "refused", ProviderCode: "permission_denied", Operation: "chat", HTTPStatus: 403, RefusalCause: "provider_http_policy"},
+	} {
+		got := sanitizeTraceError(bad)
+		if got.RefusalCause != "" || strings.Contains(got.Stage+got.Code+got.ProviderCode+got.Operation, "private payload") {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestRedactedPublicOriginOnly(t *testing.T) {
+	long := strings.Repeat("historical-building-", 4)
+	for _, tc := range []struct{ raw, origin, url string }{
+		{"https://archive.example.org/" + long, "https://archive.example.org", ""},
+		{"https://archive.example.org/house", "", "https://archive.example.org/house"},
+		{"https://archive.example.org/" + long + "?key=private", "", ""},
+		{"https://archive.example.org/" + long + "#private", "", ""},
+		{"https://user:password@archive.example.org/" + long, "", ""},
+		{"https://archive.example.org:443/" + long, "", ""},
+		{"https://archive.example.org/password/" + long, "", ""},
+		{"https://archive.example.org/secret/" + long, "", ""},
+		{"https://archive.example.org/email@example.org/" + long, "", ""},
+		{"https://archive.example.org/" + strings.Repeat("ab", 20) + "." + strings.Repeat("bc", 20) + "." + strings.Repeat("cd", 20), "", ""},
+		{"https://192.168.0.1/" + long, "", ""},
+		{"https://private.local/" + long, "", ""},
+		{"https://private.internal/" + long, "", ""},
+		{"https://private.test/" + long, "", ""},
+		{"https://" + strings.Repeat("x", 40) + ".example.org/" + long, "", ""},
+		{"http://archive.example.org/" + long, "", ""},
+	} {
+		got := sanitizeRetrieval(TraceRetrieval{Results: []TraceRetrievalResult{{
+			URL: tc.raw, SourceOrigin: "UNTRUSTED_LABEL", URLRedacted: true, Decision: "selected",
+		}}}).Results[0]
+		if got.URL != tc.url || got.SourceOrigin != tc.origin || got.URLRedacted != (tc.url == "") || got.Decision != "selected" {
+			t.Errorf("raw=%q got %+v, origin=%q url=%q", tc.raw, got, tc.origin, tc.url)
+		}
+	}
+}
+
+func TestMetroRefusalTraceSurvivesReload(t *testing.T) {
+	dir := t.TempDir()
+	now := func() time.Time { return time.Date(2026, 12, 30, 19, 0, 0, 0, time.UTC) }
+	store, err := openTraceStore(dir, now, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]string{}
+	for _, city := range []string{"spb", "samui", "msk", "bangkok", "unknown", "MSK", "msk%2fprivate"} {
+		feature := "test-osm-way-123"
+		r := store.begin(ResearchRequest{City: city, ID: feature, Accuracy: "expanded", Managed: true}, 1, nil, "")
+		if r == nil {
+			t.Fatal("nil trace")
+		}
+		ids[city] = r.ID()
+		r.Retrieval(TraceRetrieval{Status: "completed", Language: "en", Results: []TraceRetrievalResult{{
+			URL: "https://archive.example.org/" + strings.Repeat("very-long-public-building-slug-", 3), Decision: "selected", Reason: "source_evidence_selected",
+		}}})
+		r.ProviderError(TraceError{Stage: "extracting", Code: "refused", HTTPStatus: 200, ProviderCode: "content_filter", Operation: "chat", RefusalCause: "message_refusal"})
+		r.Finish("failed", nil, "not_found")
+	}
+	reopened, err := openTraceStore(dir, now, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for city, runID := range ids {
+		got, ok := reopened.get(city, "test-osm-way-123", runID)
+		if city == "unknown" || city == "MSK" || city == "msk%2fprivate" {
+			if ok {
+				t.Fatal("unknown city reloaded", city)
+			}
+			// Existing files remain untouched; schema rejection isn't deletion.
+			if _, err := os.Stat(filepath.Join(dir, "research-traces", runID+".json")); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if !ok || got.Status != "failed" || len(got.Errors) != 1 || got.Errors[0].RefusalCause != "message_refusal" ||
+			got.Errors[0].ProviderCode != "content_filter" || got.Errors[0].HTTPStatus != 200 || got.Errors[0].Operation != "chat" ||
+			len(got.Retrieval) != 1 || len(got.Retrieval[0].Results) != 1 || got.Retrieval[0].Results[0].SourceOrigin != "https://archive.example.org" ||
+			got.Retrieval[0].Results[0].URL != "" || !got.Retrieval[0].Results[0].URLRedacted {
+			t.Fatalf("city=%s got=%+v ok=%v", city, got, ok)
+		}
+		raw, e := os.ReadFile(filepath.Join(dir, "research-traces", runID+".json"))
+		if e != nil || strings.Contains(string(raw), "very-long-public-building-slug") {
+			t.Fatal("redacted path persisted", e)
+		}
+	}
+	for _, bad := range []string{"https://archive.example.org/private", "https://user@archive.example.org", "https://private.local", "https://archive.example.org?private=secret"} {
+		q := sanitizeStoredRetrieval(TraceRetrieval{Results: []TraceRetrievalResult{{URLRedacted: true, SourceOrigin: bad}}})
+		if q.Results[0].SourceOrigin != "" || !q.Results[0].URLRedacted {
+			t.Fatal(q)
+		}
+	}
+}

@@ -264,3 +264,140 @@ func TestNightBatchSequentialStopsAtFailureAndNeverReplays(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestNightGeometryCanaryExclusiveReserveAndDeadline(t *testing.T) {
+	t.Setenv("MAP_NIGHT_EXPERIMENT_ENABLED", "true")
+	data := t.TempDir()
+	src := filepath.Join(data, "gpo.geojson")
+	raw := `{"type":"FeatureCollection","features":[{"type":"Feature","id":"bangkok-osm-way-231293478","geometry":{"type":"Point","coordinates":[100.5152,13.7271]},"properties":{"name":"ไปรษณีย์กลาง","address":"1160, ถนนเจริญกรุง, 10500","source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/way/231293478"}}]}`
+	if e := os.WriteFile(src, []byte(raw), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := BuildMetroPack(PackBuildOptions{City: "bangkok", Input: src, OutputDir: data, Snapshot: "2026-12-26T00:00:00Z"}); e != nil {
+		t.Fatal(e)
+	}
+	journalDir := t.TempDir()
+	open := func() *Map {
+		m, e := Load("", nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableMetropolises(data); e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableFullResearch(journalDir, 20, 3, func(context.Context, ResearchRequest, func(string)) (ResearchResult, error) {
+			panic("drawing reservation is not provider access")
+		}); e != nil {
+			t.Fatal(e)
+		}
+		m.research.now = nightTestClock
+		return m
+	}
+	m := open()
+	if got := m.NightGeometryAvailability(); got != "" {
+		t.Fatal(got)
+	}
+	if e := m.ReserveNightDrawing("msk", "msk-osm-relation-3062892", "geometry"); e == nil {
+		t.Fatal("wrong canary accepted")
+	}
+	m.research.now = func() time.Time { return nightDeadline.Add(-15 * time.Minute) }
+	if got := m.NightGeometryAvailability(); got != "night_deadline" {
+		t.Fatal(got)
+	}
+	if e := m.ReserveNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry"); e == nil {
+		t.Fatal("late reservation accepted")
+	}
+	if p := m.NightProgress(); p.DrawingReserved != 0 {
+		t.Fatal(p)
+	}
+	m.research.now = nightTestClock
+	if e := m.ReserveNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry"); e != nil {
+		t.Fatal(e)
+	}
+	if p := m.NightProgress(); p.DrawingReserved != 110000 || !p.Busy {
+		t.Fatal(p)
+	}
+	if e := m.ReserveNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry"); e == nil {
+		t.Fatal("duplicate accepted")
+	}
+	m.FinishNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry", false)
+	p := m.NightProgress()
+	if p.DrawingReserved != 110000 || p.Busy || p.StoppedReason == "" {
+		t.Fatal(p)
+	}
+	m.Close()
+	m = open()
+	defer m.Close()
+	if p = m.NightProgress(); p.DrawingReserved != 110000 || p.StoppedReason == "" {
+		t.Fatal(p)
+	}
+	if e := m.ReserveNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry"); e == nil {
+		t.Fatal("failed reservation replayed")
+	}
+}
+
+// Upgrade from the existing 0.21 ledger with completed search and approximate
+// operations. The canary must preserve both pools and old legacy reservations.
+func TestNightGeometryUpgradeRetainsExistingReservations(t *testing.T) {
+	t.Setenv("MAP_NIGHT_EXPERIMENT_ENABLED", "true")
+	data := t.TempDir()
+	src := filepath.Join(data, "gpo.geojson")
+	if e := os.WriteFile(src, []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"bangkok-osm-way-231293478","geometry":{"type":"Point","coordinates":[100.5152,13.7271]},"properties":{"name":"ไปรษณีย์กลาง","address":"1160, ถนนเจริญกรุง, 10500","source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/way/231293478"}}]}`), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := BuildMetroPack(PackBuildOptions{City: "bangkok", Input: src, OutputDir: data, Snapshot: "2026-12-26T00:00:00Z"}); e != nil {
+		t.Fatal(e)
+	}
+	root := t.TempDir()
+	open := func() *Map {
+		m, e := Load("", nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableMetropolises(data); e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableFullResearch(root, 20, 3, func(context.Context, ResearchRequest, func(string)) (ResearchResult, error) { panic("no paid calls") }); e != nil {
+			t.Fatal(e)
+		}
+		m.research.now = nightTestClock
+		return m
+	}
+	m := open()
+	// Use same durable journal schema as 0.21 with completed existing attempts.
+	r := m.research
+	r.mu.Lock()
+	r.db.MoscowReservations[key("msk", "msk-osm-way-128945764")] = true
+	r.db.MoscowReservations[key("msk", "msk-osm-way-49494822")] = true
+	r.nightReserveLocked("samui", "samui-osm-way-528060872", "balanced", "trace-old")
+	r.nightFinishLocked("samui", "samui-osm-way-528060872", "balanced", "partial", false)
+	r.nightReserveLocked("msk", "msk-osm-relation-5371132", "approximate", "")
+	r.nightFinishLocked("msk", "msk-osm-relation-5371132", "approximate", "completed", false)
+	if e := r.save(); e != nil {
+		r.mu.Unlock()
+		t.Fatal(e)
+	}
+	r.mu.Unlock()
+	m.Close()
+	m = open()
+	if p := m.NightProgress(); p.SearchReserved != 10000 || p.DrawingReserved != 5000 || p.Busy || p.StoppedReason != "" {
+		t.Fatal(p)
+	}
+	if e := m.ReserveNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry"); e != nil {
+		t.Fatal(e)
+	}
+	if p := m.NightProgress(); p.SearchReserved != 10000 || p.DrawingReserved != 115000 || !p.Busy {
+		t.Fatal(p)
+	}
+	m.FinishNightDrawingStorageFailure("bangkok", "bangkok-osm-way-231293478", "geometry")
+	m.Close()
+	m = open()
+	defer m.Close()
+	p := m.NightProgress()
+	if p.SearchReserved != 10000 || p.DrawingReserved != 115000 || p.Busy || p.StoppedReason != "storage_failure" || len(p.Attempts) != 3 || p.Attempts[nightKey("bangkok", "bangkok-osm-way-231293478", "geometry")].Reason != "storage_failure" {
+		t.Fatal(p)
+	}
+	if e := m.ReserveNightDrawing("bangkok", "bangkok-osm-way-231293478", "geometry"); e == nil {
+		t.Fatal("duplicate reservation")
+	}
+}

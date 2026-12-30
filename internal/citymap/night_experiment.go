@@ -423,7 +423,7 @@ func (m *Map) startNightPhoto(city, id, user string, owner bool, batchID string)
 // experiment variant have been established by the illustration service.
 func (m *Map) ReserveNightDrawing(city, id, kind string) error {
 	r := m.research
-	if r == nil || kind != "approximate" {
+	if r == nil || kind != "approximate" && !(kind == "geometry" && city == "bangkok" && id == "bangkok-osm-way-231293478") {
 		return errors.New("night_disabled")
 	}
 	if _, ok := m.Detail(city, id); !ok {
@@ -437,7 +437,11 @@ func (m *Map) ReserveNightDrawing(city, id, kind string) error {
 	if reason := r.nightCheckLocked(city, id, kind); reason != "" {
 		return errors.New(reason)
 	}
-	if !r.now().UTC().Add(120 * time.Second).Before(nightDeadline) {
+	minimum := 120 * time.Second
+	if kind == "geometry" {
+		minimum = 16 * time.Minute
+	}
+	if !r.now().UTC().Add(minimum).Before(nightDeadline) {
 		return errors.New("night_deadline")
 	}
 	r.nightReserveLocked(city, id, kind, "")
@@ -447,6 +451,28 @@ func (m *Map) ReserveNightDrawing(city, id, kind string) error {
 	}
 	return nil
 }
+
+// NightGeometryAvailability is read-only. Actual eligibility is rechecked
+// atomically when the owner requests the one exact canary.
+func (m *Map) NightGeometryAvailability() string {
+	r := m.research
+	if r == nil {
+		return "night_disabled"
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.batchBlocksLocked("") {
+		return "night_busy"
+	}
+	if reason := r.nightCheckLocked("bangkok", "bangkok-osm-way-231293478", "geometry"); reason != "" {
+		return reason
+	}
+	if !r.now().UTC().Add(16 * time.Minute).Before(nightDeadline) {
+		return "night_deadline"
+	}
+	return ""
+}
+
 func (m *Map) FinishNightDrawing(city, id, kind string, success bool) {
 	r := m.research
 	if r == nil {
@@ -464,6 +490,28 @@ func (m *Map) FinishNightDrawing(city, id, kind string, success bool) {
 	}
 }
 
+// Terminal metadata could not be committed. Keep the original charge reserve,
+// persist a precise stop reason, and never authorize any replay.
+func (m *Map) FinishNightDrawingStorageFailure(city, id, kind string) {
+	r := m.research
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	k := nightKey(city, id, kind)
+	a, ok := r.db.NightAttempts[k]
+	if !ok || a.Status != "reserved" || kind != "geometry" || !nightAllowed(city, id, kind) {
+		return
+	}
+	r.nightFinishLocked(city, id, kind, "failed", true)
+	a = r.db.NightAttempts[k]
+	a.Reason = "storage_failure"
+	r.db.NightAttempts[k] = a
+	r.db.NightStoppedReason = "storage_failure"
+	_ = r.save()
+}
+
 // A deadline is imposed at the paid worker boundary as well as reservation.
 func nightWorkerContext(req ResearchRequest, limit time.Duration) (context.Context, context.CancelFunc) {
 	if req.NightExperiment {
@@ -478,6 +526,9 @@ func minTime(a, b time.Time) time.Time {
 	return b
 }
 func nightAllowed(city, id, kind string) bool {
+	if kind == "geometry" {
+		return city == "bangkok" && id == "bangkok-osm-way-231293478"
+	}
 	if nightDrawingKind(kind) {
 		// Actual read-only exact landmark cases, not invented footprints.
 		if city == "bangkok" && id == "bangkok-osm-way-231293478" {

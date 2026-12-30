@@ -88,6 +88,8 @@ func category(err error) string {
 		return "provider_unexpected_finish"
 	case errors.Is(err, errProviderInvalidSchema):
 		return "invalid_schema"
+	case errors.Is(err, errCanaryCallLimit):
+		return "canary_call_limit"
 	case errors.Is(err, errInvalidPrompt):
 		return "invalid_prompt"
 	case errors.Is(err, ErrRefused), errors.Is(err, errProviderFiltered):
@@ -223,7 +225,10 @@ func (service *Service) recordProblems(id string, diagnostics []diagnostic, stat
 	if strings.HasSuffix(id, approximateSuffix) {
 		algorithm, edition = "approximate", ApproximateEdition
 	}
-	houseID := strings.TrimSuffix(strings.TrimSuffix(id, betaSuffix), approximateSuffix)
+	if strings.HasSuffix(id, geometryCanarySuffix) {
+		algorithm, edition = "geometry_canary", GeometryCanaryEdition
+	}
+	houseID := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(id, betaSuffix), approximateSuffix), geometryCanarySuffix)
 	for _, item := range diagnostics {
 		pos := slices.IndexFunc(data, func(p Problem) bool {
 			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status && p.HTTPStatus == item.httpStatus && p.ProviderCode == item.providerCode && p.Operation == item.operation && p.ProviderParameter == item.providerParameter
