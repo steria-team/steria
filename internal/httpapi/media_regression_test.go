@@ -24,7 +24,9 @@ func (f photoTransport) RoundTrip(r *http.Request) (*http.Response, error) { ret
 
 func TestPhotoProxyRecoversAfterRejectedDownload(t *testing.T) {
 	const id = "samui-fixture"
-	photo := &houses.Photo{ID: id, Source: "https://upload.wikimedia.org/thumb/original.jpg", Page: "https://commons.wikimedia.org/wiki/File:Fixture.jpg"}
+	const thumb = "/wikipedia/commons/thumb/f/f0/Fixture.jpg/"
+	const recovered = thumb + "800px-Fixture.jpg"
+	photo := &houses.Photo{ID: id, Source: "https://upload.wikimedia.org" + thumb + "960px-Fixture.jpg", Page: "https://commons.wikimedia.org/wiki/File:Fixture.jpg"}
 	proxy := newPhotoProxy(func(key string) (*houses.Photo, bool) { return photo, key == id })
 	mux := http.NewServeMux()
 	mux.Handle("GET /v1/photo/{id}", proxy)
@@ -33,11 +35,12 @@ func TestPhotoProxyRecoversAfterRejectedDownload(t *testing.T) {
 	var attempts atomic.Int32
 	proxy.client.Transport = photoTransport(func(r *http.Request) (*http.Response, error) {
 		resp := &http.Response{StatusCode: 200, Header: make(http.Header), Body: http.NoBody, Request: r}
+		attempt := attempts.Add(1)
 		if r.URL.Host != "upload.wikimedia.org" {
 			return nil, errors.New("unexpected upstream host")
 		}
 		resp.Header.Set("Content-Type", "image/jpeg")
-		switch attempts.Add(1) {
+		switch attempt {
 		case 1:
 			resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(payload), strings.NewReader("x")))
 		case 2:
@@ -45,19 +48,22 @@ func TestPhotoProxyRecoversAfterRejectedDownload(t *testing.T) {
 			resp.Body = io.NopCloser(io.MultiReader(strings.NewReader("partial"), brokenPhotoStream{}))
 		case 3:
 			resp.StatusCode = 302
-			resp.Header.Set("Location", "https://maintenance.example/status")
+			resp.Header.Set("Location", "https://maintenance.example"+recovered)
 		case 4:
 			resp.StatusCode = 302
-			resp.Header.Set("Location", "/thumb/recovered.jpg")
+			resp.Header.Set("Location", "/thumb/recovered.jpg") // Outside Commons even on the allowed host.
+		case 5:
+			resp.StatusCode = 302
+			resp.Header.Set("Location", recovered)
 		default:
-			if r.URL.Path != "/thumb/recovered.jpg" {
+			if r.URL.Path != recovered {
 				return nil, errors.New("unexpected download path")
 			}
 			resp.Body = io.NopCloser(bytes.NewReader(payload))
 		}
 		return resp, nil
 	})
-	for i := 1; i <= 3; i++ {
+	for i := 1; i <= 4; i++ {
 		r := get()
 		checkAPIError(t, r, 502, "Could not load the photo")
 		if r.Header().Get("Cache-Control") != "no-store" || attempts.Load() != int32(i) {
@@ -66,7 +72,7 @@ func TestPhotoProxyRecoversAfterRejectedDownload(t *testing.T) {
 	}
 	for range 2 {
 		r := get()
-		if r.Code != 200 || !bytes.Equal(r.Body.Bytes(), payload) || r.Header().Get("Content-Length") != strconv.Itoa(len(payload)) || !strings.Contains(r.Header().Get("Link"), photo.Page) || !strings.Contains(r.Header().Get("Cache-Control"), "immutable") || attempts.Load() != 5 {
+		if r.Code != 200 || !bytes.Equal(r.Body.Bytes(), payload) || r.Header().Get("Content-Length") != strconv.Itoa(len(payload)) || !strings.Contains(r.Header().Get("Link"), photo.Page) || r.Header().Get("Cache-Control") != "no-cache" || attempts.Load() != 6 {
 			t.Fatalf("recovered download: HTTP %d, %d bytes, %v, upstream calls %d", r.Code, r.Body.Len(), r.Header(), attempts.Load())
 		}
 	}

@@ -107,7 +107,7 @@ func TestMetroPackFailureAndRecoveryOverHTTP(t *testing.T) {
 			t.Fatalf("startup diagnostic: %v", err)
 		}
 		card(t, app, "msk")
-		for _, path := range []string{"/v1/map/features?bbox=100.50,13.72,100.52,13.74&zoom=17", "/v1/city/houses?limit=1", "/v1/feature/bangkok-osm-way-1?enrichment=1", "/v1/house?address=1+Market+Street", "/v1/suggest?q=Market"} {
+		for _, path := range []string{"/v1/map/features?bbox=100.50,13.72,100.52,13.74&zoom=17", "/v1/city/houses?limit=1", "/v1/feature/bangkok-osm-way-1?enrichment=1", "/v1/house?address=1+Market+Street", "/v1/suggest?q=Market", "/v1/house/nearby?feature_id=bangkok-osm-way-1"} {
 			checkAPIError(t, request(app, "GET", path+"&city=bangkok", ""), 404, "city unavailable")
 		}
 		checkJSON(t, request(app, "GET", "/v1/osm/search?city=bangkok&q=River", ""), 200, `{"enabled":false,"results":[]}`)
@@ -126,7 +126,13 @@ func TestMetroPackFailureAndRecoveryOverHTTP(t *testing.T) {
 	}
 	checkAPIError(t, request(app, "GET", "/v1/feature/msk-osm-way-1?city=bangkok", ""), 404, "feature not found")
 	checkAPIError(t, request(app, "GET", "/v1/house?city=bangkok", ""), 400, "address required")
-	checkAPIError(t, request(app, "GET", "/v1/house/nearby?city=bangkok&address=1+Market+Street", ""), 404, "legacy address or architect search is unavailable in this city")
+	checkAPIError(t, request(app, "GET", "/v1/house/nearby?city=bangkok&address=1+Market+Street", ""), 400, "feature_id or lat and lon required")
+	r := request(app, "GET", "/v1/house/nearby?city=bangkok&feature_id=bangkok-osm-way-1", "")
+	near := readAPIResponse[citymap.NearbyResult](t, r, 200)
+	if near.House.CityID != "bangkok" || near.House.FeatureID != h.FeatureID || near.Truncated || len(near.Nearby) != 1 ||
+		near.Nearby[0].CityID != "bangkok" || near.Nearby[0].FeatureID != "bangkok-osm-way-2" {
+		t.Fatalf("nearby buildings after restoring the Bangkok pack: %s", r.Body)
+	}
 
 	for _, city := range []string{"msk", "bangkok"} {
 		path := "/v1/feature/" + city + "-osm-way-1/research?city=" + city

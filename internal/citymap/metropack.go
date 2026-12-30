@@ -131,7 +131,12 @@ func openDiskCity(dir, city string) (*diskCity, error) {
 		return nil, e
 	}
 	var manifest packManifest
-	if json.Unmarshal(raw, &manifest) != nil || manifest.Version != 1 || manifest.City != city || manifest.Count < 1 || manifest.Count > diskMaxCount || manifest.KnownCount < 0 || manifest.KnownCount > manifest.Count || manifest.Shards < 1 || manifest.Shards > diskMaxFiles || len(manifest.Files) != manifest.Shards+6 || manifest.Coverage != metroCities[city].Coverage {
+	if json.Unmarshal(raw, &manifest) != nil || manifest.Version != 1 || manifest.City != city ||
+		manifest.Count < 1 || manifest.Count > diskMaxCount ||
+		manifest.KnownCount < 0 || manifest.KnownCount > manifest.Count ||
+		manifest.SiteCount < 0 || manifest.SiteCount > manifest.Count ||
+		manifest.Shards < 1 || manifest.Shards > diskMaxFiles ||
+		len(manifest.Files) != manifest.Shards+6 || manifest.Coverage != metroCities[city].Coverage {
 		return nil, errors.New("invalid pack manifest")
 	}
 	if raw, e := hex.DecodeString(manifest.FootprintsSHA256); e != nil || len(raw) != 32 {

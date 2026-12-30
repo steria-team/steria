@@ -354,3 +354,63 @@ func TestMetroDiskViewportFeatureLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestMetroDiskSiteCountBounds(t *testing.T) {
+	root := t.TempDir()
+	buildDiskFixture(t, root, "msk", 1)
+
+	// One Bangkok contour has both a documented building use and an OSM site.
+	input := writeMetroSynthetic(t, root, "bangkok", 1)
+	digest, err := fileDigest(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	building := landmarkCard{ID: "hall", Scope: "building", RelatedFootprintID: "bangkok-osm-way-1",
+		LinkSemantics: "mapped physical building", Claims: map[string]landmarkClaim{
+			"current_use": {Value: json.RawMessage(`"Museum"`), SourceURL: "https://example.org/hall", Publisher: "Fixture archive"},
+		}}
+	osm := osmSidecar{Version: 1, City: "bangkok", MaskID: "osm:bangkok:historic-river-core", License: "ODbL-1.0",
+		Snapshot: diskTestSnapshot, BuildingsSHA256: digest.SHA256, BuildingCount: 1,
+		POIs: []osmPOI{{SourceID: "node/123", SourceVersion: 1, Lat: 13.730025, Lon: 100.480025, Name: "Duplicate", Kind: "amenity:cafe"}}}
+	if err := BuildMetroPack(PackBuildOptions{City: "bangkok", Input: input, OutputDir: root, Snapshot: diskTestSnapshot,
+		Landmarks: writeMetroSidecar(t, root, "landmarks.json", landmarkSidecar{Version: 1, City: "bangkok", Cards: []landmarkCard{building}}),
+		OSM:       writeMetroSidecar(t, root, "places.json", osm),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "msk.pack")
+	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest packManifest
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	for _, count := range []int{0, -1, manifest.Count + 1} {
+		t.Run(fmt.Sprintf("msk_site_count_%d", count), func(t *testing.T) {
+			manifest.SiteCount = count
+			writeMetroSidecar(t, dir, "manifest.json", manifest)
+			m, err := Load("", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			err = m.EnableMetropolises(root)
+			if count == 0 {
+				if err != nil || !m.CityAvailable("msk") {
+					t.Fatalf("valid zero site count: available=%t, err=%v", m.CityAvailable("msk"), err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "msk") || m.CityAvailable("msk") {
+				t.Fatalf("invalid site count %d: available=%t, err=%v", count, m.CityAvailable("msk"), err)
+			}
+			d := m.metro["bangkok"]
+			if d == nil || d.manifest.Count != 1 || d.manifest.SiteCount != 1 || d.manifest.KnownCount != 1 {
+				t.Fatal("expected Bangkok with one contour counted as both site and known")
+			}
+			if _, ok := m.Feature("bangkok", building.RelatedFootprintID); !ok {
+				t.Fatal("Bangkok contour unreadable")
+			}
+		})
+	}
+}
