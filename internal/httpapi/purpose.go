@@ -3,6 +3,7 @@ package httpapi
 import (
 	"log"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/steria-team/steria/internal/auth"
@@ -32,6 +33,9 @@ func describe(illustrator Illustrator, purposes Purposes, house houses.House) ho
 		case pictures.Absent, pictures.Drawing, pictures.Failed:
 			house.PurposeURL = purposePath + house.ID()
 		}
+	}
+	if os.Getenv("MAP_CANONICAL_FACTS_ENABLED") != "false" {
+		house.BuildingFacts = houses.LegacyBuildingFacts(house)
 	}
 	return illustrate(illustrator, house)
 }
@@ -83,7 +87,15 @@ func writePurpose(writer http.ResponseWriter, found *houses.Purpose, status pict
 	writer.Header().Set("Cache-Control", "no-store")
 	switch status {
 	case pictures.Ready:
-		writeJSON(writer, http.StatusOK, found)
+		if os.Getenv("MAP_CANONICAL_FACTS_ENABLED") == "false" {
+			writeJSON(writer, http.StatusOK, found)
+			return
+		}
+		facts := houses.LegacyBuildingFacts(houses.House{Purpose: found})
+		writeJSON(writer, http.StatusOK, struct {
+			*houses.Purpose
+			BuildingFacts map[string]houses.BuildingFact `json:"building_facts"`
+		}{found, map[string]houses.BuildingFact{"purpose": facts["purpose"], "original_purpose": facts["original_purpose"]}})
 	case pictures.Drawing:
 		writer.Header().Set("Retry-After", "3")
 		writeJSON(writer, http.StatusAccepted, map[string]string{"status": "searching"})

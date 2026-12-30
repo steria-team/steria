@@ -1,0 +1,334 @@
+package houses
+
+import (
+	"net"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+// BuildingFact is a derived, public building-scoped field. Value is omitted
+// for a tie between contradictory strongest claims. Sources retains the
+// accepted claims, never provider payloads or source-page contents.
+type BuildingFact struct {
+	Value      string         `json:"value,omitempty"`
+	Confidence string         `json:"confidence"`
+	Conflict   bool           `json:"conflict,omitempty"`
+	CheckedAt  string         `json:"checked_at,omitempty"`
+	Sources    []ResearchFact `json:"sources,omitempty"`
+}
+
+var BuildingFieldNames = []string{"name", "address", "purpose", "original_purpose", "years", "architect", "style"}
+
+const maxClaimsPerField = 6
+
+func BuildingField(field string) bool {
+	for _, f := range BuildingFieldNames {
+		if f == field {
+			return true
+		}
+	}
+	return false
+}
+func factKey(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+
+// Only exact controlled use labels across languages are equivalent; never
+// merge architect names, historical years or building identity by fuzzy text.
+func factValueKey(field, value string) string {
+	k := factKey(value)
+	if field == "purpose" || field == "original_purpose" {
+		switch k {
+		case "museum", "музей", "พิพิธภัณฑ์":
+			return "museum"
+		case "hotel", "гостиница", "отель", "โรงแรม":
+			return "hotel"
+		case "post office", "почта", "почтамт", "ที่ทำการไปรษณีย์":
+			return "post office"
+		case "school", "школа", "โรงเรียน":
+			return "school"
+		case "library", "библиотека", "ห้องสมุด":
+			return "library"
+		case "hospital", "больница", "โรงพยาบาล":
+			return "hospital"
+		case "office building", "office", "офис", "офисное здание":
+			return "office"
+		case "residential building", "жилой дом":
+			return "residential building"
+		case "warehouse", "склад":
+			return "warehouse"
+		case "theatre", "theater", "театр", "โรงละคร":
+			return "theatre"
+		case "church", "церковь":
+			return "church"
+		case "market", "рынок":
+			return "market"
+		case "bank", "банк":
+			return "bank"
+		case "palace", "дворец":
+			return "palace"
+		}
+	}
+	return k
+}
+func FactStrength(s string) int {
+	switch s {
+	case "verified":
+		return 4
+	case "source_reported":
+		return 3
+	case "ai_found":
+		return 2
+	case "map_derived":
+		return 1
+	}
+	return 0
+}
+
+var factPhone = regexp.MustCompile(`\+\d{1,3}[0-9 ()-]{7,}\d`)
+
+func safeFactText(s string, max int) bool {
+	return s != "" && utf8.ValidString(s) && utf8.RuneCountInString(s) <= max && !strings.ContainsAny(s, "<>@") && !factPhone.MatchString(s) && !strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) })
+}
+func safeFactURL(raw string) bool {
+	u, e := url.Parse(raw)
+	return e == nil && u.Scheme == "https" && u.Hostname() != "" && strings.Contains(u.Hostname(), ".") && net.ParseIP(u.Hostname()) == nil && !strings.HasSuffix(u.Hostname(), ".local") && !strings.HasSuffix(u.Hostname(), ".internal") && u.User == nil && u.Port() == "" && u.RawQuery == "" && u.Fragment == "" && !u.ForceQuery && len(raw) <= 900 && !strings.ContainsAny(raw, "\r\n\t")
+}
+
+// Generic label is not an identified public building. Retain the original map
+// label on legacy fields, but never use it as the compact card identity.
+var codeBuildingLabel = regexp.MustCompile(`(?i)^[a-z][a-z0-9/-]{0,2}$`)
+
+func GenericBuildingLabel(raw string) bool {
+	s := factKey(raw)
+	if s == "" || codeBuildingLabel.MatchString(s) {
+		return true
+	}
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Thai, r) }) {
+		if utf8.RuneCountInString(s) < 2 {
+			return true
+		}
+	} else if utf8.RuneCountInString(s) < 3 {
+		return true
+	}
+	if strings.IndexFunc(s, func(r rune) bool { return !unicode.IsDigit(r) }) == -1 {
+		return true
+	}
+	switch s {
+	case "building", "house", "hotel", "resort", "shop", "school", "temple", "restaurant", "office", "warehouse", "жилой дом", "здание", "дом", "гостиница", "отель", "школа", "склад", "корпус", "павильон", "อาคาร", "บ้าน", "วัด", "โรงแรม":
+		return true
+	}
+	for _, prefix := range []string{"building ", "block ", "unit ", "tower ", "корпус ", "литера ", "павильон ", "здание "} {
+		if v, ok := strings.CutPrefix(s, prefix); ok && utf8.RuneCountInString(v) <= 4 {
+			return true
+		}
+	}
+	return false
+}
+func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
+	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || !safeFactURL(f.Source.URL) || field == "name" && GenericBuildingLabel(f.Value) {
+		return ResearchFact{}, false
+	}
+	f.Value = strings.TrimSpace(f.Value)
+	switch f.Confidence {
+	case "verified":
+		if f.Verified != nil && !*f.Verified {
+			f.Confidence = "ai_found"
+		}
+	case "source_reported", "ai_found", "map_derived":
+	case "":
+		if f.IsVerified() {
+			f.Confidence = "verified"
+		} else {
+			f.Confidence = "ai_found"
+		}
+	default:
+		return ResearchFact{}, false
+	}
+	verified := f.Confidence == "verified"
+	f.Verified = &verified
+	// Do not allow arbitrary upstream labels or tokens in optional metadata.
+	if !safeFactText(f.Source.Title, 160) {
+		f.Source.Title = ""
+	}
+	if !safeFactText(f.Source.SourceID, 180) {
+		f.Source.SourceID = ""
+	}
+	if !safeFactText(f.Source.Match, 80) {
+		f.Source.Match = ""
+	}
+	if !safeFactText(f.Source.License, 80) {
+		f.Source.License = ""
+	}
+	if !safeFactURL(f.Source.LicenseURL) {
+		f.Source.LicenseURL = ""
+	}
+	if !safeFactText(f.Source.Snapshot, 64) {
+		f.Source.Snapshot = ""
+	}
+	if !safeFactText(f.Evidence, 80) {
+		f.Evidence = ""
+	}
+	if !safeFactText(f.Precision, 80) {
+		f.Precision = ""
+	}
+	if !validFactDate(f.CheckedAt) {
+		f.CheckedAt = ""
+	}
+	return f, true
+}
+
+// MergeBuildingClaims is deterministic, with bounded evidence. A stronger
+// claim can become preferred but never removes a contradictory weaker one
+// from the retained evidence merely because the model ran again.
+func MergeBuildingClaims(existing map[string][]ResearchFact, sets ...map[string]ResearchFact) map[string][]ResearchFact {
+	out := map[string][]ResearchFact{}
+	for _, field := range BuildingFieldNames {
+		all := append([]ResearchFact(nil), existing[field]...)
+		for _, set := range sets {
+			if f, ok := set[field]; ok {
+				all = append(all, f)
+			}
+		}
+		unique := map[string]ResearchFact{}
+		for _, candidate := range all {
+			f, ok := cleanClaim(field, candidate)
+			if !ok {
+				continue
+			}
+			k := factValueKey(field, f.Value) + "\x00" + f.Source.URL + "\x00" + f.Source.SourceID
+			if old, ok := unique[k]; !ok || FactStrength(f.Confidence) > FactStrength(old.Confidence) || FactStrength(f.Confidence) == FactStrength(old.Confidence) && f.CheckedAt > old.CheckedAt {
+				unique[k] = f
+			}
+		}
+		var sorted []ResearchFact
+		for _, f := range unique {
+			sorted = append(sorted, f)
+		}
+		sort.Slice(sorted, func(i, j int) bool {
+			a, b := sorted[i], sorted[j]
+			if FactStrength(a.Confidence) != FactStrength(b.Confidence) {
+				return FactStrength(a.Confidence) > FactStrength(b.Confidence)
+			}
+			if factValueKey(field, a.Value) != factValueKey(field, b.Value) {
+				return factValueKey(field, a.Value) < factValueKey(field, b.Value)
+			}
+			if a.Source.URL != b.Source.URL {
+				return a.Source.URL < b.Source.URL
+			}
+			if a.Source.SourceID != b.Source.SourceID {
+				return a.Source.SourceID < b.Source.SourceID
+			}
+			return a.CheckedAt > b.CheckedAt
+		})
+		// Reserve at least one representative of each value before filling
+		// corroborating sources, so repeated equal evidence cannot bury conflicts.
+		distinct := map[string]bool{}
+		var kept []ResearchFact
+		for _, f := range sorted {
+			if !distinct[factValueKey(field, f.Value)] && len(kept) < maxClaimsPerField {
+				distinct[factValueKey(field, f.Value)] = true
+				kept = append(kept, f)
+			}
+		}
+		for _, f := range sorted {
+			if len(kept) >= maxClaimsPerField {
+				break
+			}
+			found := false
+			for _, k := range kept {
+				if factValueKey(field, k.Value) == factValueKey(field, f.Value) && k.Source.URL == f.Source.URL && k.Source.SourceID == f.Source.SourceID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				kept = append(kept, f)
+			}
+		}
+		if len(kept) > 0 {
+			out[field] = kept
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func BuildBuildingFacts(claims map[string][]ResearchFact) map[string]BuildingFact {
+	normalized := MergeBuildingClaims(claims)
+	out := map[string]BuildingFact{}
+	for _, field := range BuildingFieldNames {
+		f := BuildingFact{Confidence: "unknown"}
+		values := normalized[field]
+		if len(values) > 0 {
+			first := values[0]
+			f.Value = first.Value
+			f.Confidence = first.Confidence
+			f.CheckedAt = first.CheckedAt
+			f.Sources = values
+			for _, other := range values[1:] {
+				if factValueKey(field, other.Value) == factValueKey(field, first.Value) {
+					continue
+				}
+				f.Conflict = true
+				if FactStrength(other.Confidence) == FactStrength(first.Confidence) {
+					f.Value = ""
+					f.Confidence = "conflict"
+					f.CheckedAt = ""
+				}
+			}
+		}
+		out[field] = f
+	}
+	return out
+}
+
+// Legacy SPB is an immutable source-reported dataset; the old purpose service
+// cached a shared model result, not independently verified current use.
+func LegacyBuildingFacts(h House) map[string]BuildingFact {
+	src := ResearchSource{URL: "https://kontikimaps.ru/how-old/cities250/datasets/", Title: "How old is this house", License: "ODbL-1.0", LicenseURL: "https://opendatacommons.org/licenses/odbl/1-0/", Snapshot: "2024"}
+	set := map[string]ResearchFact{}
+	add := func(k, v string) {
+		if v != "" {
+			set[k] = ResearchFact{Value: v, Source: src, Confidence: "source_reported", Evidence: "source_dataset"}
+		}
+	}
+	add("name", h.Name)
+	add("address", h.Address)
+	for k, p := range map[string]*string{"architect": h.Architect, "years": h.Years, "style": h.Style} {
+		if p != nil {
+			add(k, *p)
+		}
+	}
+	claims := MergeBuildingClaims(nil, set)
+	if h.Purpose != nil {
+		for field, value := range map[string]string{"purpose": h.Purpose.Now, "original_purpose": h.Purpose.Was} {
+			if value == "" {
+				continue
+			}
+			if h.Purpose.AI && !(field == "original_purpose" && h.Purpose.InferredOriginal) {
+				for _, source := range h.Purpose.Sources {
+					claims = MergeBuildingClaims(claims, map[string]ResearchFact{field: {Value: value, Source: ResearchSource{URL: source}, Confidence: "ai_found", Evidence: "legacy_ai_citations_shared", CheckedAt: h.Purpose.CheckedAt}})
+				}
+			} else {
+				claims = MergeBuildingClaims(claims, map[string]ResearchFact{field: {Value: value, Source: src, Confidence: "map_derived", Evidence: "name_inference"}})
+			}
+		}
+	}
+	return BuildBuildingFacts(claims)
+}
+
+func validFactDate(s string) bool {
+	if _, e := time.Parse(time.RFC3339, s); e == nil {
+		return true
+	}
+	if _, e := time.Parse(time.DateOnly, s); e == nil {
+		return true
+	}
+	return false
+}

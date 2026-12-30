@@ -370,3 +370,28 @@ func TestBonnyHotelActualListingAndPurpose(t *testing.T) {
 		})
 	}
 }
+
+func TestCanonicalOnlyEvidencePassingConflictsRetained(t *testing.T) {
+	const a = "https://example.org/a"
+	const b = "https://example.org/b"
+	const invalid = "https://example.org/invalid"
+	answer, _ := json.Marshal(map[string]any{"facts": []proposedFact{
+		{Field: "years", Value: "1900", URL: a, Excerpt: "Example Pavilion, 25 Shore Road, constructed in 1900"},
+		{Field: "years", Value: "1920", URL: b, Excerpt: "Example Pavilion, 25 Shore Road, constructed in 1920"},
+		{Field: "years", Value: "2020", URL: invalid, Excerpt: "Other Building, 25 Shore Road, constructed in 2020"},
+	}})
+	claims := map[string][]citymap.Fact{}
+	got, err := verifyFeatureFactsTrace(context.Background(), "samui", "Example Pavilion", "25 Shore Road", string(answer), []string{a, b, invalid}, func(_ context.Context, u string) (string, error) {
+		switch u {
+		case a:
+			return "Koh Samui. Example Pavilion, 25 Shore Road, constructed in 1900", nil
+		case b:
+			return "Koh Samui. Example Pavilion, 25 Shore Road, constructed in 1920", nil
+		default:
+			return "Koh Samui. Other Building, 25 Shore Road, constructed in 2020", nil
+		}
+	}, false, nil, &claims)
+	if err != nil || len(got) != 0 || len(claims["years"]) != 2 || claims["years"][0].Value != "1900" || claims["years"][1].Value != "1920" {
+		t.Fatal(got, claims, err)
+	}
+}

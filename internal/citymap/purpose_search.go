@@ -242,6 +242,15 @@ func (r *Research) runPurpose(k string, req ResearchRequest) {
 		rec.Reason = "purpose_search_failed"
 	}
 	if err == nil {
+		only := map[string][]Fact{}
+		for _, field := range []string{"purpose", "original_purpose"} {
+			for _, f := range result.Claims[field] {
+				if f.IsVerified() {
+					only[field] = append(only[field], f)
+				}
+			}
+		}
+		rec.FactClaims = houses.MergeBuildingClaims(only)
 		for _, field := range []string{"purpose", "original_purpose"} {
 			if f, ok := result.Facts[field]; ok && f.IsVerified() && strings.TrimSpace(f.Value) != "" && publicSourceURL(f.Source.URL) {
 				if rec.Info == nil {

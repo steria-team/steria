@@ -57,6 +57,7 @@ func (f ResearchFact) WithProvenance(verified bool) ResearchFact {
 }
 
 type House struct {
+	BuildingFacts   map[string]BuildingFact `json:"building_facts,omitempty"`
 	SiteScope       string                  `json:"site_scope,omitempty"`
 	SiteInfo        map[string]ResearchFact `json:"site_info,omitempty"`
 	ResearchInfo    map[string]ResearchFact `json:"research_info,omitempty"`

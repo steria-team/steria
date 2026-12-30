@@ -43,6 +43,24 @@ func checkJSON(test *testing.T, response *httptest.ResponseRecorder, status int,
 	}
 }
 
+// The new provenance projection is additive; assert legacy fields remain byte
+// semantically equivalent while requiring the new facts block on modern GET.
+func checkLegacyWithFacts(test *testing.T, response *httptest.ResponseRecorder, status int, expected string) {
+	test.Helper()
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		test.Fatal(err)
+	}
+	var facts map[string]houses.BuildingFact
+	if err := json.Unmarshal(body["building_facts"], &facts); err != nil || len(facts) == 0 {
+		test.Fatal("missing canonical facts", err)
+	}
+	delete(body, "building_facts")
+	stripped, _ := json.Marshal(body)
+	response.Body.Reset()
+	response.Body.Write(stripped)
+	checkJSON(test, response, status, expected)
+}
 func TestHouse(test *testing.T) {
 	index, err := loadHouses()
 	if err != nil {
@@ -52,11 +70,11 @@ func TestHouse(test *testing.T) {
 	get := func(address string) *httptest.ResponseRecorder {
 		return request(handler, "GET", "/v1/house?address="+url.QueryEscape(address), "")
 	}
-	checkJSON(test, get("проспект Медиков10 к2"), 200, `{
+	checkLegacyWithFacts(test, get("проспект Медиков10 к2"), 200, `{
 		"r_adress":"проспект Медиков10 к2","r_name":"","r_years_string":"2015",
 		"r_architect":null,"r_style":null,"lat":59.974136,"lon":30.314848
 	}`)
-	checkJSON(test, get("Каменноостровский проспект, дом 59"), 200, `{
+	checkLegacyWithFacts(test, get("Каменноостровский проспект, дом 59"), 200, `{
 		"r_adress":"197022, г.Санкт-Петербург, Каменноостровский проспект, дом 59, литера А",
 		"r_name":"Доходный дом И. Д. Агафонова","r_years_string":"1908-1909",
 		"r_architect":"Мульханов П. М.","r_style":"Модерн","lat":59.972496,"lon":30.306528,

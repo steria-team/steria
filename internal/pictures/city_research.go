@@ -43,6 +43,10 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		return service.researchCityPurpose(ctx, req, stage)
 	}
 	var facts map[string]citymap.Fact
+	accepted := map[string][]citymap.Fact{}
+	if req.Scope == "building" {
+		req.AcceptedClaims = &accepted
+	}
 	var err error
 	if !req.PhotoOnly {
 		// Leave a bounded portion of the 120s job budget for licensed photo
@@ -51,7 +55,7 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		facts, err = service.researchFeatureFacts(textCtx, req, stage)
 		cancel()
 	}
-	result := citymap.ResearchResult{Facts: facts}
+	result := citymap.ResearchResult{Facts: facts, Claims: accepted}
 	if (req.City == "samui" || req.ExplicitPhoto) && req.Scope != "site" && !req.SkipPhoto && ctx.Err() == nil {
 		stage("photos")
 		// Commons serves a free, license-aware metadata API. Do not scrape
@@ -128,7 +132,7 @@ If an exact quote is unavailable, you may propose a sourced fact as uncertain, b
 	req.Trace.RawAnswer(answer)
 	j.pay(biographyExtraCost, nil)
 	stage("checking_sources")
-	facts, err := verifyFeatureFactsTrace(ctx, req.City, req.Name, req.Address, answer, citations, readFeaturePage, req.City == "samui", req.Trace)
+	facts, err := verifyFeatureFactsTrace(ctx, req.City, req.Name, req.Address, answer, citations, readFeaturePage, req.City == "samui", req.Trace, req.AcceptedClaims)
 	if err != nil {
 		req.Trace.Error("checking_sources", category(err))
 	}
@@ -262,12 +266,18 @@ func verifyFeatureFacts(ctx context.Context, city, name, address, answer string,
 func verifyFeatureFactsMode(ctx context.Context, city, name, address, answer string, citations []string, read func(context.Context, string) (string, error), relaxed bool) (map[string]citymap.Fact, error) {
 	return verifyFeatureFactsTrace(ctx, city, name, address, answer, citations, read, relaxed, nil)
 }
-func verifyFeatureFactsTrace(ctx context.Context, city, name, address, answer string, citations []string, read func(context.Context, string) (string, error), relaxed bool, trace *citymap.TraceRecorder) (map[string]citymap.Fact, error) {
+func verifyFeatureFactsTrace(ctx context.Context, city, name, address, answer string, citations []string, read func(context.Context, string) (string, error), relaxed bool, trace *citymap.TraceRecorder, claims ...*map[string][]citymap.Fact) (map[string]citymap.Fact, error) {
 	var response struct {
 		Facts []proposedFact `json:"facts"`
 	}
 	if err := parseAnswer(answer, &response); err != nil {
 		return nil, err
+	}
+	retain := func(field string, f citymap.Fact) {
+		if len(claims) > 0 && claims[0] != nil {
+			out := *claims[0]
+			out[field] = append(out[field], f)
+		}
 	}
 	pages := map[string]string{}
 	verified := map[string]citymap.Fact{}
@@ -364,6 +374,7 @@ func verifyFeatureFactsTrace(ctx context.Context, city, name, address, answer st
 		strictReason := strictEvidenceReason(city, name, address, f.Field, value, excerpt, page, restricted, limited)
 		fact := citymap.Fact{Value: strings.TrimSpace(f.Value), Source: citymap.Source{URL: f.URL}, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
 		if strictReason == "" {
+			retain(f.Field, fact.WithProvenance(true))
 			add(verified, verifiedConflict, f.Field, fact.WithProvenance(true))
 			d.Decision, d.Confidence, d.Reason = "verified", "verified", "accepted_verified"
 			if normalized != "" {
@@ -375,6 +386,7 @@ func verifyFeatureFactsTrace(ctx context.Context, city, name, address, answer st
 		d.StrictReason = strictReason
 		if relaxed && city == "samui" {
 			if reason := relaxedEvidenceReason(city, name, address, f, page, restricted); reason == "" {
+				retain(f.Field, fact.WithProvenance(false))
 				add(uncertain, uncertainConflict, f.Field, fact.WithProvenance(false))
 				d.Decision, d.Confidence, d.Reason = "ai_found", "ai_found", "accepted_ai_found"
 				if normalized != "" {

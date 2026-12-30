@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"os"
 	"strings"
 	"time"
 
@@ -91,6 +92,22 @@ func photoIdentityFingerprint(req ResearchRequest) string {
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
+
+const autoPhotoDailyLimit = 30
+const autoPhotoPerUser = 5
+const autoPhotoInterval = 2 * time.Second
+
+func photoRetryDelay(rec record) time.Duration {
+	if rec.Status == "failed" || rec.Status == "partial" || rec.Status == "not_found" && rec.AutoPhotoAttempt {
+		return 10 * time.Minute
+	}
+	if rec.Status == "not_found" {
+		return 30 * 24 * time.Hour
+	}
+	return 0
+}
+func autoPhotoEnabled() bool { return os.Getenv("MAP_AUTO_PHOTO_ENABLED") != "false" }
+
 func (m *Map) attachPhoto(d Detail) Detail {
 	if !licensedCity(d.City) {
 		return d
@@ -101,11 +118,14 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	}
 	available := false
 	d.PhotoSearchAvailable = &available
+	autoAvailable := false
+	d.AutoPhotoAvailable = &autoAvailable
 	if m.research == nil || !m.research.photoBackfill {
 		return d
 	}
 	r := m.research
 	rec := r.readKey(photoKey(d.City, d.ID))
+	attempted := rec.Status != ""
 	req, reason := m.photoIdentity(d)
 	if rec.Status != "researching" && rec.PhotoIdentity != "" && (reason != "" || rec.PhotoIdentity != photoIdentityFingerprint(req)) {
 		rec = record{}
@@ -148,7 +168,15 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	if d.PhotoStatus == "searching" {
 		return d
 	}
-	if rec.Status == "" || rec.Status == "failed" && r.now().Sub(rec.At) >= 10*time.Minute || rec.Status == "partial" && r.now().Sub(rec.At) >= 10*time.Minute || rec.Status == "not_found" && r.now().Sub(rec.At) >= 30*24*time.Hour {
+	if !attempted && d.PhotoStatus == "not_tried" && autoPhotoEnabled() {
+		autoAvailable = true
+	}
+	delay := photoRetryDelay(rec)
+	if delay > 0 && r.now().Sub(rec.At) < delay {
+		next := rec.At.Add(delay).UTC()
+		d.PhotoRetryAt = &next
+	}
+	if rec.Status == "" || delay > 0 && r.now().Sub(rec.At) >= delay {
 		available = true
 	}
 	return d
@@ -157,6 +185,15 @@ func (m *Map) attachPhoto(d Detail) Detail {
 // StartPhoto is explicit, authenticated, globally and personally limited for
 // visitors, single-flight per building across text and photo research.
 func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error) {
+	return m.startPhoto(city, id, user, owner, false)
+}
+
+// AutomaticPhoto is explicit opt-in at the actual signed-in card open. It
+// reserves a separate free-source budget, never the paid text/drawing quota.
+func (m *Map) StartAutomaticPhoto(city, id, user string) (Detail, int, error) {
+	return m.startPhoto(city, id, user, false, true)
+}
+func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, int, error) {
 	d, ok := m.Detail(city, id)
 	if !ok {
 		return d, 404, nil
@@ -172,6 +209,9 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		if d.PhotoStatus == "searching" {
 			return d, 202, nil
 		}
+		return d, 200, nil
+	}
+	if automatic && (!autoPhotoEnabled() || d.AutoPhotoAvailable == nil || !*d.AutoPhotoAvailable) {
 		return d, 200, nil
 	}
 	if d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable {
@@ -195,7 +235,16 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		return d, 202, nil
 	}
 	now := r.now().UTC()
-	if !stale && (prior.Photo != nil || prior.Status == "not_found" && now.Sub(prior.At) < 30*24*time.Hour || (prior.Status == "failed" || prior.Status == "partial") && now.Sub(prior.At) < 10*time.Minute) {
+	if automatic {
+		// No auto revalidation/retry, even after a stale fingerprint or cooldown.
+		old := r.db.Records[key(city, id)]
+		if prior.Status != "" || old.Photo != nil || !old.PhotoCheckedAt.IsZero() {
+			r.mu.Unlock()
+			d, _ = m.Detail(city, id)
+			return d, 200, nil
+		}
+	}
+	if !stale && (prior.Photo != nil || photoRetryDelay(prior) > 0 && now.Sub(prior.At) < photoRetryDelay(prior)) {
 		r.mu.Unlock()
 		d, _ = m.Detail(city, id)
 		return d, 200, nil
@@ -205,16 +254,32 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		d.PhotoReason = "busy"
 		return d, 429, nil
 	}
-	if r.db.Day != now.Format(time.DateOnly) {
-		r.db.Day = now.Format(time.DateOnly)
-		r.db.Total = 0
-		r.db.OwnerTotal = 0
-		r.db.Users = map[string]int{}
-	}
-	if !owner && (r.db.Total >= r.limit || r.db.Users[user] >= r.perUser) {
-		r.mu.Unlock()
-		d.PhotoReason = "daily_limit"
-		return d, 429, nil
+	if automatic {
+		if r.db.AutoPhotoDay != now.Format(time.DateOnly) {
+			r.db.AutoPhotoDay = now.Format(time.DateOnly)
+			r.db.AutoPhotoTotal = 0
+			r.db.AutoPhotoUsers = map[string]int{}
+		}
+		if r.db.AutoPhotoUsers == nil {
+			r.db.AutoPhotoUsers = map[string]int{}
+		}
+		if r.db.AutoPhotoTotal >= autoPhotoDailyLimit || r.db.AutoPhotoUsers[user] >= autoPhotoPerUser || !r.db.AutoPhotoLastAt.IsZero() && now.Sub(r.db.AutoPhotoLastAt) < autoPhotoInterval {
+			r.mu.Unlock()
+			d.PhotoReason = "auto_photo_limit"
+			return d, 429, nil
+		}
+	} else {
+		if r.db.Day != now.Format(time.DateOnly) {
+			r.db.Day = now.Format(time.DateOnly)
+			r.db.Total = 0
+			r.db.OwnerTotal = 0
+			r.db.Users = map[string]int{}
+		}
+		if !owner && (r.db.Total >= r.limit || r.db.Users[user] >= r.perUser) {
+			r.mu.Unlock()
+			d.PhotoReason = "daily_limit"
+			return d, 429, nil
+		}
 	}
 	if len(r.db.Records) >= 50000 && prior.Status == "" {
 		r.mu.Unlock()
@@ -228,8 +293,13 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		d.PhotoReason = "busy"
 		return d, 429, nil
 	}
-	r.db.Records[k] = record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint}
-	if owner {
+	r.db.Records[k] = record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic}
+	lastAuto := r.db.AutoPhotoLastAt
+	if automatic {
+		r.db.AutoPhotoTotal++
+		r.db.AutoPhotoUsers[user]++
+		r.db.AutoPhotoLastAt = now
+	} else if owner {
 		r.db.OwnerTotal++
 	} else {
 		r.db.Total++
@@ -241,7 +311,11 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		} else {
 			r.db.Records[k] = prior
 		}
-		if owner {
+		if automatic {
+			r.db.AutoPhotoTotal--
+			r.db.AutoPhotoUsers[user]--
+			r.db.AutoPhotoLastAt = lastAuto
+		} else if owner {
 			r.db.OwnerTotal--
 		} else {
 			r.db.Total--
@@ -252,12 +326,12 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		return d, 500, err
 	}
 	r.mu.Unlock()
-	go r.runExplicitPhoto(k, req)
+	go r.runExplicitPhoto(k, req, automatic)
 	d, _ = m.Detail(city, id)
 	return d, 202, nil
 }
 
-func (r *Research) runExplicitPhoto(k string, req ResearchRequest) {
+func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic bool) {
 	defer func() { <-r.slots }()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
@@ -268,7 +342,7 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest) {
 	})
 	r.setStage(k, "saving")
 	now := r.now().UTC()
-	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req)}
+	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic}
 	if err != nil {
 		rec.Status = "failed"
 		rec.Stage = "failed"
@@ -283,7 +357,7 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest) {
 	defer r.mu.Unlock()
 	r.db.Records[k] = rec
 	if err := r.save(); err != nil {
-		r.db.Records[k] = record{Status: "failed", Stage: "failed", Reason: "storage_failed", At: now}
+		r.db.Records[k] = record{Status: "failed", Stage: "failed", Reason: "storage_failed", At: now, AutoPhotoAttempt: automatic}
 		return
 	}
 	if rec.Photo != nil {
