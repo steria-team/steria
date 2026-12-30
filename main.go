@@ -110,7 +110,14 @@ func newIllustrator() (*pictures.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	log.Printf("houses are drawn, at most %d a day", perDay)
+	if raw := os.Getenv("PICTURES_BETA_ENABLED"); raw != "" {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return nil, fmt.Errorf("PICTURES_BETA_ENABLED: %w", err)
+		}
+		service.SetBetaEnabled(enabled)
+	}
+	log.Printf("houses are drawn, at most %d orders a day; beta enabled: %t", perDay, service.BetaEnabled())
 	return service, nil
 }
 

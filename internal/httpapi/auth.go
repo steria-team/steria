@@ -89,7 +89,7 @@ func startIllustration(index *houses.Index, illustrator Illustrator, visitors *a
 		defer one.Unlock()
 		token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
 		user, ok := visitors.User(token)
-		picture, err := illustrator.Look(house)
+		picture, err := lookDrawing(illustrator, house, isBeta(request))
 		if err == nil && picture.Status == pictures.Drawing && ok {
 			err = illustrator.Follow(house, user)
 		}
@@ -107,7 +107,7 @@ func startIllustration(index *houses.Index, illustrator Illustrator, visitors *a
 				})
 				return
 			}
-			picture, err = illustrator.Start(house, user, owner)
+			picture, err = startDrawing(illustrator, house, user, owner, isBeta(request))
 			if err == nil && !owner && picture.Status == pictures.Drawing {
 				visitors.Count(user)
 			}

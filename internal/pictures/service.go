@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,13 +48,14 @@ const (
 
 // Service draws each house once and keeps the picture in a folder.
 type Service struct {
-	dir    string
-	city   City
-	studio Studio
-	load   photoLoader
-	perDay int
-	slots  chan struct{}
-	now    func() time.Time
+	dir          string
+	city         City
+	studio       Studio
+	load         photoLoader
+	perDay       int
+	betaDisabled bool
+	slots        chan struct{}
+	now          func() time.Time
 
 	mutex   sync.Mutex
 	drawing map[string]Stage
@@ -91,6 +93,10 @@ type Story struct {
 // Edition changes when the drawings are made in a new way, so that each house
 // is drawn again. The files of the old edition stay in the folder.
 const Edition = "2"
+
+// BetaEdition versions the experimental pipeline independently.
+const BetaEdition = "1"
+const betaSuffix = ".beta"
 
 // NewService starts at most perDay drawings a day (UTC). The folder must
 // exist.
@@ -132,6 +138,9 @@ func (service *Service) today() string {
 }
 
 func (service *Service) path(id, extension string) string {
+	if strings.HasSuffix(id, betaSuffix) {
+		return filepath.Join(service.dir, id+".v"+BetaEdition+extension)
+	}
 	return filepath.Join(service.dir, id+".v"+Edition+extension)
 }
 
@@ -173,7 +182,45 @@ func (service *Service) look(id string) (Picture, *record, error) {
 // An unlimited drawing starts in any case and does not count. The user, who may
 // be unknown, finds the drawing in Orders.
 func (service *Service) Start(house houses.House, user string, unlimited bool) (Picture, error) {
+	return service.start(house, user, unlimited, false, false)
+}
+
+// StartPair reserves one house request and queues independent classic and beta variants.
+func (service *Service) BetaEnabled() bool { return !service.betaDisabled }
+
+// SetBetaEnabled is configured once, before serving requests and resuming jobs.
+func (service *Service) SetBetaEnabled(enabled bool) { service.betaDisabled = !enabled }
+
+func (service *Service) StartPair(house houses.House, user string, unlimited bool) (Picture, error) {
+	return service.start(house, user, unlimited, false, true)
+}
+
+// StartBeta starts beta and, if the classic variant is absent, starts the pair.
+func (service *Service) StartBeta(house houses.House, user string, unlimited bool) (Picture, error) {
+	return service.start(house, user, unlimited, true, true)
+}
+
+func (service *Service) LookBeta(house houses.House) (Picture, error) {
+	if !service.BetaEnabled() {
+		return Picture{Status: Unknown}, nil
+	}
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	picture, _, err := service.look(house.ID() + betaSuffix)
+	return picture, err
+}
+
+func (service *Service) start(house houses.House, user string, unlimited, beta, pair bool) (Picture, error) {
+	if beta && !service.BetaEnabled() {
+		return Picture{Status: Unknown}, nil
+	}
+	if !service.BetaEnabled() {
+		pair = false
+	}
 	id := house.ID()
+	if beta {
+		id += betaSuffix
+	}
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	picture, known, err := service.look(id)
@@ -192,21 +239,50 @@ func (service *Service) Start(house houses.House, user string, unlimited bool) (
 		}
 		service.started++
 	}
+	// Resolve both variants before starting work. A failed or already queued beta
+	// is independent of the classic result and is not automatically charged again.
+	var otherKnown *record
+	otherID := house.ID() + betaSuffix
+	if beta {
+		otherID = house.ID()
+	}
+	queueOther := false
+	if pair {
+		found, saved, otherErr := service.look(otherID)
+		queueOther, otherKnown = otherErr == nil && found.Status == Absent, saved
+	}
 	service.drawing[id] = Queued
-	service.put(user, id)
+	service.put(user, house.ID())
 	service.queue.Tries[id] = 1
+	if queueOther {
+		service.drawing[otherID] = Queued
+		service.queue.Tries[otherID] = 1
+	}
 	if err := service.saveQueue(); err != nil {
 		// It is drawn all the same, but would not survive a restart.
 		log.Printf("queue of the drawings: %v", err)
 	}
 	// Goes on without the visitor: the picture is for everyone.
 	go service.run(id, house, known)
+	if queueOther {
+		go service.run(otherID, house, otherKnown)
+	}
 	return Picture{Status: Drawing, Stage: Queued}, nil
 }
 
 // Story returns nil when the house has no finished drawing.
 func (service *Service) Story(house houses.House) (*Story, error) {
-	id := house.ID()
+	return service.story(house.ID())
+}
+
+func (service *Service) StoryBeta(house houses.House) (*Story, error) {
+	if !service.BetaEnabled() {
+		return nil, nil
+	}
+	return service.story(house.ID() + betaSuffix)
+}
+
+func (service *Service) story(id string) (*Story, error) {
 	if _, err := os.Stat(service.path(id, ".jpg")); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
@@ -250,13 +326,24 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		service.drawing[id] = stage
 	}
 	if known == nil {
-		facts, err := look(ctx, job, service.load, service.city, house, stage)
+		var facts Facts
+		var err error
+		beta := strings.HasSuffix(id, betaSuffix)
+		if beta {
+			facts, err = lookBeta(ctx, job, service.load, service.city, house, stage)
+		} else {
+			facts, err = look(ctx, job, service.load, service.city, house, stage)
+		}
 		if err != nil {
 			return false, err
 		}
 		known = &record{Address: house.Address, Facts: facts}
 		if facts.Confidence != None {
-			known.Prompt = paintPrompt(service.city, kindOf(house), facts.Scene)
+			if beta {
+				known.Prompt = betaPrompt(service.city, kindOf(house), facts.Scene)
+			} else {
+				known.Prompt = paintPrompt(service.city, kindOf(house), facts.Scene)
+			}
 		}
 		// Kept even if the painting fails, so that the search is paid for once.
 		if err := service.remember(id, known); err != nil {
@@ -267,7 +354,14 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		return false, nil
 	}
 	stage(Painting)
-	painted, err := service.paint(ctx, job, known, kindOf(house), stage)
+	var painted []byte
+	var err error
+	if strings.HasSuffix(id, betaSuffix) {
+		// A rejected beta must not be silently replaced with an invented typical house.
+		painted, err = job.Paint(ctx, known.Prompt)
+	} else {
+		painted, err = service.paint(ctx, job, known, kindOf(house), stage)
+	}
 	if err != nil {
 		return false, err
 	}
