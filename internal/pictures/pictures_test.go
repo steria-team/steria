@@ -28,7 +28,7 @@ type fakeStudio struct {
 
 	query, prompt, reviewPrompt string
 	calls                       map[string]int
-	files                       int
+	files, reviewFiles          int
 }
 
 func (fake *fakeStudio) count(step string) {
@@ -49,6 +49,10 @@ func (fake *fakeStudio) FindPhotos(_ context.Context, query string) ([]WebPhoto,
 
 func (fake *fakeStudio) Study(_ context.Context, prompt string, files [][]byte) (string, error) {
 	fake.count("study")
+	if strings.Contains(prompt, "редактор") {
+		fake.reviewPrompt, fake.reviewFiles = prompt, len(files)
+		return fake.better, nil
+	}
 	fake.prompt, fake.files = prompt, len(files)
 	return fake.studied, nil
 }
@@ -221,15 +225,29 @@ func TestPhotoQuery(test *testing.T) {
 
 func TestPaintPrompt(test *testing.T) {
 	for name, city := range Cities {
-		// A description of the length that is asked for must fit whole.
-		full := strings.Repeat("я", maxScene)
-		prompt := paintPrompt(city, Facts{Scene: full})
-		if !strings.HasPrefix(prompt, full) || !strings.Contains(prompt, city.Look) {
-			test.Errorf("%s: unexpected prompt %s", name, prompt)
+		for _, kind := range []kind{building, bridge, monument} {
+			// A description of the length that is asked for must fit whole.
+			full := strings.Repeat("я", maxScene)
+			prompt := paintPrompt(city, kind, full)
+			if !strings.HasPrefix(prompt, kind.whole+" "+full+". "+city.Look) {
+				test.Errorf("%s: unexpected prompt %s", name, prompt)
+			}
+			long := paintPrompt(city, kind, strings.Repeat("ряды окон, ", 200))
+			if count := utf8.RuneCountInString(long); count > maxPrompt || !strings.Contains(long, "ряды окон. "+city.Look) {
+				test.Errorf("%s: %d characters: %s", name, count, long)
+			}
 		}
-		long := paintPrompt(city, Facts{Scene: strings.Repeat("окна, ", 200)})
-		if count := utf8.RuneCountInString(long); count > maxPrompt || !strings.Contains(long, "окна "+city.Look) {
-			test.Errorf("%s: %d characters: %s", name, count, long)
-		}
+	}
+}
+
+func TestReviewWithoutAnswer(test *testing.T) {
+	// The first review sees the photos. When it fails, the text is reviewed.
+	fake := &fakeStudio{
+		found:   []WebPhoto{{Image: "1"}, {Image: "2"}},
+		studied: `{"confidence":"high","photos":[2],"scene":"Пять этажей","unique":"эркер"}`, better: "не могу",
+	}
+	facts, _ := lookAt(test, fake, singer())
+	if facts.Scene != "Пять этажей" || fake.reviewFiles != 1 || fake.calls["study"] != 2 || fake.calls["review"] != 1 {
+		test.Errorf("got %+v, %d photos in the review, calls %v", facts, fake.reviewFiles, fake.calls)
 	}
 }
