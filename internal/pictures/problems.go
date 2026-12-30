@@ -78,6 +78,8 @@ func category(err error) string {
 		return searchXML.category()
 	}
 	switch {
+	case errors.Is(err, errWebSearchCooldown):
+		return "rate_limited"
 	case errors.Is(err, errProviderEmpty):
 		return "provider_empty_answer"
 	case errors.Is(err, errProviderTruncated):

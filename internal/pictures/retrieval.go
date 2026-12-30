@@ -239,7 +239,7 @@ func (yandex *Yandex) SearchWeb(ctx context.Context, query string) ([]webSearchR
 func (yandex *Yandex) SearchWebRussian(ctx context.Context, query string) ([]webSearchResult, error) {
 	return yandex.searchWebLocale(ctx, query, "SEARCH_TYPE_RU", "LOCALIZATION_RU", "213")
 }
-func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, localization, region string) ([]webSearchResult, error) {
+func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, localization, region string) (_ []webSearchResult, err error) {
 	if query == "" || utf8.RuneCountInString(query) > 400 {
 		return nil, errInvalidPrompt
 	}
@@ -259,6 +259,11 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 	req.Header.Set("Content-Type", "application/json")
 	client := *yandex.client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	finish, e := yandex.acquireWebSearch(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer func() { finish(err) }()
 	res, e := client.Do(req)
 	if e != nil {
 		if ctx.Err() != nil {
@@ -269,7 +274,7 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 	defer res.Body.Close()
 	raw, e := io.ReadAll(io.LimitReader(res.Body, retrievalMaxSearchAnswer+1))
 	if res.StatusCode != http.StatusOK {
-		return nil, &statusError{operation: "research", code: res.StatusCode, providerCode: safeProviderCode(raw)}
+		return nil, &statusError{operation: "research", code: res.StatusCode, providerCode: safeProviderCode(raw), retryAfter: webRetryAfter(res.Header.Get("Retry-After"), time.Now())}
 	}
 	if e != nil || len(raw) > retrievalMaxSearchAnswer {
 		return nil, errProviderTruncated
@@ -750,6 +755,9 @@ func (e *searchXMLFailure) category() string {
 
 func searchFailure(err error, tr *citymap.TraceRetrieval) bool {
 	tr.Status, tr.Reason = "failed", category(err)
+	if errors.Is(err, errWebSearchCooldown) {
+		return false
+	}
 	var xmlErr *searchXMLFailure
 	if errors.As(err, &xmlErr) {
 		tr.HTTPStatus, tr.SearchXMLCode = http.StatusOK, xmlErr.code

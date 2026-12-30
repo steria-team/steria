@@ -3,6 +3,7 @@ package pictures
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -30,12 +31,15 @@ type betaStudio struct {
 func (fake *betaStudio) FindPhotos(context.Context, string) ([]WebPhoto, error) {
 	return []WebPhoto{{Image: "1", Page: "https://example.com/1"}, {Image: "2", Page: "https://example.com/2"}}, nil
 }
-func (fake *betaStudio) Study(_ context.Context, prompt string, _ [][]byte) (string, error) {
+func (fake *betaStudio) Study(_ context.Context, prompt string, photos [][]byte) (string, error) {
 	switch {
 	case strings.Contains(prompt, "архитектурный исследователь"):
-		return `{"matching":[1,2],"facts":[{"kind":"view","text":"Фасад прямо","photos":[1]},{"kind":"shape","text":"Широкий прямоугольный корпус","photos":[1]},{"kind":"floors","text":"Четыре этажа","photos":[2]},{"kind":"detail","text":"Лишняя башня","photos":[2]},{"kind":"detail","text":"Фантазия","photos":[99]},{"kind":"detail","text":"Угловой эркер","photos":[1]}]}`, nil
+		return `{"matching":[1,2],"facts":[{"kind":"view","text":"Фасад прямо","photos":[1]},{"kind":"shape","text":"Широкий прямоугольный корпус","photos":[1]},{"kind":"floors","text":"Четыре этажа","photos":[2]},{"kind":"detail","text":"Лишняя башня","photos":[2]},{"kind":"detail","text":"Фантазия","photos":[99]},{"kind":"detail","text":"Угловой эркер","photos":[1]},{"kind":"aspect","text":"wide","photos":[1]},{"kind":"massing","text":"Единый прямоугольный объём","photos":[1]}]}`, nil
 	case strings.Contains(prompt, "независимый проверяющий"):
-		return `{"accepted":[1,2,3,5,100],"whole_photos":[1]}`, nil
+		if len(photos) == 1 {
+			return `{"accepted":[1,2,3,4,5],"whole_photos":[1]}`, nil
+		}
+		return `{"accepted":[1,2,3,5,6,7,100],"whole_photos":[1]}`, nil
 	case strings.Contains(prompt, "редактор"):
 		return `{"scene":"Классический фасад","unique":"Эркер"}`, nil
 	default:
@@ -554,13 +558,14 @@ func TestBetaReviewWholePhotoAllowsNeutralView(t *testing.T) {
 		name, reply, reason string
 		ready               bool
 	}{
-		{"shape accepted and object visible", `{"accepted":[2,5],"whole_photos":[1]}`, "", true},
+		{"shape accepted and object visible", `{"accepted":[2,5,6,7],"whole_photos":[1]}`, "", true},
+		{"missing geometry approval", `{"accepted":[1,2,5],"whole_photos":[1]}`, "beta_review_no_verified_geometry", false},
 		{"empty approval", `{"accepted":[],"whole_photos":[1]}`, "beta_review_no_accepted_facts", false},
 		{"details only", `{"accepted":[5],"whole_photos":[1]}`, "beta_review_no_verified_shape", false},
-		{"silhouette from partial photo", `{"accepted":[2,5],"whole_photos":[]}`, "beta_review_no_full_object", false},
-		{"whole photo is different", `{"accepted":[2,5],"whole_photos":[2]}`, "beta_review_no_full_object", false},
-		{"missing explicit full view", `{"accepted":[2,5]}`, "beta_review_no_full_object", false},
-		{"legacy same-photo view and silhouette", `{"accepted":[1,2,5]}`, "", true},
+		{"silhouette from partial photo", `{"accepted":[2,5,6,7],"whole_photos":[]}`, "beta_review_no_full_object", false},
+		{"whole photo is different", `{"accepted":[2,5,6,7],"whole_photos":[2]}`, "beta_review_no_full_object", false},
+		{"missing explicit full view", `{"accepted":[2,5,6,7]}`, "beta_review_no_full_object", false},
+		{"legacy same-photo view and silhouette lacks explicit whole proof", `{"accepted":[1,2,5,6,7]}`, "beta_review_no_full_object", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := &contractBetaStudio{reviewReply: tc.reply}
@@ -650,5 +655,152 @@ func TestBetaOldNegativeOnlyExplicitRetry(t *testing.T) {
 	}
 	if p, _ := s.StartBeta(house, "user", false); p.Status != Unknown || studio.betaStudies != 1 {
 		t.Fatal(p)
+	}
+}
+
+// The real saved Bangkok GPO beta story had symmetry/wings but no width/height
+// class or relative wing lengths. The public exact-subject reference shows a
+// long horizontal facade and a taller central section (owner's live QA).
+// This synthetic provider fixture tests preservation, not model accuracy.
+func TestBetaBangkokFacadeGeometrySurvivesPromptBudget(t *testing.T) {
+	const observation = `{"matching":[1],"facts":[
+        {"kind":"view","text":"Фронтальный вид фасада","photos":[1]},
+        {"kind":"shape","text":"Симметричный протяжённый прямоугольный силуэт","photos":[1]},
+        {"kind":"floors","text":"Несколько ровных рядов окон","photos":[1]},
+        {"kind":"roof","text":"Плоская кровля","photos":[1]},
+        {"kind":"material","text":"Серый фасад с вертикальными тягами","photos":[1]},
+        {"kind":"detail","text":"Круглый фонтан перед входом","photos":[1]},
+        {"kind":"detail","text":"Красные фигуры на углах центрального блока","photos":[1]},
+        {"kind":"detail","text":"Центральный вход с надписью","photos":[1]},
+        {"kind":"aspect","text":"very_wide","photos":[1]},
+        {"kind":"massing","text":"Два длинных низких симметричных крыла, центр заметно выше крыльев","photos":[1]}
+    ]}`
+	for _, tc := range []struct {
+		name, review string
+		want         bool
+	}{
+		{"all confirmed", `{"accepted":[1,2,3,4,5,6,7,8],"whole_photos":[1]}`, true},
+		{"review rejects proportion", `{"accepted":[1,2,3,4,5,6,8],"whole_photos":[1]}`, false},
+		{"review rejects segmentation", `{"accepted":[1,2,3,4,5,6,7],"whole_photos":[1]}`, false},
+		{"cropped facade", `{"accepted":[1,2,3,4,5,6,7,8],"whole_photos":[]}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &contractBetaStudio{studyReply: observation, reviewReply: tc.review}
+			j := &job{Studio: fake, licensedOnly: true}
+			h := houses.House{CityID: "bangkok", FeatureID: "bangkok-osm-way-231293478", Name: "Bangkok General Post Office", Photo: &houses.Photo{Source: "https://upload.wikimedia.org/wikipedia/commons/example.jpg", Page: "https://commons.wikimedia.org/wiki/File:Bangkok_General_Post_Office_07.23.jpg", License: "CC BY 4.0"}}
+			f, err := lookBeta(context.Background(), j, loadAll, Cities["bangkok"], h, func(Stage) {})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !tc.want {
+				if f.Confidence != None || j.insufficientReason == "" {
+					t.Fatal(f, j.insufficientReason)
+				}
+				return
+			}
+			prompt := betaPrompt(Cities["bangkok"], building, f.Scene)
+			if f.Confidence != High || f.Photos != 1 || len(f.Sources) != 1 || !validImagePrompt(prompt) {
+				t.Fatal(f, prompt)
+			}
+			for _, part := range []string{"ширина более чем втрое больше высоты", "Два длинных низких симметричных крыла, центр заметно выше крыльев", "Фронтальный вид фасада", "Симметричный протяжённый прямоугольный силуэт"} {
+				if !strings.Contains(prompt, part) {
+					t.Fatalf("missing %q: %s", part, prompt)
+				}
+			}
+			for _, bad := range []string{"фонтан", "надписью"} {
+				if strings.Contains(strings.ToLower(prompt+" "+f.Unique+" "+f.Details), bad) {
+					t.Fatal("foreground or signage survived", bad, prompt)
+				}
+			}
+		})
+	}
+}
+
+func TestBetaGeometryMustComeFromSameWholeObjectPhoto(t *testing.T) {
+	facts := []betaFact{
+		{Kind: "shape", Text: "Общий силуэт", Photos: []int{1, 2}},
+		{Kind: "aspect", Text: "wide", Photos: []int{1}},
+		{Kind: "massing", Text: "Два крыла", Photos: []int{2}},
+	}
+	got, reason := betaReviewedFacts(facts, betaReviewDecision{Accepted: []int{1, 2, 3}, WholePhotos: []int{1, 2}}, 2, true)
+	if got != nil || reason != "beta_review_no_verified_geometry" {
+		t.Fatal(got, reason)
+	}
+}
+
+func TestBetaAspectEnumRejectsUnverifiedText(t *testing.T) {
+	for _, raw := range []string{"unknown", "very wide", "5:1 точно", "башня", "very_wide; draw"} {
+		f := betaFacts(betaObservation{Matching: []int{1}, Facts: []betaFact{{Kind: "aspect", Text: raw, Photos: []int{1}}}}, 1)
+		if len(f) != 0 {
+			t.Fatal(raw, f)
+		}
+	}
+}
+
+func TestBetaOldPositiveWithoutDrawingRefreshesOnlyOnExplicitBeta(t *testing.T) {
+	fake := &contractBetaStudio{}
+	s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.load = loadAll
+	h := houses.House{Address: "geometry migration"}
+	old := &record{Facts: Facts{Confidence: High, Scene: "Старый силуэт"}, BetaEvidenceRevision: 2}
+	if err = s.remember(h.ID()+betaSuffix, old); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.LookBeta(h); p.Status != Absent || fake.betaStudies != 0 {
+		t.Fatal(p)
+	}
+	if _, err = s.StartPair(h, "u", false); err != nil {
+		t.Fatal(err)
+	}
+	if c, b := waitVariants(t, s, h); c.Status != Ready || b.Status != Absent || fake.betaStudies != 0 {
+		t.Fatal(c.Status, b.Status, fake.betaStudies)
+	}
+	if _, err = s.StartBeta(h, "u", false); err != nil {
+		t.Fatal(err)
+	}
+	if c, b := waitVariants(t, s, h); c.Status != Ready || b.Status != Ready || fake.betaStudies != 1 || fake.betaReviews != 1 {
+		t.Fatal(c.Status, b.Status, fake.betaStudies, fake.betaReviews)
+	}
+	r, err := s.recall(h.ID() + betaSuffix)
+	if err != nil || r.BetaEvidenceRevision != betaEvidenceRevision || strings.Contains(r.Prompt, "Старый силуэт") {
+		t.Fatal(r, err)
+	}
+}
+
+func TestBetaForegroundFilterDoesNotDropStructuralWords(t *testing.T) {
+	for _, structural := range []string{"Небольшой центральный объём", "Деревянная крыша", "Два крыла"} {
+		if betaForeground(structural) {
+			t.Fatal(structural)
+		}
+	}
+	for _, surrounding := range []string{"Круглый фонтан", "Голубое небо", "Перед входом деревья", "Надпись над входом"} {
+		if !betaForeground(surrounding) {
+			t.Fatal(surrounding)
+		}
+	}
+}
+
+func TestBetaGeometryNeverSilentlyDropsMandatoryPromptFact(t *testing.T) {
+	// UTF-16 makes non-BMP input especially expensive even below the rune limit.
+	// Mock provider output is deliberately too long to transmit all required facts.
+	makeFact := func(kind, text string) betaFact { return betaFact{Kind: kind, Text: text, Photos: []int{1}} }
+	ob := betaObservation{Matching: []int{1}, Facts: []betaFact{
+		makeFact("view", "Ракурс "+strings.Repeat("😀", 90)),
+		makeFact("shape", "Силуэт "+strings.Repeat("😀", 90)),
+		makeFact("aspect", "very_wide"),
+		makeFact("massing", "Объёмы "+strings.Repeat("😀", 90)),
+	}}
+	raw, err := json.Marshal(ob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &contractBetaStudio{studyReply: string(raw), reviewReply: `{"accepted":[1,2,3,4],"whole_photos":[1]}`}
+	j := &job{Studio: fake}
+	f, err := lookBeta(context.Background(), j, loadAll, Cities["spb"], houses.House{Address: "geometry limit"}, func(Stage) {})
+	if err != nil || f.Confidence != None || j.insufficientReason != "beta_geometry_prompt_limit" {
+		t.Fatal(f, j.insufficientReason, err)
 	}
 }

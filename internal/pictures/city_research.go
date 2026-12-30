@@ -88,8 +88,9 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 			photo, photoErr = findCommonsPhoto(ctx, req, publicClient())
 		}
 		if photoErr != nil {
-			req.Trace.Error("photos", "photo_lookup_failed")
-			req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: "photo_lookup_failed"}})
+			result.PhotoFailure = citymap.PhotoFailureFor(photoErr)
+			req.Trace.Error("photos", result.PhotoFailure.Code)
+			req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: result.PhotoFailure.Code}})
 		}
 		result.Photo = photo
 		result.PhotoAttempted = true

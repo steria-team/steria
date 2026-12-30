@@ -44,8 +44,8 @@ func TestCuratedSamuiActualSnapshot(t *testing.T) {
 			t.Fatal("mutable shared evidence")
 		}
 	}
-	if observed != 4 {
-		t.Fatalf("curated coverage %d, want 4", observed)
+	if observed != 6 {
+		t.Fatalf("curated coverage %d, want 6", observed)
 	}
 	d, _ := m.OSMDetail("samui", "samui-osm-way-189845960")
 	if d.Name != "Samui Beach Resort" || d.SiteEvidence.Name != "4U Resort Koh Samui" ||
@@ -62,7 +62,7 @@ func TestCuratedSamuiActualSnapshot(t *testing.T) {
 			t.Fatal(id, d)
 		}
 	}
-	t.Logf("9463 unchanged footprints, 284 OSM accepted anchors, %d site evidence cards (3 reviewed ONEP, 1 same-address official business); zero building facts", observed)
+	t.Logf("9463 unchanged footprints, 284 OSM accepted anchors, %d site evidence cards (3 reviewed ONEP, 2 hotel-site temporal evidence, 1 shrine-site evidence); zero building facts", observed)
 }
 
 func TestCuratedSiteRejectsChangedAnchor(t *testing.T) {

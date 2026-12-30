@@ -503,6 +503,7 @@ func (m *Map) OSMSearch(city, q string, limit int) []OSMSearchResult {
 			continue
 		}
 		x.Aliases = append([]string(nil), x.Aliases...)
+		x.SiteEvidence = reviewedSiteEvidence(city, id, x) // display only; no new aliases
 		candidates = append(candidates, ranked{OSMSearchResult{id, x, f.center[1], f.center[0]}, rank})
 	}
 	slices.SortFunc(candidates, func(a, b ranked) int {

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.20.1
+  version: 0.20.2
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1021,7 +1021,7 @@ paths:
                         algorithm: {type: string, enum: [classic, beta]}
                         edition: {type: string}
                         stage: {type: string}
-                        category: {type: string}
+                        category: {type: string, description: Безопасная диагностическая категория; beta_no_geometry_candidate / beta_review_no_verified_geometry означают отсутствие общей подтверждённой геометрии, beta_geometry_prompt_limit — недостаточный бюджет промпта для всех обязательных признаков}
                         status: {type: string, enum: [failed, recovered, unknown]}
                         first_at: {type: string, format: date-time}
                         last_at: {type: string, format: date-time}
@@ -1316,7 +1316,7 @@ components:
           required: [scope, relationship, name, source_url, publisher, license, checked_at]
           properties:
             scope: {type: string, enum: [site]}
-            relationship: {type: string, enum: [reviewed_site_match, official_name_at_same_address]}
+            relationship: {type: string, enum: [reviewed_site_match, official_name_at_same_address, operator_confirmed_former_site_name, reviewed_public_shrine_site]}
             name: {type: string}
             address: {type: string}
             category: {type: string, enum: [religious_site, resort]}
@@ -1329,6 +1329,15 @@ components:
             source_lat: {type: number}
             source_lon: {type: number}
             distance_to_osm_m: {type: number}
+            mapped_name_status:
+              type: string
+              enum: [former_site_name, historical_site_label, generic_site_descriptor]
+              description: Temporal or generic status of the immutable OSM site label, not a current building identity.
+            historical_name: {type: string, description: Source-reported former or historic site label; not a search alias or building fact.}
+            historical_name_source_url: {type: string, format: uri}
+            address_source_url: {type: string, format: uri}
+            location_evidence_url: {type: string, format: uri}
+            location_evidence_kind: {type: string, enum: [published_plus_code_pointer]}
     ResearchTraceSummary:
       type: object
       required: [run_id, feature_id, city, status, stage, algorithm_version, started_at]
@@ -1498,6 +1507,12 @@ components:
         photo_retry_at: {type: string, format: date-time}
         photo_stage: {type: string, enum: [photos, saving]}
         photo_reason: {type: string}
+        photo_failure_code:
+          type: string
+          description: Последняя сохранённая безопасная категория сбоя поиска фото; не текущий статус
+          enum: [commons_maxlag, commons_rate_limited, commons_unavailable, commons_auth, commons_api_error, commons_http_error, commons_invalid_response, commons_redirect_denied, photo_timeout, photo_cancelled, photo_network, photo_search_other]
+        photo_failure_status: {type: integer, minimum: 100, maximum: 599, description: HTTP-статус последнего сбоя если известен}
+        photo_failure_at: {type: string, format: date-time, description: Время последнего сохранённого сбоя UTC}
         research_scope: {type: string, enum: [site, building]}
         building_status: {type: string}
         building_stage: {type: string}
@@ -1519,6 +1534,10 @@ components:
         quota:
           $ref: '#/components/schemas/ResearchQuota'
         research_refresh_available: {type: boolean, description: Допустим один явный повтор исследования старой неполной или отрицательной записи}
+        research_block_reason:
+          type: string
+          enum: [site_identity_label_unresolved]
+          description: Новый платный поиск не запускается из-за отдельно проверенного исторического или общего имени места. Поле доступно и без enrichment; сохранённые сведения и статус не меняются.
         house:
           $ref: '#/components/schemas/House'
         name: {type: string}

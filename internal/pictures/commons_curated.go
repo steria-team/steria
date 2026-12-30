@@ -154,18 +154,18 @@ func commonsExactDepicts(ctx context.Context, client *http.Client, pageID int, q
 	params := url.Values{"action": {"wbgetentities"}, "format": {"json"}, "ids": {id}, "props": {"claims"}, "maxlag": {"5"}}
 	request, e := http.NewRequestWithContext(ctx, http.MethodGet, "https://commons.wikimedia.org/w/api.php?"+params.Encode(), nil)
 	if e != nil {
-		return false, e
+		return false, citymap.NewPhotoFailure("commons_http_error", 0)
 	}
 	request.Header.Set("User-Agent", "Steria/1.0 (building architecture research; https://github.com/steria-team/steria)")
 	copy := *client
 	copy.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, e := copy.Do(request)
 	if e != nil {
-		return false, e
+		return false, citymap.PhotoFailureFor(e)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return false, fmt.Errorf("Commons depicts metadata status %d", resp.StatusCode)
+		return false, commonsHTTPFailure(resp.StatusCode)
 	}
 	var data struct {
 		Error    json.RawMessage
@@ -175,10 +175,13 @@ func commonsExactDepicts(ctx context.Context, client *http.Client, pageID int, q
 		}
 	}
 	if e = json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&data); e != nil {
-		return false, e
+		if ctx.Err() != nil {
+			return false, citymap.PhotoFailureFor(ctx.Err())
+		}
+		return false, citymap.NewPhotoFailure("commons_invalid_response", resp.StatusCode)
 	}
 	if len(data.Error) > 0 && string(data.Error) != "null" {
-		return false, fmt.Errorf("Commons depicts metadata error")
+		return false, commonsAPIFailure(data.Error, resp.StatusCode)
 	}
 	entity, ok := data.Entities[id]
 	if !ok || len(data.Entities) != 1 || entity.Type != "mediainfo" || entity.ID != id {
