@@ -372,6 +372,9 @@ func robotsPattern(rule string) (*regexp.Regexp, int, bool) {
 	return compiled, length, e == nil
 }
 func robotsAllows(text, path string) bool {
+	// A UTF-8 BOM is a file signature, not a robots directive. Strip only
+	// one leading signature; embedded BOMs and malformed lines still fail closed.
+	text = strings.TrimPrefix(text, "\uFEFF")
 	path, ok := normalizeRobotsPath(path)
 	if !ok {
 		return false
