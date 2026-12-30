@@ -3,6 +3,7 @@ package pictures
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,5 +140,41 @@ func TestService(test *testing.T) {
 func TestServiceNeedsFolder(test *testing.T) {
 	if _, err := NewService(test.TempDir()+"/missing", Cities["spb"], nil, 1); err == nil {
 		test.Error("no error for a folder that cannot be written to")
+	}
+}
+
+func TestServiceWhenThePainterRefuses(test *testing.T) {
+	for _, item := range []struct {
+		name, softer, scene, unique string
+		refuse                      []string
+		paints                      int
+	}{
+		{"softer words help", `{"scene":"Купол на башне"}`, "Купол на башне", "купол", []string{"Крест"}, 2},
+		{"twice", `{"scene":"Купол на башне"}`, building.plain, "", []string{"Крест", "Купол"}, 3},
+		{"no softer words", "не могу", building.plain, "", []string{"Крест"}, 2},
+	} {
+		test.Run(item.name, func(test *testing.T) {
+			studio := &fakeStudio{
+				found:   []WebPhoto{{Image: "1", Page: "p1"}},
+				studied: `{"confidence":"high","photos":[1],"scene":"Крест на башне","unique":"купол"}`,
+				softer:  item.softer, refuse: item.refuse,
+			}
+			service, err := NewService(test.TempDir(), Cities["spb"], studio, 3)
+			if err != nil {
+				test.Fatal(err)
+			}
+			service.load = loadAll
+			house := houses.House{Address: "a"}
+			if picture := wait(test, service, house); picture.Status != Ready || len(studio.painted) != item.paints {
+				test.Fatalf("status %d after %d attempts", picture.Status, len(studio.painted))
+			}
+			story, err := service.Story(house)
+			if err != nil || story.Unique != item.unique || story.Prompt != paintPrompt(Cities["spb"], Facts{Scene: item.scene}) {
+				test.Errorf("unexpected story %+v, %v", story, err)
+			}
+			if notes := service.Stats(true).Costs.Notes; len(notes) != 1 || !strings.Contains(strings.Join(notes[0].Problems, "\n"), "Крест на башне") {
+				test.Errorf("the owner does not see the refused prompt: %+v", notes)
+			}
+		})
 	}
 }

@@ -21,6 +21,10 @@ type fakeStudio struct {
 	studied, researched, better string
 	sources                     []string
 	paintErr, researchErr       error
+	// refuse lists the words that the painter does not accept.
+	refuse  []string
+	softer  string
+	painted []string
 
 	query, prompt, reviewPrompt string
 	calls                       map[string]int
@@ -57,12 +61,21 @@ func (fake *fakeStudio) Research(_ context.Context, prompt string) (string, []st
 
 func (fake *fakeStudio) Review(_ context.Context, prompt string) (string, error) {
 	fake.count("review")
+	if strings.Contains(prompt, "отказалась") {
+		return fake.softer, nil
+	}
 	fake.reviewPrompt = prompt
 	return fake.better, nil
 }
 
-func (fake *fakeStudio) Paint(context.Context, string) ([]byte, error) {
+func (fake *fakeStudio) Paint(_ context.Context, prompt string) ([]byte, error) {
 	fake.count("paint")
+	fake.painted = append(fake.painted, prompt)
+	for _, word := range fake.refuse {
+		if strings.Contains(prompt, word) {
+			return nil, ErrRefused
+		}
+	}
 	if fake.paintErr != nil {
 		return nil, fake.paintErr
 	}

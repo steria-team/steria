@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -77,7 +78,7 @@ func TestYandexPaint(test *testing.T) {
 func TestYandexError(test *testing.T) {
 	yandex, _ := yandexServer(test, "/images/generations", 400, `{"error":{"message":"bad size"}}`)
 	_, err := yandex.Paint(context.Background(), "дом")
-	if err == nil || !strings.Contains(err.Error(), "bad size") || strings.Contains(err.Error(), "Api-Key") {
+	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "bad size") || strings.Contains(err.Error(), "Api-Key") {
 		test.Errorf("unexpected error %v", err)
 	}
 }

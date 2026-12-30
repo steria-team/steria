@@ -258,7 +258,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		return false, nil
 	}
 	stage(Painting)
-	painted, err := job.Paint(ctx, known.Prompt)
+	painted, err := service.paint(ctx, job, known, kindOf(house).plain, stage)
 	if err != nil {
 		return false, err
 	}
@@ -272,6 +272,33 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 	}
 	err = write(service.path(id, ".jpg"), picture)
 	return err == nil, err
+}
+
+// paint tries simpler descriptions when the painter refuses, and leaves the
+// one that worked in known.
+func (service *Service) paint(ctx context.Context, job *job, known *record, plain string, stage func(Stage)) ([]byte, error) {
+	painted, err := job.Paint(ctx, known.Prompt)
+	if !errors.Is(err, ErrRefused) {
+		return painted, err
+	}
+	job.note("художник отказался, описание переписано", fmt.Errorf("%w; промпт: %s", err, known.Prompt))
+	stage(Reviewing)
+	scene, softenErr := soften(ctx, job, known.Facts.Scene)
+	stage(Painting)
+	if softenErr != nil {
+		job.note("нейтральное описание", softenErr)
+	} else {
+		known.Facts.Scene, known.Prompt = scene, paintPrompt(service.city, Facts{Scene: scene})
+		painted, err = job.Paint(ctx, known.Prompt)
+		if !errors.Is(err, ErrRefused) {
+			return painted, err
+		}
+		job.note("художник отказался снова, нарисован типичный вид", fmt.Errorf("%w; промпт: %s", err, known.Prompt))
+	}
+	// Such a picture shows nothing special about the house.
+	known.Facts.Scene, known.Facts.Unique, known.Facts.Photos = plain, "", 0
+	known.Prompt = paintPrompt(service.city, known.Facts)
+	return job.Paint(ctx, known.Prompt)
 }
 
 func (service *Service) remember(id string, known *record) error {
