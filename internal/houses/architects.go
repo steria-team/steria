@@ -2,6 +2,8 @@ package houses
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
 	"slices"
 	"strings"
@@ -117,4 +119,10 @@ func (house House) begun() string {
 		}
 	}
 	return "9999"
+}
+
+// ArchitectID is the same for all spellings of a name.
+func ArchitectID(name string) string {
+	sum := sha256.Sum256([]byte(architectKey(name)))
+	return hex.EncodeToString(sum[:8])
 }

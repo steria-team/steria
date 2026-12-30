@@ -9,10 +9,11 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-// New needs no illustrator: without one, houses only have photos. The code of
+// New needs neither an illustrator nor a biographer: without them, houses only
+// have photos and architects only have works. The code of
 // the owner allows to remove all drawings. Without visitors anyone can start a
 // drawing.
-func New(index *houses.Index, illustrator Illustrator, ownerCode string, visitors *auth.Service) http.Handler {
+func New(index *houses.Index, illustrator Illustrator, biographer Biographer, ownerCode string, visitors *auth.Service) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /test", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("test"))
@@ -49,6 +50,9 @@ func New(index *houses.Index, illustrator Illustrator, ownerCode string, visitor
 	})
 	mux.HandleFunc("GET /v1/house/nearby", nearby(index, illustrator))
 	mux.HandleFunc("GET /v1/architect", architect(index, illustrator))
+	mux.HandleFunc("GET /v1/architect/biography", biography(index, biographer, visitors))
+	mux.HandleFunc("POST /v1/architect/biography", biography(index, biographer, visitors))
+	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(index.Photo))
 	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(index, illustrator))
 	mux.HandleFunc("POST "+illustrationPath+"{id}", startIllustration(index, illustrator, visitors))

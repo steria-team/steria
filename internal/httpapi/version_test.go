@@ -7,7 +7,7 @@ import (
 )
 
 func TestVersion(test *testing.T) {
-	handler := New(nil, nil, "", nil)
+	handler := New(nil, nil, nil, "", nil)
 	checkJSON(test, request(handler, "GET", "/v1/version", ""), 200, `{"version":"`+Version+`"}`)
 
 	builtAt = "2026-12-30T08:00:00Z"
