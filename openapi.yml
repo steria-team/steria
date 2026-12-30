@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.11.1
+  version: 0.12.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -308,7 +308,8 @@ paths:
     post:
       summary: Нарисовать здание
       description: |
-        Запускает рисование, если рисунка ещё нет. Готовый рисунок хранится и
+        Запускает рисование, если рисунка ещё нет. При включённой бета-версии
+        первый заказ также запускает независимый бета-рисунок. Готовый рисунок хранится и
         отдаётся всем. Остальные ответы как у GET. Если на сервере настроен вход,
         начать рисунок может только вошедший посетитель, с заголовком
         Authorization: Bearer и сессией из /v1/auth/session.
@@ -335,6 +336,95 @@ paths:
   /v1/illustration/{id}/story:
     get:
       summary: Узнать, как сделан рисунок
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Итоговый промпт и то, что выделяет здание
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prompt, unique, photos]
+                properties:
+                  prompt:
+                    type: string
+                  unique:
+                    type: string
+                    description: Что в рисунке показывает уникальность здания; может быть пустым
+                  photos:
+                    type: integer
+                    description: Сколько фото здания изучил ИИ
+        '404':
+          description: Готового рисунка нет
+
+  /v1/illustration/{id}/beta:
+    get:
+      summary: Получить экспериментальный рисунок здания, созданный ИИ
+      description: |
+        Адрес берётся из поля illustration_beta. Запрос ничего не запускает и денег не
+        тратит. Рядом с рисунком нужно указать, что он создан ИИ.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Рисунок
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: Рисунок создаётся, повторите запрос через Retry-After секунд
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Drawing'
+        '204':
+          description: Рисунка ещё нет, его можно запустить методом POST
+        '404':
+          description: Такого здания нет или о нём слишком мало известно
+        '502':
+          description: Нарисовать не получилось, новая попытка возможна через 10 минут
+    post:
+      summary: Нарисовать здание бета-алгоритмом
+      description: |
+        Запускает бета-рисунок, если его ещё нет. Первый заказ запускает пару,
+        если классического рисунка тоже нет. Готовый рисунок хранится и
+        отдаётся всем. Остальные ответы как у GET. Если на сервере настроен вход,
+        начать рисунок может только вошедший посетитель, с заголовком
+        Authorization: Bearer и сессией из /v1/auth/session.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Рисунок создаётся
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Drawing'
+        '401':
+          description: Нужно войти, сессии нет или она закончилась
+        '429':
+          description: |
+            Сегодня новых рисунков больше не будет. Поле limit со значением
+            visitor значит, что закончился лимит этого посетителя, а не общий.
+
+  /v1/illustration/{id}/beta/story:
+    get:
+      summary: Узнать, как сделан бета-рисунок
       parameters:
         - name: id
           in: path
@@ -729,6 +819,10 @@ components:
           description: |
             Адрес рисунка ИИ на этом сервере. Поле есть, когда рисование включено.
           example: /v1/illustration/0a1b2c3d4e5f6071?v=2
+        illustration_beta:
+          type: string
+          description: Адрес экспериментального рисунка, только если бета включена.
+          example: /v1/illustration/0a1b2c3d4e5f6071/beta?v=1
         purpose:
           $ref: '#/components/schemas/Purpose'
         purpose_url:

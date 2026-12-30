@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/steria-team/steria/internal/houses"
@@ -109,7 +110,12 @@ func (service *Service) Follow(house houses.House, user string) error {
 	id := house.ID()
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	if _, ok := service.drawing[id]; !ok || user == "" ||
+	_, classic := service.drawing[id]
+	_, beta := service.drawing[id+betaSuffix]
+	if !service.BetaEnabled() {
+		beta = false
+	}
+	if (!classic && !beta) || user == "" ||
 		slices.ContainsFunc(service.queue.Orders[user], func(order order) bool { return order.House == id }) {
 		return nil
 	}
@@ -123,21 +129,43 @@ func (service *Service) Orders(user string) ([]Order, error) {
 	defer service.mutex.Unlock()
 	var orders []Order
 	for _, one := range service.queue.Orders[user] {
-		found := Order{House: one.House, At: one.At, Status: Failed}
-		if stage, ok := service.drawing[one.House]; ok {
-			found.Status, found.Stage = Drawing, stage
-		} else if _, err := os.Stat(service.path(one.House, ".jpg")); err == nil {
-			found.Status = Ready
-		} else if !errors.Is(err, fs.ErrNotExist) {
+		found := Order{House: one.House, At: one.At}
+		status, stage, err := service.orderStatus(one.House)
+		if err != nil {
 			return nil, err
-		} else if known, err := service.recall(one.House); err != nil {
-			return nil, err
-		} else if known != nil && known.Facts.Confidence == None {
-			found.Status = Unknown
 		}
+		if service.BetaEnabled() {
+			betaStatus, betaStage, err := service.orderStatus(one.House + betaSuffix)
+			if err != nil {
+				return nil, err
+			}
+			// One row per house, so beta-only pending work remains visible. A
+			// finished variant suffices for ready, and one failure never hides it.
+			if status != Drawing && betaStatus == Drawing || status != Drawing && status != Ready && betaStatus == Ready {
+				status, stage = betaStatus, betaStage
+			}
+		}
+		found.Status, found.Stage = status, stage
 		orders = append(orders, found)
 	}
 	return orders, nil
+}
+
+func (service *Service) orderStatus(id string) (Status, Stage, error) {
+	if stage, ok := service.drawing[id]; ok {
+		return Drawing, stage, nil
+	}
+	if _, err := os.Stat(service.path(id, ".jpg")); err == nil {
+		return Ready, "", nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return Failed, "", err
+	}
+	if known, err := service.recall(id); err != nil {
+		return Failed, "", err
+	} else if known != nil && known.Facts.Confidence == None {
+		return Unknown, "", nil
+	}
+	return Failed, "", nil
 }
 
 // Resume goes on with the drawings that the last run of the server has not
@@ -147,10 +175,13 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	for id, tries := range service.queue.Tries {
+		if strings.HasSuffix(id, betaSuffix) && !service.BetaEnabled() {
+			continue
+		}
 		if _, ok := service.drawing[id]; ok {
 			continue
 		}
-		house, ok := find(id)
+		house, ok := find(strings.TrimSuffix(id, betaSuffix))
 		if _, err := os.Stat(service.path(id, ".jpg")); err == nil || !ok || tries >= maxTries {
 			log.Printf("the drawing of %s is not resumed after %d attempts", id, tries)
 			delete(service.queue.Tries, id)
@@ -183,7 +214,8 @@ func (service *Service) forget() error {
 	for user, orders := range service.queue.Orders {
 		orders = slices.DeleteFunc(orders, func(order order) bool {
 			_, ok := service.drawing[order.House]
-			return !ok
+			_, beta := service.drawing[order.House+betaSuffix]
+			return !ok && !beta
 		})
 		if len(orders) == 0 {
 			delete(service.queue.Orders, user)

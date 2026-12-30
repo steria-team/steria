@@ -36,11 +36,69 @@ type Illustrator interface {
 	Stats(costs bool) pictures.Stats
 }
 
+// BetaIllustrator supports the experimental drawing alongside the existing one.
+// Keeping the extension optional preserves embedders that implement Illustrator.
+type BetaIllustrator interface {
+	LookBeta(houses.House) (pictures.Picture, error)
+	StartPair(houses.House, string, bool) (pictures.Picture, error)
+	StartBeta(houses.House, string, bool) (pictures.Picture, error)
+	StoryBeta(houses.House) (*pictures.Story, error)
+}
+
+func betaAvailable(illustrator Illustrator) bool {
+	if _, ok := illustrator.(BetaIllustrator); !ok {
+		return false
+	}
+	if settings, ok := illustrator.(interface{ BetaEnabled() bool }); ok {
+		return settings.BetaEnabled()
+	}
+	return true
+}
+
+func isBeta(request *http.Request) bool {
+	return strings.HasSuffix(request.URL.Path, "/beta") || strings.HasSuffix(request.URL.Path, "/beta/story")
+}
+
+func lookDrawing(illustrator Illustrator, house houses.House, beta bool) (pictures.Picture, error) {
+	if beta {
+		if !betaAvailable(illustrator) {
+			return pictures.Picture{Status: pictures.Unknown}, nil
+		}
+		if pair, ok := illustrator.(BetaIllustrator); ok {
+			return pair.LookBeta(house)
+		}
+		return pictures.Picture{Status: pictures.Unknown}, nil
+	}
+	return illustrator.Look(house)
+}
+
+func startDrawing(illustrator Illustrator, house houses.House, user string, owner, beta bool) (pictures.Picture, error) {
+	if !betaAvailable(illustrator) {
+		if beta {
+			return pictures.Picture{Status: pictures.Unknown}, nil
+		}
+		return illustrator.Start(house, user, owner)
+	}
+	if pair, ok := illustrator.(BetaIllustrator); ok {
+		if beta {
+			return pair.StartBeta(house, user, owner)
+		}
+		return pair.StartPair(house, user, owner)
+	}
+	if beta {
+		return pictures.Picture{Status: pictures.Unknown}, nil
+	}
+	return illustrator.Start(house, user, owner)
+}
+
 // illustrate adds the address of the drawing to a house. The edition makes
 // browsers forget the previous drawing.
 func illustrate(illustrator Illustrator, house houses.House) houses.House {
 	if illustrator != nil {
 		house.Illustration = illustrationPath + house.ID() + "?v=" + pictures.Edition
+		if betaAvailable(illustrator) {
+			house.IllustrationBeta = illustrationPath + house.ID() + "/beta?v=" + pictures.BetaEdition
+		}
 	}
 	return house
 }
@@ -58,9 +116,9 @@ func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc
 		var picture pictures.Picture
 		var err error
 		if request.Method == http.MethodPost {
-			picture, err = illustrator.Start(house, "", false)
+			picture, err = startDrawing(illustrator, house, "", false, isBeta(request))
 		} else {
-			picture, err = illustrator.Look(house)
+			picture, err = lookDrawing(illustrator, house, isBeta(request))
 		}
 		writeIllustration(writer, request, house, picture, err)
 	}
@@ -105,7 +163,18 @@ func illustrationStory(index *houses.Index, illustrator Illustrator) http.Handle
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
 		}
-		story, err := illustrator.Story(house)
+		var story *pictures.Story
+		var err error
+		if isBeta(request) {
+			pair, ok := illustrator.(BetaIllustrator)
+			if !ok || !betaAvailable(illustrator) {
+				writeError(writer, http.StatusNotFound, "No such picture")
+				return
+			}
+			story, err = pair.StoryBeta(house)
+		} else {
+			story, err = illustrator.Story(house)
+		}
 		if err != nil {
 			log.Printf("story of %s: %v", house.Address, err)
 			writeError(writer, http.StatusInternalServerError, "Could not read the story")
