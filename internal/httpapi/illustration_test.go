@@ -17,9 +17,12 @@ type fakeIllustrator struct {
 	calls   int
 	started int
 	resets  int
+
+	followers []string
+	orders    map[string][]pictures.Order
 }
 
-func (fake *fakeIllustrator) Start(houses.House, bool) (pictures.Picture, error) {
+func (fake *fakeIllustrator) Start(houses.House, string, bool) (pictures.Picture, error) {
 	fake.started++
 	return fake.picture, nil
 }
@@ -30,6 +33,15 @@ func (fake *fakeIllustrator) Look(houses.House) (pictures.Picture, error) {
 }
 
 func (fake *fakeIllustrator) Story(houses.House) (*pictures.Story, error) { return fake.story, nil }
+
+func (fake *fakeIllustrator) Follow(_ houses.House, user string) error {
+	fake.followers = append(fake.followers, user)
+	return nil
+}
+
+func (fake *fakeIllustrator) Orders(user string) ([]pictures.Order, error) {
+	return fake.orders[user], nil
+}
 
 func (fake *fakeIllustrator) Stats(costs bool) pictures.Stats { return fakeStats(costs) }
 

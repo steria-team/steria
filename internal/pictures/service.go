@@ -42,7 +42,7 @@ const (
 	parallel = 2
 	// An attempt can cost money even when it fails.
 	retryAfter  = 10 * time.Minute
-	drawTimeout = 5 * time.Minute
+	drawTimeout = 8 * time.Minute
 )
 
 // Service draws each house once and keeps the picture in a folder.
@@ -61,6 +61,7 @@ type Service struct {
 	day     string
 	started int
 	ledger  ledger
+	queue   queue
 }
 
 // record is kept next to the picture and tells what it is based on.
@@ -117,7 +118,7 @@ func NewService(dir string, city City, studio Studio, perDay int) (*Service, err
 			return nil, fmt.Errorf("%s: %w", service.counter(), err)
 		}
 	}
-	service.ledger = service.loadLedger()
+	service.ledger, service.queue = service.loadLedger(), service.loadQueue()
 	return service, nil
 }
 
@@ -169,8 +170,9 @@ func (service *Service) look(id string) (Picture, *record, error) {
 
 // Start draws a house that has no picture yet. This is the only place that
 // spends money. When there is nothing to start, it does the same as Look.
-// An unlimited drawing starts in any case and does not count.
-func (service *Service) Start(house houses.House, unlimited bool) (Picture, error) {
+// An unlimited drawing starts in any case and does not count. The user, who may
+// be unknown, finds the drawing in Orders.
+func (service *Service) Start(house houses.House, user string, unlimited bool) (Picture, error) {
 	id := house.ID()
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -191,6 +193,12 @@ func (service *Service) Start(house houses.House, unlimited bool) (Picture, erro
 		service.started++
 	}
 	service.drawing[id] = Queued
+	service.put(user, id)
+	service.queue.Tries[id] = 1
+	if err := service.saveQueue(); err != nil {
+		// It is drawn all the same, but would not survive a restart.
+		log.Printf("queue of the drawings: %v", err)
+	}
 	// Goes on without the visitor: the picture is for everyone.
 	go service.run(id, house, known)
 	return Picture{Status: Drawing, Stage: Queued}, nil
@@ -231,6 +239,7 @@ func (service *Service) run(id string, house houses.House, known *record) {
 		service.failed[id] = service.now()
 	}
 	service.settle(house.Address, job, drawn, err)
+	service.done(id)
 }
 
 // draw returns false without an error when too little is known about the house.
@@ -247,7 +256,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		}
 		known = &record{Address: house.Address, Facts: facts}
 		if facts.Confidence != None {
-			known.Prompt = paintPrompt(service.city, facts)
+			known.Prompt = paintPrompt(service.city, kindOf(house), facts.Scene)
 		}
 		// Kept even if the painting fails, so that the search is paid for once.
 		if err := service.remember(id, known); err != nil {
@@ -258,7 +267,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		return false, nil
 	}
 	stage(Painting)
-	painted, err := service.paint(ctx, job, known, kindOf(house).plain, stage)
+	painted, err := service.paint(ctx, job, known, kindOf(house), stage)
 	if err != nil {
 		return false, err
 	}
@@ -276,7 +285,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 
 // paint tries simpler descriptions when the painter refuses, and leaves the
 // one that worked in known.
-func (service *Service) paint(ctx context.Context, job *job, known *record, plain string, stage func(Stage)) ([]byte, error) {
+func (service *Service) paint(ctx context.Context, job *job, known *record, kind kind, stage func(Stage)) ([]byte, error) {
 	painted, err := job.Paint(ctx, known.Prompt)
 	if !errors.Is(err, ErrRefused) {
 		return painted, err
@@ -288,7 +297,7 @@ func (service *Service) paint(ctx context.Context, job *job, known *record, plai
 	if softenErr != nil {
 		job.note("нейтральное описание", softenErr)
 	} else {
-		known.Facts.Scene, known.Prompt = scene, paintPrompt(service.city, Facts{Scene: scene})
+		known.Facts.Scene, known.Prompt = scene, paintPrompt(service.city, kind, scene)
 		painted, err = job.Paint(ctx, known.Prompt)
 		if !errors.Is(err, ErrRefused) {
 			return painted, err
@@ -296,8 +305,8 @@ func (service *Service) paint(ctx context.Context, job *job, known *record, plai
 		job.note("художник отказался снова, нарисован типичный вид", fmt.Errorf("%w; промпт: %s", err, known.Prompt))
 	}
 	// Such a picture shows nothing special about the house.
-	known.Facts.Scene, known.Facts.Unique, known.Facts.Photos = plain, "", 0
-	known.Prompt = paintPrompt(service.city, known.Facts)
+	known.Facts.Scene, known.Facts.Unique, known.Facts.Photos = kind.plain, "", 0
+	known.Prompt = paintPrompt(service.city, kind, known.Facts.Scene)
 	return job.Paint(ctx, known.Prompt)
 }
 
@@ -346,7 +355,7 @@ func (service *Service) Reset() (int, error) {
 		}
 	}
 	clear(service.failed)
-	return removed, nil
+	return removed, service.forget()
 }
 
 // write never leaves a half-written file under the final name.
