@@ -194,7 +194,7 @@ func TestResearchTraceOwnerOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.EnableFullResearch(t.TempDir(), 5, 5, func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+	if err := m.EnableFullResearch(t.TempDir(), 1, 1, func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
 		stage("research")
 		req.Trace.RawAnswer(`{"facts":[{"field":"purpose","value":"Hotel","url":"https://official.example/hotel","excerpt":"Example Hotel"}]}`)
 		stage("checking_sources")
@@ -264,6 +264,17 @@ func TestResearchTraceOwnerOnly(t *testing.T) {
 		t.Fatal(out.Code, out.Body)
 	}
 	owner := signIn("owner")
+	for _, session := range []string{"", "forged"} {
+		if out := get("/v1/research/quota", session); out.Code != 401 {
+			t.Fatal(out.Code, out.Body)
+		}
+	}
+	if out := get("/v1/research/quota?owner=true", user); out.Code != 200 || !strings.Contains(out.Body.String(), `"unlimited":false`) || !strings.Contains(out.Body.String(), `"personal_remaining":1`) || !strings.Contains(out.Body.String(), `"global_remaining":0`) || out.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := get("/v1/research/quota", owner); out.Code != 200 || !strings.Contains(out.Body.String(), `"unlimited":true`) || strings.Contains(out.Body.String(), "personal_remaining") {
+		t.Fatal(out.Code, out.Body)
+	}
 	if out := get(list, owner); out.Code != 200 || !strings.Contains(out.Body.String(), id) || strings.Contains(out.Body.String(), "raw_ai_answer") || out.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal(out.Code, out.Body)
 	}
@@ -280,4 +291,32 @@ func TestResearchTraceOwnerOnly(t *testing.T) {
 	if out := get("/v1/feature/samui-osm-way-1?city=samui", ""); out.Code != 200 || strings.Contains(out.Body.String(), "raw_ai_answer") {
 		t.Fatal(out.Code, out.Body)
 	}
+	// Even a real visitor session with forged role headers/query/body cannot
+	// bypass the exhausted shared pool. The owner can start the same object.
+	post := func(session string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/v1/feature/samui-osm-way-2/research?city=samui&owner=true", strings.NewReader(`{"owner":true}`))
+		req.Header.Set("Authorization", "Bearer "+session)
+		req.Header.Set("X-Owner", "true")
+		out := httptest.NewRecorder()
+		app.ServeHTTP(out, req)
+		return out
+	}
+	if out := post(user); out.Code != 429 || !strings.Contains(out.Body.String(), `"reason":"daily_limit"`) || !strings.Contains(out.Body.String(), `"global_remaining":0`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := post(owner); out.Code != 202 || !strings.Contains(out.Body.String(), `"unlimited":true`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for {
+		d, _ := m.Detail("samui", "samui-osm-way-2")
+		if d.Status == "partial" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+
 }
