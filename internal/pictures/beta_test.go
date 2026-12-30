@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -391,14 +392,25 @@ type contractBetaStudio struct {
 	studyReply, reviewReply       string
 	studyErr, reviewErr, paintErr error
 	betaPaints                    int
+	betaStudies, betaReviews      int
 }
 
 func (fake *contractBetaStudio) Study(ctx context.Context, prompt string, photos [][]byte) (string, error) {
-	if strings.Contains(prompt, "архитектурный исследователь") && (fake.studyReply != "" || fake.studyErr != nil) {
-		return fake.studyReply, fake.studyErr
+	if strings.Contains(prompt, "архитектурный исследователь") {
+		fake.mu.Lock()
+		fake.betaStudies++
+		fake.mu.Unlock()
+		if fake.studyReply != "" || fake.studyErr != nil {
+			return fake.studyReply, fake.studyErr
+		}
 	}
-	if strings.Contains(prompt, "независимый проверяющий") && (fake.reviewReply != "" || fake.reviewErr != nil) {
-		return fake.reviewReply, fake.reviewErr
+	if strings.Contains(prompt, "независимый проверяющий") {
+		fake.mu.Lock()
+		fake.betaReviews++
+		fake.mu.Unlock()
+		if fake.reviewReply != "" || fake.reviewErr != nil {
+			return fake.reviewReply, fake.reviewErr
+		}
 	}
 	return fake.betaStudio.Study(ctx, prompt, photos)
 }
@@ -424,6 +436,8 @@ func TestBetaReportsSpecificStageWithoutLeaking(t *testing.T) {
 		{name: "empty observation", stage: "studying", want: "provider_empty_answer", studyErr: errProviderEmpty},
 		{name: "missing schema", stage: "studying", want: "invalid_schema", studyReply: `{"private_payload":"secret-marker"}`},
 		{name: "wrong array type", stage: "studying", want: "invalid_schema", studyReply: `{"matching":"secret-marker","facts":[]}`},
+		{name: "truncated study", stage: "studying", want: "provider_truncated_answer", studyErr: responseIssue("chat", "length", errProviderTruncated)},
+		{name: "filtered study", stage: "studying", want: "refused", studyErr: responseIssue("chat", "content_filter", errProviderFiltered)},
 		{name: "truncated review", stage: "reviewing", want: "provider_truncated_answer", reviewErr: errProviderTruncated},
 		{name: "missing accepted array", stage: "reviewing", want: "invalid_schema", reviewReply: `{"private_payload":"secret-marker"}`},
 		{name: "refused paint stops", stage: "painting", want: "refused", paintErr: errProviderFiltered, paints: 1},
@@ -442,6 +456,13 @@ func TestBetaReportsSpecificStageWithoutLeaking(t *testing.T) {
 			old, beta := waitVariants(t, s, house)
 			if old.Status != Ready || beta.Status != Failed {
 				t.Fatalf("classic %v beta %v", old.Status, beta.Status)
+			}
+			wantReviews := 1
+			if test.stage == "studying" {
+				wantReviews = 0
+			}
+			if fake.betaStudies != 1 || fake.betaReviews != wantReviews {
+				t.Fatalf("unexpected study/review retries %d/%d", fake.betaStudies, fake.betaReviews)
 			}
 			if fake.betaPaints != test.paints {
 				t.Fatalf("unexpected beta paint attempts %d, wanted %d", fake.betaPaints, test.paints)
@@ -500,5 +521,24 @@ func TestSamuiDrawsBothVariantsOnlyFromLicensedPhoto(t *testing.T) {
 	story, err := s.StoryBeta(h)
 	if err != nil || story == nil || story.Photo == nil || story.Photo.Author != "Photographer" || len(story.Sources) != 1 {
 		t.Fatal(story, err)
+	}
+}
+
+func TestBetaFactsBoundedEvidence(t *testing.T) {
+	observation := betaObservation{Matching: []int{1, 2}}
+	for _, kind := range []string{"view", "shape", "floors", "roof", "material"} {
+		observation.Facts = append(observation.Facts, betaFact{Kind: kind, Text: "invalid\u200b formatting", Photos: []int{1}}, betaFact{Kind: kind, Text: "valid " + kind, Photos: []int{1, 2, 1}})
+	}
+	for i := range 30 {
+		observation.Facts = append(observation.Facts, betaFact{Kind: "detail", Text: fmt.Sprintf("detail %d", i), Photos: []int{1, 1}})
+	}
+	facts := betaFacts(observation, 2)
+	if len(facts) != 10 {
+		t.Fatalf("10 facts maximum, got %d", len(facts))
+	}
+	for _, fact := range facts {
+		if strings.Contains(fact.Text, "invalid") || len(fact.Photos) > 2 || (len(fact.Photos) == 2 && fact.Photos[0] == fact.Photos[1]) {
+			t.Fatalf("invalid evidence: %+v", fact)
+		}
 	}
 }

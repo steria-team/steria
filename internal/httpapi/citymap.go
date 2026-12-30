@@ -118,6 +118,71 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			writeJSON(w, status, detail)
 		})
 	}
+	// The research trace is a separate private view, not public card data.
+	// Use the same verified owner session as generation diagnostics.
+	for _, pattern := range []string{"GET /v1/feature/{id}/research/traces", "GET /v1/feature/{id}/research/traces/{run_id}"} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !bearer || visitors == nil {
+				writeError(w, 401, "Sign in as the owner")
+				return
+			}
+			if _, ok := visitors.User(token); !ok {
+				writeError(w, 401, "Sign in as the owner")
+				return
+			}
+			if !visitors.Owner(token) {
+				writeError(w, 403, "Owner access required")
+				return
+			}
+			city, id := r.URL.Query().Get("city"), r.PathValue("id")
+			if !citymap.ValidCity(city) {
+				writeError(w, 400, "unsupported city")
+				return
+			}
+			if _, ok := m.Feature(city, id); !ok {
+				writeError(w, 404, "feature not found")
+				return
+			}
+			if !m.TraceAvailable() {
+				writeError(w, 503, "Research trace unavailable")
+				return
+			}
+			if runID := r.PathValue("run_id"); runID != "" {
+				if trace, ok := m.TraceDetail(city, id, runID); ok {
+					writeJSON(w, 200, trace)
+				} else {
+					writeError(w, 404, "Research trace not found")
+				}
+				return
+			}
+			offset, limit := 0, 10
+			var err error
+			if r.URL.Query().Has("offset") {
+				offset, err = strconv.Atoi(r.URL.Query().Get("offset"))
+				if err != nil || offset < 0 {
+					writeError(w, 400, "invalid offset")
+					return
+				}
+			}
+			if r.URL.Query().Has("limit") {
+				limit, err = strconv.Atoi(r.URL.Query().Get("limit"))
+				if err != nil || limit < 1 || limit > 100 {
+					writeError(w, 400, "invalid limit")
+					return
+				}
+			}
+			if page, ok := m.TraceList(city, id, offset, limit); ok {
+				writeJSON(w, 200, page)
+			} else {
+				writeError(w, 404, "feature not found")
+			}
+		})
+	}
+	mux.HandleFunc("OPTIONS /v1/feature/{id}/research/traces", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS /v1/feature/{id}/research/traces/{run_id}", preflight("GET, HEAD, OPTIONS"))
+
 	for _, path := range []string{"/v1/cities", "/v1/city/houses", "/v1/map/features", "/v1/feature/{id}", "/v1/feature/{id}/research"} {
 		mux.HandleFunc("OPTIONS "+path, preflight("GET, POST, OPTIONS"))
 	}

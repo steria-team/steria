@@ -44,6 +44,7 @@ type ResearchRequest struct {
 	PhotoOnly               bool
 	Refresh                 bool
 	SkipPhoto               bool
+	Trace                   *TraceRecorder
 }
 type LicensedPhoto struct {
 	Source     string  `json:"source"`
@@ -91,6 +92,7 @@ type Research struct {
 	now            func() time.Time
 	photoBackfill  bool
 	policyVersion  int
+	traces         *traceStore
 }
 
 const researchAlgorithmVersion = 2
@@ -161,6 +163,12 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	}
 	if err := r.save(); err != nil {
 		return err
+	}
+	traces, traceErr := openTraceStore(dir, r.now)
+	if traceErr != nil {
+		fmt.Fprintln(os.Stderr, "research trace storage unavailable")
+	} else {
+		r.traces = traces
 	}
 	m.research = r
 	return nil
@@ -443,6 +451,9 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		r.db.Total++
 		r.db.Users[user]++
 	}
+
+	req := ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero())}
+	req.Trace = r.traces.begin(req, r.db.Records[idKey].AlgorithmVersion, rec.Info, photoStatusFor(rec))
 	if err := r.save(); err != nil {
 		if !photoOnly {
 			r.db.Total--
@@ -453,12 +464,15 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		} else {
 			r.db.Records[idKey] = rec
 		}
+		req.Trace.Error("queued", "storage_failed")
+		req.Trace.Finish("failed", rec.Info, photoStatusFor(rec))
 		<-r.slots
 		r.mu.Unlock()
 		return d, 500, err
 	}
 	r.mu.Unlock()
-	go r.run(idKey, ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero())})
+	// Independent of request context: the worker owns its own bounded timeout.
+	go r.run(idKey, req)
 	d, _ = m.Detail(city, id)
 	return d, 202, nil
 }
@@ -486,8 +500,17 @@ func (r *Research) run(id string, req ResearchRequest) {
 	defer func() { <-r.slots }()
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	result, err := r.researcher(ctx, req, func(stage string) { r.setStage(id, stage) })
+	if req.PhotoOnly {
+		req.Trace.Skip("research")
+		req.Trace.Skip("checking_sources")
+		req.Trace.Stage("photos")
+	} else {
+		req.Trace.Stage("identification")
+	}
+	result, err := r.researcher(ctx, req, func(stage string) { r.setStage(id, stage); req.Trace.Stage(stage) })
+	actualStage := r.read(req.City, req.ID).Stage
 	r.setStage(id, "saving")
+	req.Trace.Stage("saving")
 	now := r.now().UTC()
 	if result.Photo != nil && (!validLicensedPhoto(result.Photo) || !photoNear(req.Lat, req.Lon, result.Photo)) {
 		result.Photo = nil
@@ -549,7 +572,27 @@ func (r *Research) run(id string, req ResearchRequest) {
 			r.db.Records[id] = record{Status: "failed", Stage: "failed", At: r.now().UTC(), Reason: "storage_failed"}
 		}
 		fmt.Fprintln(os.Stderr, "could not save research")
+		req.Trace.Error("saving", "storage_failed")
+		// Do not claim unsaved new facts were persisted.
+		req.Trace.Finish("failed", old.Info, photoStatusFor(old))
+		return
 	}
+	status := rec.Status
+	if rec.Stage == "failed" {
+		status = "failed"
+		req.Trace.Error(actualStage, rec.Reason)
+	}
+	req.Trace.Finish(status, rec.Info, photoStatusFor(rec))
+}
+
+func photoStatusFor(rec record) string {
+	if rec.Photo != nil && validLicensedPhoto(rec.Photo) {
+		return "ready"
+	}
+	if !rec.PhotoCheckedAt.IsZero() {
+		return "not_found"
+	}
+	return "not_tried"
 }
 
 // samuiHouse is the legacy-compatible card filled only from verified facts.

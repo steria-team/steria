@@ -211,3 +211,53 @@ func TestSamuiProvenanceConflicts(t *testing.T) {
 		}
 	}
 }
+
+func TestResearchTraceRecordsRealFactAndPhotoDecisions(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-1","geometry":{"type":"Point","coordinates":[100,9.5]},"properties":{"name":"Example Hotel","address":"25 Shore Road","source":"OpenStreetMap"}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(snapshot), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := citymap.Load(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn := func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+		stage("research")
+		answer := `{"facts":[{"field":"purpose","value":"Hotel","url":"https://official.example","excerpt":"Example Hotel, 25 Shore Road, is a Hotel"},{"field":"years","value":"2010","url":"https://official.example","excerpt":"Example Hotel, 25 Shore Road, Koh Samui opened in 2010"},{"field":"architect","value":"Architect","url":"https://uncited.example","excerpt":"Example Hotel architect"}]}`
+		req.Trace.RawAnswer(answer)
+		stage("checking_sources")
+		facts, err := verifyFeatureFactsTrace(ctx, "samui", req.Name, req.Address, answer, []string{"https://official.example"}, func(context.Context, string) (string, error) {
+			return "Koh Samui. Example Hotel, 25 Shore Road, is a Hotel", nil
+		}, true, req.Trace)
+		if err != nil {
+			return citymap.ResearchResult{}, err
+		}
+		stage("photos")
+		chooseCommonsPhoto(req, []commonsPage{{Title: "File:No-data.jpg"}, {Title: "File:Wrong.jpg", ImageInfo: []commonsImage{{DescriptionURL: "https://commons.wikimedia.org/wiki/File:Wrong.jpg", MIME: "image/svg+xml"}}}})
+		return citymap.ResearchResult{Facts: facts, PhotoAttempted: true}, nil
+	}
+	if err := m.EnableFullResearch(t.TempDir(), 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", "samui-osm-way-1", "u"); code != 202 {
+		t.Fatal(code)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	var id string
+	for {
+		p, _ := m.TraceList("samui", "samui-osm-way-1", 0, 10)
+		if len(p.Runs) == 1 && p.Runs[0].Status == "partial" {
+			id = p.Runs[0].RunID
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(p)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	run, ok := m.TraceDetail("samui", "samui-osm-way-1", id)
+	if !ok || len(run.Facts) != 3 || run.Facts[0].Decision != "verified" || run.Facts[1].Reason != "opening_not_construction" || run.Facts[2].Reason != "uncited_source" || len(run.Photos) != 2 || run.Photos[0].Reason != "not_a_single_file" || run.Photos[1].Reason != "unsupported_media" || len(run.SavedFacts) != 1 {
+		t.Fatal(run, ok)
+	}
+}

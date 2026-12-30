@@ -114,6 +114,9 @@ func TestYandexStudy(test *testing.T) {
 	if err != nil || answer != "ответ" || (*body)["model"] != "gpt://folder/qwen3.6-35b-a3b" {
 		test.Errorf("got %q, %v, body %v", answer, err, *body)
 	}
+	if (*body)["reasoning_effort"] != "none" || (*body)["max_completion_tokens"] != float64(visionCompletionTokens) {
+		test.Fatalf("Qwen must have explicit bounded non-reasoning completion: %v", *body)
+	}
 	encoded, _ := json.Marshal(*body)
 	for _, part := range []string{`"text":"что это"`, `"url":"data:image/jpeg;base64,YQ=="`, `"url":"data:image/jpeg;base64,Yg=="`} {
 		if !strings.Contains(string(encoded), part) {
@@ -122,6 +125,9 @@ func TestYandexStudy(test *testing.T) {
 	}
 	if answer, err := yandex.Review(context.Background(), "проверь"); err != nil || answer != "ответ" || (*body)["model"] != "gpt://folder/aliceai-llm" {
 		test.Errorf("got %q, %v, body %v", answer, err, *body)
+	}
+	if (*body)["reasoning_effort"] != nil || (*body)["max_completion_tokens"] != nil {
+		test.Fatalf("Alice's text request contract changed: %v", *body)
 	}
 }
 

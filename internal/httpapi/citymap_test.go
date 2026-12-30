@@ -2,10 +2,15 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/pictures"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -176,5 +181,103 @@ func TestSamuiEnrichedCardAndFeedReadOnly(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatal("GET triggered research", calls)
+	}
+}
+
+func TestResearchTraceOwnerOnly(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-1","geometry":{"type":"Point","coordinates":[100,9.5]},"properties":{"name":"Example Hotel","source":"OpenStreetMap"}},{"type":"Feature","id":"samui-osm-way-2","geometry":{"type":"Point","coordinates":[100.01,9.5]},"properties":{"name":"Other Hotel","source":"OpenStreetMap"}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(snapshot), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := citymap.Load(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.EnableFullResearch(t.TempDir(), 5, 5, func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+		stage("research")
+		req.Trace.RawAnswer(`{"facts":[{"field":"purpose","value":"Hotel","url":"https://official.example/hotel","excerpt":"Example Hotel"}]}`)
+		stage("checking_sources")
+		req.Trace.Facts([]citymap.TraceFact{{Field: "purpose", Value: "Hotel", Decision: "ai_found", Confidence: "ai_found", Reason: "accepted_ai_found"}})
+		return citymap.ResearchResult{Facts: map[string]citymap.Fact{"purpose": (citymap.Fact{Value: "Hotel", Source: citymap.Source{URL: "https://official.example"}, CheckedAt: "2026-12-30T10:00:00Z"}).WithProvenance(false)}}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", "samui-osm-way-1", "u"); code != 202 {
+		t.Fatal(code)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	var id string
+	for {
+		page, _ := m.TraceList("samui", "samui-osm-way-1", 0, 10)
+		if len(page.Runs) == 1 && page.Runs[0].Status == "partial" {
+			id = page.Runs[0].RunID
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(page)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	original := http.DefaultTransport
+	http.DefaultTransport = provider{}
+	t.Cleanup(func() { http.DefaultTransport = original })
+	visitors, err := auth.New([]auth.Provider{auth.Yandex("id", "secret")}, "https://api.example"+CallbackPath, "https://app.example/", 2, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := New(nil, nil, nil, nil, "", visitors, m)
+	signIn := func(person string) string {
+		sum := sha256.Sum256([]byte("verifier"))
+		start := request(app, "GET", "/v1/auth/start?provider=yandex&challenge="+base64.RawURLEncoding.EncodeToString(sum[:]), "")
+		page, _ := url.Parse(start.Header().Get("Location"))
+		back := request(app, "GET", CallbackPath+"?code="+person+"&state="+url.QueryEscape(page.Query().Get("state")), "")
+		page, _ = url.Parse(back.Header().Get("Location"))
+		body, _ := json.Marshal(map[string]string{"ticket": page.Query().Get("signin"), "verifier": "verifier"})
+		response := request(app, "POST", "/v1/auth/session", string(body))
+		var result struct{ Session string }
+		if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || result.Session == "" {
+			t.Fatal(response.Code, response.Body)
+		}
+		return result.Session
+	}
+	get := func(path, session string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if session != "" {
+			req.Header.Set("Authorization", "Bearer "+session)
+		}
+		out := httptest.NewRecorder()
+		app.ServeHTTP(out, req)
+		return out
+	}
+	list := "/v1/feature/samui-osm-way-1/research/traces?city=samui"
+	detail := "/v1/feature/samui-osm-way-1/research/traces/" + id + "?city=samui"
+	for _, path := range []string{list, detail} {
+		for _, session := range []string{"", "forged"} {
+			if out := get(path, session); out.Code != 401 || strings.Contains(out.Body.String(), "raw_ai_answer") {
+				t.Fatal(out.Code, out.Body)
+			}
+		}
+	}
+	user := signIn("not-owner")
+	if out := get(detail, user); out.Code != 403 || strings.Contains(out.Body.String(), "raw_ai_answer") {
+		t.Fatal(out.Code, out.Body)
+	}
+	owner := signIn("owner")
+	if out := get(list, owner); out.Code != 200 || !strings.Contains(out.Body.String(), id) || strings.Contains(out.Body.String(), "raw_ai_answer") || out.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := get(detail, owner); out.Code != 200 || !strings.Contains(out.Body.String(), "raw_ai_answer") || !strings.Contains(out.Body.String(), "saved_facts") || !strings.Contains(out.Body.String(), "ai_found") {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := get("/v1/feature/samui-osm-way-2/research/traces/"+id+"?city=samui", owner); out.Code != 404 {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := get("/v1/feature/samui-osm-way-2/research/traces?city=samui", owner); out.Code != 200 || !strings.Contains(out.Body.String(), `"runs":[]`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	// The public feature response must not include private raw trace.
+	if out := get("/v1/feature/samui-osm-way-1?city=samui", ""); out.Code != 200 || strings.Contains(out.Body.String(), "raw_ai_answer") {
+		t.Fatal(out.Code, out.Body)
 	}
 }

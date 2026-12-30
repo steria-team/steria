@@ -178,3 +178,35 @@ func TestServiceWhenThePainterRefuses(test *testing.T) {
 		})
 	}
 }
+
+// A generic provider 400 is not evidence of moderation or of a malformed
+// local prompt. Neither a new paid request nor a substitute drawing is safe.
+func TestClassicProvider400DoesNotRedraw(t *testing.T) {
+	for _, code := range []string{"invalid_request_error", "content_filter"} {
+		t.Run(code, func(t *testing.T) {
+			err := error(&statusError{code: 400, providerCode: code, operation: "paint"})
+			if code == "content_filter" {
+				err = errors.Join(errProviderFiltered, err)
+			}
+			studio := &fakeStudio{
+				found:    []WebPhoto{{Image: "1", Page: "p1"}},
+				studied:  `{"confidence":"high","photos":[1],"scene":"Кирпичная башня","unique":"Башня"}`,
+				better:   `{"scene":"Кирпичная башня","unique":"Башня"}`,
+				paintErr: err,
+			}
+			service, err := NewService(t.TempDir(), Cities["spb"], studio, 3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			service.load = loadAll
+			house := houses.House{Address: "legacy"}
+			if picture := wait(t, service, house); picture.Status != Failed || studio.calls["paint"] != 1 {
+				t.Fatalf("HTTP 400 must stop after one paint: %+v (%v)", picture, studio.calls)
+			}
+			p := service.Problems(ProblemFilter{Status: "failed"})
+			if len(p.Problems) != 1 || p.Problems[0].HTTPStatus != 400 || p.Problems[0].ProviderCode != code {
+				t.Fatalf("wrong diagnosis: %+v", p)
+			}
+		})
+	}
+}
