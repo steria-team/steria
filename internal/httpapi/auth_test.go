@@ -48,7 +48,7 @@ func TestSignInToDraw(test *testing.T) {
 		test.Fatal(err)
 	}
 	fake := &drawer{now: pictures.Absent}
-	handler := New(index, fake, "", visitors)
+	handler := New(index, fake, nil, "", visitors)
 	checkJSON(test, request(handler, "GET", "/v1/auth", ""), 200, `{"providers":["yandex"]}`)
 	if response := request(handler, "OPTIONS", target, ""); !strings.Contains(response.Header().Get("Access-Control-Allow-Headers"), "Authorization") {
 		test.Error("browsers cannot send the session")
@@ -140,7 +140,7 @@ func TestSignInToDraw(test *testing.T) {
 	if response := request(handler, "GET", "/v1/auth/start?provider=other", ""); response.Code != 400 {
 		test.Errorf("got %d for an unknown provider", response.Code)
 	}
-	checkJSON(test, request(New(index, fake, "", nil), "GET", "/v1/auth", ""), 200, `{"providers":[]}`)
+	checkJSON(test, request(New(index, fake, nil, "", nil), "GET", "/v1/auth", ""), 200, `{"providers":[]}`)
 }
 
 // drawer has the state that the test gives it.

@@ -56,7 +56,7 @@ func run(ctx context.Context) error {
 		log.Print("no sign-in is set up: anyone can start a drawing")
 	}
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
+		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -102,6 +102,27 @@ func newIllustrator() (httpapi.Illustrator, error) {
 	}
 	log.Printf("houses are drawn, at most %d a day", perDay)
 	return service, nil
+}
+
+// newBiographer returns nil when there are no drawings: it works with the same
+// AI, folder and statistics.
+func newBiographer(illustrator httpapi.Illustrator) httpapi.Biographer {
+	service, ok := illustrator.(*pictures.Service)
+	if !ok {
+		return nil
+	}
+	perDay, err := count("BIOGRAPHIES_PER_DAY", 50)
+	if err != nil {
+		log.Printf("no biographies of architects: %v", err)
+		return nil
+	}
+	biographer, err := pictures.NewBiographer(service, perDay)
+	if err != nil {
+		log.Printf("no biographies of architects: %v", err)
+		return nil
+	}
+	log.Printf("biographies of architects are written, at most %d a day", perDay)
+	return biographer
 }
 
 // newVisitors returns nil when no provider of sign-in is set up.

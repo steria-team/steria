@@ -159,6 +159,62 @@ paths:
         '404':
           description: Такого архитектора нет в базе, либо это типовой проект (ТП) или «не установлен»
 
+  /v1/architect/biography:
+    parameters:
+      - name: name
+        in: query
+        required: true
+        description: Одно имя из поля r_architect
+        schema:
+          type: string
+        example: Сюзор П. Ю.
+    get:
+      summary: Получить биографию архитектора, собранную ИИ
+      description: Ничего не запускает.
+      responses: &biographyResponses
+        '200':
+          description: Биография
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [full_name, text, sources]
+                properties:
+                  full_name:
+                    type: string
+                    example: Павел Юльевич Сюзор
+                  years:
+                    type: string
+                    description: Годы жизни, если известны
+                    example: 1844–1919
+                  text:
+                    type: string
+                  sources:
+                    type: array
+                    minItems: 1
+                    maxItems: 4
+                    description: Страницы, на которых упомянут архитектор
+                    items:
+                      type: string
+                      format: uri
+        '202':
+          description: ИИ собирает биографию, спросите снова через Retry-After секунд
+        '204':
+          description: Биографию ещё никто не запрашивал
+        '400':
+          description: Нет name
+        '401':
+          description: Новую биографию может запустить только вошедший (Authorization, Bearer и сессия)
+        '404':
+          description: Архитектора нет в базе, это бюро или фамилия без инициалов, либо сведений слишком мало
+        '429':
+          description: Новых биографий сегодня больше не будет
+        '502':
+          description: Не получилось, новая попытка возможна через 10 минут
+    post:
+      summary: Собрать биографию архитектора, если её ещё нет
+      responses: *biographyResponses
+
   /v1/suggest:
     get:
       summary: Подсказать улицы и здания по началу ввода
