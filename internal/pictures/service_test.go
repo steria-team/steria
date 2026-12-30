@@ -113,10 +113,26 @@ func TestService(test *testing.T) {
 		test.Error("the story outlived the reset")
 	}
 
+	// Neither a restart nor a reset changes the statistics.
+	stats := service.Stats(true)
+	if stats.Drawn != 1 || stats.Failed != 1 || stats.DrawnToday != 1 || stats.LeftToday != 0 || stats.PerDay != 3 {
+		test.Errorf("unexpected statistics %+v", stats)
+	}
+	if costs := stats.Costs; costs.Spent <= paintCost || costs.Since == "" ||
+		len(costs.Notes) == 0 || costs.Notes[len(costs.Notes)-1].Problems[0] != "рисунок не получился: busy" {
+		test.Errorf("unexpected costs %+v", costs)
+	}
+	if service.Stats(false).Costs != nil {
+		test.Error("everyone sees the costs")
+	}
+
 	// A new day.
 	clock = clock.Add(24 * time.Hour)
 	if picture := wait(test, service, house("c")); picture.Status != Unknown {
 		test.Errorf("status %d on the next day", picture.Status)
+	}
+	if stats := service.Stats(false); stats.Drawn != 1 || stats.DrawnToday != 0 || stats.LeftToday != 2 {
+		test.Errorf("statistics of the next day: %+v", stats)
 	}
 }
 

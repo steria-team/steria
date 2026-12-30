@@ -115,6 +115,21 @@ func TestSignInToDraw(test *testing.T) {
 			test.Errorf("the owner: got %d, unlimited %v", response.Code, fake.unlimited)
 		}
 	}
+	stats := func(session string) string {
+		req := httptest.NewRequest("GET", "/v1/illustrations/stats", nil)
+		req.Header.Set("Authorization", "Bearer "+session)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response.Body.String()
+	}
+	if answer := stats(owner); !strings.Contains(answer, `"spent_usd":0.5`) {
+		test.Errorf("the owner sees no costs: %s", answer)
+	}
+	for _, session := range []string{"", "forged", first} {
+		if answer := stats(session); strings.Contains(answer, "owner") || !strings.Contains(answer, `"drawn":4`) {
+			test.Errorf("unexpected statistics for a visitor: %s", answer)
+		}
+	}
 	if draw(signIn("3")); fake.unlimited {
 		test.Error("a visitor has no limits")
 	}

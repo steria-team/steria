@@ -1,0 +1,185 @@
+package pictures
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+)
+
+// What the steps of a drawing cost, in US dollars. The searches and the
+// painting have fixed prices, the rest is a guess from the usual length of the
+// texts.
+const (
+	findCost     = 0.0075
+	studyCost    = 0.005
+	researchCost = 0.01
+	reviewCost   = 0.002
+	paintCost    = 0.0183
+)
+
+// maxNotes is how many of the last troubled drawings are remembered.
+const maxNotes = 10
+
+// Stats counts the drawings of the server. A reset does not change it.
+type Stats struct {
+	Drawn      int `json:"drawn"`
+	Failed     int `json:"failed"`
+	DrawnToday int `json:"drawn_today"`
+	// LeftToday and PerDay leave out the drawings without limits.
+	LeftToday int `json:"left_today"`
+	PerDay    int `json:"per_day"`
+	// Costs is only for the owner.
+	Costs *Costs `json:"owner,omitempty"`
+}
+
+// Costs is what the owner of the server needs to know.
+type Costs struct {
+	// Spent is an estimate in US dollars since the day Since.
+	Spent float64 `json:"spent_usd"`
+	Since string  `json:"since"`
+	// Notes are about the last drawings that did not go as planned, the newest
+	// first.
+	Notes []Note `json:"notes"`
+}
+
+// Note tells what went wrong while a house was drawn.
+type Note struct {
+	At       time.Time `json:"at"`
+	Address  string    `json:"address"`
+	Problems []string  `json:"problems"`
+}
+
+// ledger is what is kept in the file.
+type ledger struct {
+	Drawn      int     `json:"drawn"`
+	Failed     int     `json:"failed"`
+	Day        string  `json:"day"`
+	DrawnToday int     `json:"drawn_today"`
+	Spent      float64 `json:"spent_usd"`
+	Since      string  `json:"since"`
+	Notes      []Note  `json:"notes"`
+}
+
+// ledgerFile has another extension than the drawings, which a reset removes.
+func (service *Service) ledgerFile() string {
+	return filepath.Join(service.dir, "stats.txt")
+}
+
+// loadLedger never fails: drawing is possible without the statistics.
+func (service *Service) loadLedger() ledger {
+	var known ledger
+	saved, err := os.ReadFile(service.ledgerFile())
+	if err == nil {
+		err = json.Unmarshal(saved, &known)
+	}
+	if err == nil {
+		return known
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		log.Printf("statistics of the drawings start again: %v", err)
+	}
+	// Those drawn before there were statistics.
+	files, _ := filepath.Glob(filepath.Join(service.dir, "*.jpg"))
+	return ledger{Drawn: len(files), Since: service.today()}
+}
+
+// Stats returns the numbers, with the costs if asked.
+func (service *Service) Stats(costs bool) Stats {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	known, today := service.ledger, service.today()
+	stats := Stats{Drawn: known.Drawn, Failed: known.Failed, PerDay: service.perDay, LeftToday: service.perDay}
+	if known.Day == today {
+		stats.DrawnToday = known.DrawnToday
+	}
+	if service.day == today {
+		stats.LeftToday = max(0, service.perDay-service.started)
+	}
+	if costs {
+		stats.Costs = &Costs{Spent: known.Spent, Since: known.Since, Notes: append([]Note{}, known.Notes...)}
+	}
+	return stats
+}
+
+// settle records a finished job. The caller holds the mutex.
+func (service *Service) settle(address string, job *job, drawn bool, failure error) {
+	known := &service.ledger
+	if today := service.today(); known.Day != today {
+		known.Day, known.DrawnToday = today, 0
+	}
+	if drawn {
+		known.Drawn++
+		known.DrawnToday++
+	}
+	if failure != nil {
+		known.Failed++
+		job.note("рисунок не получился", failure)
+	}
+	known.Spent += job.spent
+	if len(job.problems) > 0 {
+		known.Notes = slices.Insert(known.Notes, 0, Note{At: service.now().UTC(), Address: address, Problems: job.problems})
+		known.Notes = known.Notes[:min(len(known.Notes), maxNotes)]
+	}
+	data, err := json.MarshalIndent(known, "", "  ")
+	if err == nil {
+		err = write(service.ledgerFile(), data)
+	}
+	if err != nil {
+		log.Printf("statistics of the drawings: %v", err)
+	}
+}
+
+// job is a Studio that counts what one drawing costs and collects what went
+// wrong. Failed requests are not billed.
+type job struct {
+	Studio
+	spent    float64
+	problems []string
+}
+
+func (job *job) note(what string, err error) {
+	text := []rune(oneLine(what + ": " + err.Error()))
+	job.problems = append(job.problems, string(text[:min(len(text), 500)]))
+}
+
+func (job *job) pay(cost float64, err error) {
+	if err == nil {
+		job.spent += cost
+	}
+}
+
+func (job *job) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
+	found, err := job.Studio.FindPhotos(ctx, query)
+	job.pay(findCost, err)
+	return found, err
+}
+
+func (job *job) Study(ctx context.Context, prompt string, photos [][]byte) (string, error) {
+	answer, err := job.Studio.Study(ctx, prompt, photos)
+	job.pay(studyCost, err)
+	return answer, err
+}
+
+func (job *job) Research(ctx context.Context, prompt string) (string, []string, error) {
+	answer, sources, err := job.Studio.Research(ctx, prompt)
+	job.pay(researchCost, err)
+	return answer, sources, err
+}
+
+func (job *job) Review(ctx context.Context, prompt string) (string, error) {
+	answer, err := job.Studio.Review(ctx, prompt)
+	job.pay(reviewCost, err)
+	return answer, err
+}
+
+func (job *job) Paint(ctx context.Context, prompt string) ([]byte, error) {
+	picture, err := job.Studio.Paint(ctx, prompt)
+	job.pay(paintCost, err)
+	return picture, err
+}

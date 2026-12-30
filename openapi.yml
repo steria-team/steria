@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -266,6 +266,62 @@ paths:
                     description: Сколько фото здания изучил ИИ
         '404':
           description: Готового рисунка нет
+
+  /v1/illustrations/stats:
+    get:
+      summary: Узнать, сколько зданий нарисовано
+      description: |
+        Числа видны всем. Поле owner есть только в ответе на запрос с заголовком
+        Authorization: Bearer и сессией владельца.
+      responses:
+        '200':
+          description: Статистика, сброс рисунков её не меняет
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drawn, failed, drawn_today, left_today, per_day]
+                properties:
+                  drawn:
+                    type: integer
+                  failed:
+                    type: integer
+                  drawn_today:
+                    type: integer
+                  left_today:
+                    type: integer
+                    description: Сколько рисунков ещё можно начать сегодня (UTC); рисунки владельца не считаются
+                  per_day:
+                    type: integer
+                  owner:
+                    type: object
+                    required: [spent_usd, since, notes]
+                    properties:
+                      spent_usd:
+                        type: number
+                        description: Примерные расходы на Яндекс в долларах
+                      since:
+                        type: string
+                        format: date
+                        description: С какого дня считаются расходы
+                      notes:
+                        type: array
+                        description: Что пошло не так в последних рисунках, новые первыми
+                        items:
+                          type: object
+                          required: [at, address, problems]
+                          properties:
+                            at:
+                              type: string
+                              format: date-time
+                            address:
+                              type: string
+                            problems:
+                              type: array
+                              items:
+                                type: string
+        '404':
+          description: Рисование на сервере не настроено
 
   /v1/illustrations/reset:
     post:

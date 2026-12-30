@@ -91,20 +91,31 @@ type photoLoader func(ctx context.Context, photo WebPhoto) ([]byte, error)
 
 // look finds out what a building looks like. A step that fails is replaced by
 // a simpler one where possible: a drawing from less is better than none.
-func look(ctx context.Context, studio Studio, load photoLoader, city City, house houses.House, stage func(Stage)) (Facts, error) {
+func look(ctx context.Context, studio *job, load photoLoader, city City, house houses.House, stage func(Stage)) (Facts, error) {
 	stage(Searching)
-	found, err := studio.FindPhotos(ctx, photoQuery(house))
-	if err != nil {
-		log.Printf("photos of %s: %v", house.Address, err)
+	found, searchErr := studio.FindPhotos(ctx, photoQuery(house))
+	if searchErr != nil {
+		log.Printf("photos of %s: %v", house.Address, searchErr)
+		studio.note("поиск фото", searchErr)
 	}
 	if house.Photo != nil {
 		// Checked by hand, unlike the ones from the web.
 		found = append([]WebPhoto{{Image: house.Photo.Source, Page: house.Photo.Page}}, found...)
 	}
-	photos, files := loadPhotos(ctx, load, found)
+	photos, files, err := loadPhotos(ctx, load, found)
+	// A failed search has already told why there is nothing to load.
+	if len(files) == 0 && (len(found) > 0 || searchErr == nil) {
+		studio.note(fmt.Sprintf("загрузка фото, найдено %d", len(found)), err)
+	}
 
 	stage(Studying)
-	facts, err := study(ctx, studio, city, house, photos, files)
+	var facts Facts
+	if len(files) > 0 {
+		facts, err = study(ctx, studio, city, house, photos, files)
+		if err != nil {
+			studio.note(fmt.Sprintf("изучение фото, загружено %d", len(files)), err)
+		}
+	}
 	if err != nil {
 		log.Printf("no use of the photos of %s: %v", house.Address, err)
 		if facts, err = research(ctx, studio, city, house); err != nil {
@@ -118,6 +129,7 @@ func look(ctx context.Context, studio Studio, load photoLoader, city City, house
 	stage(Reviewing)
 	if err := review(ctx, studio, house, &facts); err != nil {
 		log.Printf("review for %s: %v", house.Address, err)
+		studio.note("ревью промпта", err)
 	}
 	return facts, nil
 }
@@ -138,16 +150,18 @@ func photoQuery(house houses.House) string {
 	return shorten(address+" фасад здания", 400)
 }
 
-// loadPhotos keeps the first maxPhotos that can be loaded.
-func loadPhotos(ctx context.Context, load photoLoader, found []WebPhoto) ([]WebPhoto, [][]byte) {
+// loadPhotos keeps the first maxPhotos that can be loaded. The error tells why
+// there are none.
+func loadPhotos(ctx context.Context, load photoLoader, found []WebPhoto) ([]WebPhoto, [][]byte, error) {
 	found = found[:min(len(found), 3*maxPhotos)]
 	loaded := make([]chan []byte, len(found))
+	problems := make([]error, len(found))
 	for i, photo := range found {
 		loaded[i] = make(chan []byte, 1)
 		go func() {
 			file, err := load(ctx, photo)
 			if err != nil {
-				file = nil
+				file, problems[i] = nil, fmt.Errorf("%s: %w", photo.Image, err)
 			}
 			loaded[i] <- file
 		}()
@@ -159,7 +173,13 @@ func loadPhotos(ctx context.Context, load photoLoader, found []WebPhoto) ([]WebP
 			photos, files = append(photos, photo), append(files, file)
 		}
 	}
-	return photos, files
+	if len(files) > 0 {
+		return photos, files, nil
+	}
+	if len(found) == 0 {
+		return nil, nil, errors.New("no photos")
+	}
+	return nil, nil, problems[0]
 }
 
 const answerRules = `- Описание для художника не длиннее %d знаков и начинается с ракурса. Выбери ракурс, который лучше всего покажет особенность здания: угол, парадный вход, башня, двор, вид снизу или издалека. Здание должно узнаваться и помещаться в кадр целиком или той частью, которая его выделяет.
@@ -170,9 +190,6 @@ const answerRules = `- Описание для художника не длин�
 {"confidence": "high — известен вид именно этого дома; medium — описан типичный вид; none — описать нечего", %s"unique": "чем здание отличается от соседних, одна-две фразы", "details": "все замеченные детали, до 600 знаков", "scene": "описание для художника"}`
 
 func study(ctx context.Context, studio Studio, city City, house houses.House, photos []WebPhoto, files [][]byte) (Facts, error) {
-	if len(files) == 0 {
-		return Facts{}, errors.New("none could be loaded")
-	}
 	var pages strings.Builder
 	for i, photo := range photos {
 		fmt.Fprintf(&pages, "Фото %d: %s\n", i+1, photo.Page)
@@ -203,7 +220,7 @@ func study(ctx context.Context, studio Studio, city City, house houses.House, ph
 		}
 	}
 	if facts.Photos == 0 || facts.Confidence == None {
-		return Facts{}, errors.New("none shows the building")
+		return Facts{}, fmt.Errorf("none shows the building: %.300q", answer)
 	}
 	return facts, nil
 }
@@ -300,16 +317,20 @@ func parseAnswer(answer string, value any) error {
 	}
 	start := strings.Index(answer, "{")
 	if start < 0 {
-		return errors.New("no JSON in the answer")
+		return fmt.Errorf("no JSON in the answer %.200q", answer)
 	}
 	if err := json.NewDecoder(strings.NewReader(answer[start:])).Decode(value); err != nil {
-		return fmt.Errorf("answer: %w", err)
+		return fmt.Errorf("answer %.200q: %w", answer[start:], err)
 	}
 	return nil
 }
 
 // check tidies up what a model answered.
 func (facts *Facts) check() error {
+	// Models like to repeat the explanation: «high — известен вид».
+	if words := strings.Fields(string(facts.Confidence)); len(words) > 0 {
+		facts.Confidence = Confidence(strings.ToLower(strings.Trim(words[0], ",.:;—-")))
+	}
 	switch facts.Confidence {
 	case High, Medium, None:
 	default:
