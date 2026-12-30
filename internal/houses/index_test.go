@@ -15,7 +15,7 @@ func TestReadIndexRejectsInvalidData(test *testing.T) {
 		"no searchable addresses": columns + "123,,,,,,\n",
 	} {
 		test.Run(name, func(test *testing.T) {
-			if _, err := readIndex(strings.NewReader(contents)); err == nil {
+			if _, err := readIndex(strings.NewReader(contents), nil); err == nil {
 				test.Fatal("expected dataset error")
 			}
 		})
@@ -47,7 +47,7 @@ func TestFind(test *testing.T) {
 улица 8 Марта дом 10,дата,,,,,
 улица Ёлочная дом 2,ёлка,,,,,
 `
-	index, err := readIndex(strings.NewReader(columns + rows))
+	index, err := readIndex(strings.NewReader(columns+rows), nil)
 	if err != nil {
 		test.Fatal(err)
 	}

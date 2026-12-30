@@ -18,7 +18,7 @@ func TestNearby(test *testing.T) {
 Садовая улица дом 6,дальний,,,,59.9200,30.3
 Садовая улица дом 1 литера А,тёзка,,,,59.9300,30.3
 `
-	index, err := readIndex(strings.NewReader(columns + rows))
+	index, err := readIndex(strings.NewReader(columns+rows), nil)
 	if err != nil {
 		test.Fatal(err)
 	}

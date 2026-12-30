@@ -54,7 +54,12 @@ func TestHouse(test *testing.T) {
 	checkJSON(test, get("Каменноостровский проспект, дом 59"), 200, `{
 		"r_adress":"197022, г.Санкт-Петербург, Каменноостровский проспект, дом 59, литера А",
 		"r_name":"Доходный дом И. Д. Агафонова","r_years_string":"1908-1909",
-		"r_architect":"Мульханов П. М.","r_style":"Модерн","lat":59.972496,"lon":30.306528
+		"r_architect":"Мульханов П. М.","r_style":"Модерн","lat":59.972496,"lon":30.306528,
+		"photo":{
+			"url":"/v1/photo/efa30a00f833405a",
+			"page":"https://commons.wikimedia.org/wiki/File:Kamennoostrovsky59.jpg",
+			"author":"Potekhin","license":"CC BY-SA 3.0"
+		}
 	}`)
 	checkJSON(test, request(handler, "GET", "/v1/house", ""), 400, `{
 		"message":{"address":"Missing required parameter in the JSON body or the post body or the query string"}
