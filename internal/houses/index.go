@@ -1,0 +1,196 @@
+package houses
+
+import (
+	"bytes"
+	"cmp"
+	"compress/gzip"
+	_ "embed"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+//go:embed dataset/spb_houses.csv.gz
+var data []byte
+
+type House struct {
+	Address   string  `json:"r_adress"`
+	Name      string  `json:"r_name"`
+	Architect *string `json:"r_architect"`
+	Style     *string `json:"r_style"`
+	Years     *string `json:"r_years_string"`
+}
+
+type entry struct {
+	address
+	house House
+}
+
+type Index struct {
+	byWord map[string][]*entry
+}
+
+func Load() (*Index, error) {
+	stream, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	defer stream.Close()
+	return readIndex(stream)
+}
+
+func readIndex(source io.Reader) (*Index, error) {
+	reader := csv.NewReader(source)
+	reader.ReuseRecord = true
+	header, err := reader.Read()
+	if err != nil {
+		return nil, fmt.Errorf("read header: %w", err)
+	}
+	if !slices.Equal(header, []string{"r_adress", "r_name", "r_architect", "r_style", "r_years_string", "lat", "lon"}) {
+		return nil, errors.New("unexpected house dataset columns")
+	}
+	index := &Index{byWord: make(map[string][]*entry)}
+	for {
+		row, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read house: %w", err)
+		}
+		parsed, ok := parse(normalizeText(row[0]))
+		if !ok {
+			continue
+		}
+		item := &entry{parsed, House{
+			Address: row[0], Name: row[1], Architect: optional(row[2]),
+			Style: optional(row[3]), Years: optional(row[4]),
+		}}
+		for _, word := range parsed.street {
+			index.byWord[word] = append(index.byWord[word], item)
+		}
+	}
+	if len(index.byWord) == 0 {
+		return nil, errors.New("no searchable houses in dataset")
+	}
+	return index, nil
+}
+
+func optional(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func (index *Index) Find(text string) (House, bool) {
+	house, found := index.find(text, text)
+	if !found {
+		if normalized := normalizeText(text); normalized != text {
+			return index.find(normalized, text)
+		}
+	}
+	return house, found
+}
+
+func (index *Index) find(text, original string) (House, bool) {
+	query, ok := parse(text)
+	if !ok {
+		return House{}, false
+	}
+	candidates := index.byWord[query.street[0]]
+	for _, word := range query.street[1:] {
+		if matches := index.byWord[word]; len(matches) < len(candidates) {
+			candidates = matches
+		}
+	}
+
+	best, ambiguous := selectHouse(original, query, candidates)
+	if best == nil && query.letter == "" && !numeric(query.number) {
+		_, size := utf8.DecodeLastRuneInString(query.number)
+		split := len(query.number) - size
+		query.number, query.letter = query.number[:split], query.number[split:]
+		best, ambiguous = selectHouse(original, query, candidates)
+	}
+	if best == nil || ambiguous {
+		return House{}, false
+	}
+	return best.house, true
+}
+
+func selectHouse(text string, query address, candidates []*entry) (*entry, bool) {
+	var best *entry
+	ambiguous := false
+	for _, candidate := range candidates {
+		if !candidate.matches(query) {
+			continue
+		}
+		if strings.EqualFold(candidate.house.Address, text) {
+			return candidate, false
+		}
+		if best == nil || candidate.compareMatch(best, query) < 0 {
+			best, ambiguous = candidate, false
+		} else if candidate.compareMatch(best, query) == 0 {
+			if best.kind != candidate.kind || !slices.Equal(best.street, candidate.street) {
+				ambiguous = true
+			} else if candidate.preferredTo(best) {
+				best = candidate
+			}
+		}
+	}
+	return best, ambiguous
+}
+
+func (item *entry) compareMatch(other *entry, query address) int {
+	if item.number != other.number {
+		switch query.number {
+		case item.number:
+			return -1
+		case other.number:
+			return 1
+		}
+	}
+	return cmp.Compare(len(item.street), len(other.street))
+}
+
+func (actual address) matches(query address) bool {
+	primary, _, _ := strings.Cut(actual.number, "/")
+	if query.number != actual.number && query.number != primary {
+		return false
+	}
+	if query.kind != "" && actual.kind != query.kind ||
+		query.building != "" && actual.building != query.building ||
+		query.section != "" && actual.section != query.section ||
+		query.letter != "" && actual.letter != query.letter {
+		return false
+	}
+	for _, word := range query.street {
+		if !slices.Contains(actual.street, word) {
+			return false
+		}
+	}
+	return true
+}
+
+func (item *entry) preferredTo(other *entry) bool {
+	if item.building != other.building {
+		return item.building < other.building
+	}
+	if item.section != other.section {
+		return item.section < other.section
+	}
+	if (item.house.Architect == nil) != (other.house.Architect == nil) {
+		return item.house.Architect != nil
+	}
+	if (item.house.Name == "") != (other.house.Name == "") {
+		return item.house.Name != ""
+	}
+	if item.letter != other.letter {
+		return item.letter < other.letter
+	}
+	return item.house.Address < other.house.Address
+}
