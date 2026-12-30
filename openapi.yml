@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.8.2
+  version: 0.9.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -304,6 +304,47 @@ paths:
                     description: Сколько фото здания изучил ИИ
         '404':
           description: Готового рисунка нет
+
+  /v1/illustrations/mine:
+    get:
+      summary: Узнать, как идут рисунки посетителя
+      description: |
+        Рисунки, которые начал вошедший посетитель, новые первыми, не больше 50
+        и не старше 60 дней. Рисование идёт на сервере и не зависит от того,
+        открыто ли приложение. Нужен заголовок Authorization: Bearer.
+      responses:
+        '200':
+          description: Список, может быть пустым
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drawings]
+                properties:
+                  drawings:
+                    type: array
+                    items:
+                      type: object
+                      required: [house, status, at]
+                      properties:
+                        house:
+                          type: object
+                          description: Здание, поля как в ответе /v1/house
+                        status:
+                          type: string
+                          enum: [drawing, ready, unknown, failed]
+                        stage:
+                          type: string
+                          enum: [queued, searching, studying, reviewing, painting]
+                          description: Шаг, есть только у status drawing
+                        at:
+                          type: string
+                          format: date-time
+                          description: Когда посетитель попросил рисунок
+        '401':
+          description: Нужно войти
+        '404':
+          description: Вход или рисование на сервере не настроены
 
   /v1/illustrations/stats:
     get:

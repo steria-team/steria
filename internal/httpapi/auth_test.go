@@ -100,6 +100,37 @@ func TestSignInToDraw(test *testing.T) {
 			test.Errorf("got %d, %d started", response.Code, fake.started)
 		}
 	}
+	if len(fake.followers) != 1 {
+		test.Errorf("only the signed-in visitor gets the drawing in the list: %v", fake.followers)
+	}
+	mine := func(session string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/v1/illustrations/mine", nil)
+		req.Header.Set("Authorization", "Bearer "+session)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response
+	}
+	if response := mine("forged"); response.Code != 401 {
+		test.Errorf("a list without a session: got %d", response.Code)
+	}
+	var list struct {
+		Drawings []struct {
+			House         struct{ Illustration string }
+			Status, Stage string
+		}
+	}
+	// A house that has left the dataset is skipped.
+	if response := mine(first); response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &list) != nil ||
+		len(list.Drawings) != 1 || !strings.Contains(list.Drawings[0].House.Illustration, house.ID()) ||
+		list.Drawings[0].Status != "drawing" || list.Drawings[0].Stage != "studying" {
+		test.Errorf("unexpected list: %d %s", response.Code, response.Body)
+	}
+	if response := mine(signIn("2")); strings.TrimSpace(response.Body.String()) != `{"drawings":[]}` {
+		test.Errorf("another person sees %s", response.Body)
+	}
+	if response := request(New(index, fake, "", nil), "GET", "/v1/illustrations/mine", ""); response.Code != 404 {
+		test.Errorf("a list without a sign-in: got %d", response.Code)
+	}
 	fake.now = pictures.Absent
 	draw(first)
 	if response := draw(signIn("1")); response.Code != 429 || !strings.Contains(response.Body.String(), `"limit":"visitor"`) || fake.started != 2 {
@@ -154,8 +185,9 @@ func (fake *drawer) Look(houses.House) (pictures.Picture, error) {
 	return pictures.Picture{Status: fake.now, Stage: pictures.Queued}, nil
 }
 
-func (fake *drawer) Start(_ houses.House, unlimited bool) (pictures.Picture, error) {
+func (fake *drawer) Start(house houses.House, user string, unlimited bool) (pictures.Picture, error) {
 	fake.unlimited = unlimited
+	fake.orders = map[string][]pictures.Order{user: {{House: house.ID(), Status: pictures.Drawing, Stage: pictures.Studying}, {House: "gone"}}}
 	fake.started++
 	return pictures.Picture{Status: pictures.Drawing, Stage: pictures.Queued}, nil
 }

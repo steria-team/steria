@@ -26,7 +26,10 @@ var wrongCodePause = time.Second
 type Illustrator interface {
 	// Look never starts a drawing, Start does.
 	Look(house houses.House) (pictures.Picture, error)
-	Start(house houses.House, unlimited bool) (pictures.Picture, error)
+	Start(house houses.House, user string, unlimited bool) (pictures.Picture, error)
+	// Follow and Orders are about the drawings of one user.
+	Follow(house houses.House, user string) error
+	Orders(user string) ([]pictures.Order, error)
 	Story(house houses.House) (*pictures.Story, error)
 	Reset() (int, error)
 	// Stats adds the costs only if asked.
@@ -55,7 +58,7 @@ func illustration(index *houses.Index, illustrator Illustrator) http.HandlerFunc
 		var picture pictures.Picture
 		var err error
 		if request.Method == http.MethodPost {
-			picture, err = illustrator.Start(house, false)
+			picture, err = illustrator.Start(house, "", false)
 		} else {
 			picture, err = illustrator.Look(house)
 		}
@@ -161,5 +164,46 @@ func illustrationStats(illustrator Illustrator, visitors *auth.Service) http.Han
 		}
 		token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
 		writeJSON(writer, http.StatusOK, illustrator.Stats(visitors != nil && visitors.Owner(token)))
+	}
+}
+
+// userIllustrations lists the drawings that a signed-in visitor has asked for.
+func userIllustrations(index *houses.Index, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
+	statuses := map[pictures.Status]string{
+		pictures.Ready: "ready", pictures.Drawing: "drawing", pictures.Unknown: "unknown", pictures.Failed: "failed",
+	}
+	type item struct {
+		House  houses.House   `json:"house"`
+		Status string         `json:"status"`
+		Stage  pictures.Stage `json:"stage,omitempty"`
+		At     time.Time      `json:"at"`
+	}
+	return func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Cache-Control", "no-store")
+		if illustrator == nil || visitors == nil {
+			writeError(writer, http.StatusNotFound, "There are no lists of drawings")
+			return
+		}
+		token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
+		user, ok := visitors.User(token)
+		if !ok {
+			writeError(writer, http.StatusUnauthorized, "Sign in to see your drawings")
+			return
+		}
+		orders, err := illustrator.Orders(user)
+		if err != nil {
+			log.Printf("drawings of a user: %v", err)
+			writeError(writer, http.StatusInternalServerError, "Could not read the drawings")
+			return
+		}
+		items := []item{}
+		for _, order := range orders {
+			// The dataset may have lost the house since then.
+			if house, ok := index.ByID(order.House); ok {
+				items = append(items, item{illustrate(illustrator, house), statuses[order.Status], order.Stage, order.At})
+			}
+		}
+		attribute(writer)
+		writeJSON(writer, http.StatusOK, map[string]any{"drawings": items})
 	}
 }
