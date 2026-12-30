@@ -15,7 +15,7 @@ type fakeBiographer struct {
 	started int
 }
 
-func (fake *fakeBiographer) Look(string) (*pictures.Biography, pictures.Status, error) {
+func (fake *fakeBiographer) Look(string, []houses.House) (*pictures.Biography, pictures.Status, error) {
 	return &pictures.Biography{FullName: "Имя", Text: "Текст", Sources: []string{"https://a.example/"}}, fake.now, nil
 }
 
@@ -67,4 +67,26 @@ func TestBiography(test *testing.T) {
 	if response := request(New(index, nil, nil, nil, "", nil), "GET", target, ""); response.Code != 404 {
 		test.Errorf("without a biographer: got %d", response.Code)
 	}
+}
+
+func TestBiographyWithOneWork(test *testing.T) {
+	index, err := houses.Load()
+	if err != nil {
+		test.Fatal(err)
+	}
+	const name = "Корнфельд Я. А."
+	if count := len(index.Works(name)); count != 1 {
+		test.Fatalf("fixture must have exactly one work: got %d", count)
+	}
+	fake := &fakeBiographer{now: pictures.Absent}
+	target := "/v1/architect/biography?name=" + url.QueryEscape(name)
+	open := New(index, nil, fake, nil, "", nil)
+	if response := request(open, "GET", target, ""); response.Code != 204 || fake.started != 0 {
+		test.Fatalf("GET: got %d, %d started", response.Code, fake.started)
+	}
+	if response := request(open, "POST", target, ""); response.Code != 202 || fake.started != 1 {
+		test.Fatalf("POST: got %d, %d started", response.Code, fake.started)
+	}
+	fake.now = pictures.Ready
+	checkJSON(test, request(open, "GET", target, ""), 200, `{"full_name":"Имя","text":"Текст","sources":["https://a.example/"]}`)
 }

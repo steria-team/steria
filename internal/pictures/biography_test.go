@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -46,10 +47,10 @@ func biographer(test *testing.T, studio Studio, dir string, perDay int) *Biograp
 	return result
 }
 
-func finish(test *testing.T, biographer *Biographer, name string) (*Biography, Status) {
+func finish(test *testing.T, biographer *Biographer, name string, works ...houses.House) (*Biography, Status) {
 	test.Helper()
 	for range 500 {
-		found, status, err := biographer.Look(name)
+		found, status, err := biographer.Look(name, works)
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -67,7 +68,7 @@ func TestBiography(test *testing.T) {
 	studio := &writer{answer: suzor}
 	service := biographer(test, studio, dir, 1)
 	works := []houses.House{{Address: "Улица, дом 1"}, {Address: "Невский проспект, дом 28", Name: "Дом Зингера"}}
-	if _, status, _ := service.Look("Сюзор П. Ю."); status != Absent {
+	if _, status, _ := service.Look("Сюзор П. Ю.", nil); status != Absent {
 		test.Fatalf("got %d before the start", status)
 	}
 	if _, status, err := service.Start("Сюзор П. Ю.", works, false); status != Drawing || err != nil {
@@ -105,6 +106,71 @@ func TestBiography(test *testing.T) {
 	}
 }
 
+func TestSingleWorkBiography(test *testing.T) {
+	const name = "Сюзор П. Ю."
+	const short = `{"found":true,"full_name":"Павел Юльевич Сюзор","text":"Петербургский архитектор, построивший дом компании «Зингер».","sources":["https://a.example/suzor"]}`
+	works := []houses.House{{Address: "Невский проспект, дом 28", Name: "Дом Зингера"}}
+	for _, check := range []struct {
+		name   string
+		answer string
+		works  []houses.House
+		want   Status
+	}{
+		{"one work", short, works, Ready},
+		{"multiple works", short, append(slices.Clone(works), houses.House{Address: "Улица, дом 1"}), Unknown},
+		{"other person", strings.Replace(short, "Павел Юльевич", "Иван Иванович", 1), works, Unknown},
+		{"no verified source", strings.Replace(short, "/suzor", "/made-up", 1), works, Unknown},
+		{"unknown", `{"found":false}`, works, Unknown},
+	} {
+		test.Run(check.name, func(test *testing.T) {
+			studio := &writer{answer: check.answer}
+			service := biographer(test, studio, test.TempDir(), 1)
+			if _, status, err := service.Start(name, check.works, false); status != Drawing || err != nil {
+				test.Fatalf("start: %v, %v", status, err)
+			}
+			found, status := finish(test, service, name, check.works...)
+			if status != check.want || (found != nil) != (check.want == Ready) {
+				test.Fatalf("got %v, %+v; want %v", status, found, check.want)
+			}
+			if len(check.works) == 1 && !strings.Contains(studio.asked[0], "В базе только одно здание") {
+				test.Error("prompt did not account for the single work")
+			}
+		})
+	}
+}
+
+func TestSingleWorkBiographyRetry(test *testing.T) {
+	const name = "Сюзор П. Ю."
+	studio := &writer{answer: `{"found":false}`}
+	service := biographer(test, studio, test.TempDir(), 1)
+	works := []houses.House{{Address: "Невский проспект, дом 28", Name: "Дом Зингера"}}
+	// A previously cached failure must not hide a single-work biography for
+	// another 60 days. A GET only returns Absent; it never spends quota.
+	old := biographyRecord{Name: name, At: service.drawings.now(), Reason: "мало сведений"}
+	data, err := json.Marshal(old)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if err := os.WriteFile(service.path(name), data, 0o644); err != nil {
+		test.Fatal(err)
+	}
+	if _, status, _ := service.Look(name, nil); status != Unknown {
+		test.Errorf("old multi-work record: got %v", status)
+	}
+	if _, status, _ := service.Look(name, works); status != Absent || len(studio.asked) != 0 {
+		test.Fatalf("old single-work record: got %v after %d searches", status, len(studio.asked))
+	}
+	if _, status, err := service.Start(name, works, false); status != Drawing || err != nil {
+		test.Fatalf("start: %v, %v", status, err)
+	}
+	if _, status := finish(test, service, name, works...); status != Unknown {
+		test.Errorf("still unknown: got %v", status)
+	}
+	if _, status, _ := service.Start(name, works, false); status != Unknown || len(studio.asked) != 1 {
+		test.Errorf("new cached failure: got %v after %d searches", status, len(studio.asked))
+	}
+}
+
 func TestNoBiography(test *testing.T) {
 	for name, studio := range map[string]*writer{
 		"no sources": {answer: strings.Replace(suzor, "https://a.example/suzor", "https://a.example/made-up-2", 1)},
@@ -117,7 +183,7 @@ func TestNoBiography(test *testing.T) {
 		}
 		later := time.Now().Add(unknownFor + time.Hour)
 		service.drawings.now = func() time.Time { return later }
-		if _, status, _ := service.Look("Сюзор П. Ю."); status != Absent {
+		if _, status, _ := service.Look("Сюзор П. Ю.", nil); status != Absent {
 			test.Errorf("%s: got %d after a long time", name, status)
 		}
 	}

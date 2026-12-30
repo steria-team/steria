@@ -13,7 +13,7 @@ import (
 // Biographer writes about architects.
 type Biographer interface {
 	// Look never starts a biography, Start does.
-	Look(name string) (*pictures.Biography, pictures.Status, error)
+	Look(name string, works []houses.House) (*pictures.Biography, pictures.Status, error)
 	Start(name string, works []houses.House, unlimited bool) (*pictures.Biography, pictures.Status, error)
 }
 
@@ -34,7 +34,7 @@ func biography(index *houses.Index, biographer Biographer, visitors *auth.Servic
 			writeError(writer, http.StatusNotFound, "No biography")
 			return
 		}
-		found, status, err := biographer.Look(name)
+		found, status, err := biographer.Look(name, works)
 		if err == nil && status == pictures.Absent && request.Method == http.MethodPost {
 			owner := false
 			if visitors != nil {
