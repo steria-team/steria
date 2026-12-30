@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.16.3
+  version: 0.17.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -116,6 +116,73 @@ paths:
         '400':
           description: Неверный город, bbox или zoom
 
+  /v1/osm/search:
+    get:
+      summary: Поиск локальных публичных OSM-объектов по названию или alias
+      description: Только принятые локальные якоря, без AI и изменения карточек. При отключении enabled=false, results=[].
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema: {type: string, enum: [samui]}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 120}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Ранжированные результаты локальных публичных объектов
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, results]
+                properties:
+                  enabled: {type: boolean}
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [feature_id, identity, lat, lon]
+                      properties:
+                        feature_id: {type: string}
+                        identity:
+                          $ref: '#/components/schemas/OSMIdentity'
+                        lat: {type: number}
+                        lon: {type: number}
+        '400':
+          description: Неподдерживаемый город или параметры
+
+  /v1/feature/{id}/osm:
+    get:
+      summary: Экспериментальная локальная идентичность объекта OSM на Самуи
+      description: |
+        Только при MAP_OSM_ENRICHMENT_ENABLED=true. Не оплачивает запросы, не меняет
+        карточку. scope=site означает публичный объект внутри контура, НЕ
+        архитектурное имя или назначение всего здания. Категория — исходный тег OSM.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: city
+          in: query
+          required: true
+          schema: {type: string, enum: [samui]}
+      responses:
+        '200':
+          description: Решение локальной идентификации; отказ не содержит имени или адреса POI
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OSMIdentity'
+        '400':
+          description: Неподдерживаемый город
+        '404':
+          description: Объект не найден или эксперимент выключен
+
   /v1/feature/{id}/research/traces:
     get:
       summary: История исследования здания (только владелец)
@@ -192,6 +259,10 @@ paths:
         - name: city
           in: query
           schema: {type: string, enum: [spb, samui], default: spb}
+        - name: enrichment
+          in: query
+          description: 1 отображает статус последней/активной site-попытки; без параметра верхнеуровневый статус здания сохраняется
+          schema: {type: integer, enum: [1]}
       responses:
         '200':
           description: Метаданные, существующая карточка или проверенные факты
@@ -227,7 +298,18 @@ paths:
         - name: city
           in: query
           schema: {type: string, enum: [spb, samui], default: spb}
+        - name: algorithm
+          in: query
+          schema: {type: string, enum: [classic, managed], default: classic}
+        - name: accuracy
+          in: query
+          description: Только для managed, по умолчанию balanced
+          schema: {type: string, enum: [strict, balanced, expanded]}
       responses:
+        '400':
+          description: Неизвестный алгоритм или точность
+        '403':
+          description: Эксперимент доступен только владельцу
         '200':
           description: Уже известные данные или причина отсутствия поиска
           content:
@@ -245,13 +327,13 @@ paths:
         '404':
           description: Объект не найден
         '429':
-          description: Дневной лимит (reason daily_limit) или временная занятость (reason busy)
+          description: Дневной лимит (daily_limit), временная занятость (busy), исчерпанный пилот (managed_pilot_limit) или ранее использованная пилотная попытка объекта (managed_pilot_already_used)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MapDetail'
         '503':
-          description: Поиск отключён
+          description: Поиск или эксперимент отключён
           content:
             application/json:
               schema:
@@ -826,6 +908,10 @@ paths:
                         count: {type: integer}
                         http_status: {type: integer, description: HTTP статус ответа провайдера, если известен}
                         provider_code: {type: string, description: Безопасный код из фиксированного списка}
+                        provider_parameter: {type: string, enum: [prompt, size, model], description: Структурированный параметр ошибки ART, если указан}
+                        prompt_runes: {type: integer, description: Число символов Unicode последнего ошибочного запроса ART}
+                        prompt_utf8_bytes: {type: integer, description: Число байтов UTF-8 последнего ошибочного запроса ART}
+                        prompt_utf16_units: {type: integer, description: Число единиц UTF-16 последнего ошибочного запроса ART}
                         operation: {type: string, enum: [paint, chat, research, photo_search, unknown]}
                   total: {type: integer}
                   next_offset: {type: integer}
@@ -1086,10 +1172,31 @@ paths:
 
 components:
   schemas:
+    OSMIdentity:
+      type: object
+      required: [scope, decision, snapshot, provenance, reason]
+      properties:
+        scope: {type: string, enum: [site, building]}
+        decision: {type: string, enum: [accepted, rejected]}
+        name: {type: string}
+        aliases: {type: array, items: {type: string}}
+        address: {type: string}
+        locality: {type: string}
+        building_type: {type: string}
+        purpose: {type: string, description: Исходная категория OSM}
+        source_id: {type: string}
+        source_url: {type: string, format: uri}
+        source_version: {type: integer}
+        snapshot: {type: string, format: date-time}
+        provenance: {type: string, enum: [osm]}
+        reason: {type: string}
     ResearchTraceSummary:
       type: object
       required: [run_id, feature_id, city, status, stage, algorithm_version, started_at]
       properties:
+        research_algorithm: {type: string, enum: [classic, managed]}
+        research_accuracy: {type: string, enum: [strict, balanced, expanded]}
+        research_scope: {type: string, enum: [site, building]}
         run_id: {type: string}
         feature_id: {type: string}
         city: {type: string}
@@ -1115,6 +1222,28 @@ components:
                   status: {type: string, enum: [started, skipped, completed, failed]}
                   at: {type: string, format: date-time}
                   elapsed_ms: {type: integer}
+            extraction_model: {type: string, enum: [aliceai-llm-flash]}
+            retrieval:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                properties:
+                  language: {type: string, enum: [en, th]}
+                  query: {type: string}
+                  duration_ms: {type: integer}
+                  status: {type: string, enum: [completed, failed]}
+                  reason: {type: string}
+                  results:
+                    type: array
+                    maxItems: 5
+                    items:
+                      type: object
+                      properties:
+                        url: {type: string}
+                        decision: {type: string, enum: [selected, discovery_only, rejected]}
+                        reason: {type: string}
+                        duration_ms: {type: integer}
             raw_ai_answer: {type: string, description: Очищенная ограниченная JSON-проекция исходного ответа модели}
             raw_truncated: {type: boolean}
             raw_status: {type: string, enum: [empty, malformed_hidden, sanitized_projection]}
@@ -1148,6 +1277,9 @@ components:
                   stage: {type: string}
                   code: {type: string}
                   at: {type: string, format: date-time}
+            saved_site_facts:
+              type: object
+              additionalProperties: {type: object}
             saved_facts:
               type: object
               additionalProperties:
@@ -1159,6 +1291,8 @@ components:
       properties:
         enabled: {type: boolean}
         unlimited: {type: boolean}
+        managed_retrieval_available: {type: boolean, description: Владелец и настроенный эксперимент}
+        pilot_remaining: {type: integer, minimum: 0, maximum: 10, description: Остаток однократных платных пилотных резерваций разных контуров}
         personal_remaining: {type: integer, minimum: 0}
         global_remaining: {type: integer, minimum: 0}
         reset_at: {type: string, format: date-time, description: Следующая полночь UTC}
@@ -1170,8 +1304,24 @@ components:
         id: {type: string}
         city: {type: string, enum: [spb, samui]}
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
-        stage: {type: string, enum: [identification, research, checking_sources, photos, saving, done, failed]}
+        stage: {type: string, enum: [identification, research, searching_web, reading_sources, extracting, checking_sources, photos, saving, done, failed]}
         photo_status: {type: string, enum: [not_tried, searching, not_found, ready]}
+        research_scope: {type: string, enum: [site, building]}
+        building_status: {type: string}
+        building_stage: {type: string}
+        building_reason: {type: string}
+        site_source_id: {type: string}
+        site_status: {type: string}
+        site_stage: {type: string}
+        site_reason: {type: string}
+        site_info:
+          type: object
+          description: Только публичные имя/назначение объекта внутри здания; не факты здания
+          additionalProperties: {type: object}
+        managed_site_available: {type: boolean}
+        research_algorithm: {type: string, enum: [classic, managed]}
+        research_accuracy: {type: string, enum: [strict, balanced, expanded]}
+        managed_refresh_available: {type: boolean}
         research_algorithm_version: {type: integer, description: Версия политики исследования; старые записи могут не содержать поле}
         quota:
           $ref: '#/components/schemas/ResearchQuota'

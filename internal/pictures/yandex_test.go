@@ -229,3 +229,14 @@ func TestYandexPaintConcurrencyGate(t *testing.T) {
 		}
 	}
 }
+
+func TestYandexPaintSafeParameterDiagnostics(t *testing.T) {
+	for _, tc := range []struct{ parameter, want string }{{"prompt", "prompt"}, {"model", "model"}, {"size", "size"}, {"user-secret", ""}, {"prompt.data", ""}} {
+		y, _ := yandexServer(t, "/images/generations", 400, `{"error":{"type":"invalid_request_error","param":"`+tc.parameter+`","message":"private content"}}`)
+		_, err := y.Paint(context.Background(), "Фасад")
+		d := diagnose("painting", err)
+		if d.providerParameter != tc.want || d.providerCode != "invalid_request_error" || d.category != "provider_request" || strings.Contains(err.Error(), "private content") {
+			t.Fatal(d, err)
+		}
+	}
+}

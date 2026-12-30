@@ -70,6 +70,11 @@ func run(ctx context.Context) error {
 	if mapErr != nil {
 		log.Printf("map snapshots unavailable: %v", mapErr)
 	}
+	if os.Getenv("MAP_OSM_ENRICHMENT_ENABLED") == "true" {
+		if err := maps.EnableOSMEnrichment(os.Getenv("MAP_DATA_DIR")); err != nil {
+			log.Printf("optional OSM enrichment unavailable: %v", err)
+		}
+	}
 	if drawings != nil && visitors != nil && os.Getenv("MAP_RESEARCH_DIR") != "" {
 		total, err := count("MAP_RESEARCH_PER_DAY", 20)
 		if err != nil {
@@ -81,6 +86,12 @@ func run(ctx context.Context) error {
 		}
 		if err := maps.EnableFullResearch(os.Getenv("MAP_RESEARCH_DIR"), total, perUser, drawings.ResearchMapFeature); err != nil {
 			log.Printf("map research disabled: %v", err)
+		} else {
+			pilot, err := strconv.Atoi(os.Getenv("MAP_MANAGED_RETRIEVAL_PILOT_LIMIT"))
+			if err != nil || pilot < 1 || pilot > 10 {
+				pilot = 0
+			}
+			maps.ConfigureManagedRetrievalPilot(drawings.ManagedRetrievalEnabled(), pilot)
 		}
 	}
 	if drawings != nil {
@@ -137,6 +148,18 @@ func newIllustrator() (*pictures.Service, error) {
 	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, perDay)
 	if err != nil {
 		return nil, err
+	}
+	if os.Getenv("MAP_MANAGED_RETRIEVAL_ENABLED") == "true" {
+		pilot, e := strconv.Atoi(os.Getenv("MAP_MANAGED_RETRIEVAL_PILOT_LIMIT"))
+		if e != nil || pilot < 1 || pilot > 10 {
+			log.Print("managed retrieval disabled: missing safe pilot cap")
+		} else {
+			if err := service.EnableManagedRetrieval(strings.Split(os.Getenv("MAP_MANAGED_RETRIEVAL_SOURCE_HOSTS"), ",")); err != nil {
+				// Invalid beta configuration must not silently initiate another paid
+				// workflow: keep legacy available and require an explicit config fix.
+				log.Printf("managed retrieval beta disabled: %v", err)
+			}
+		}
 	}
 	if raw := os.Getenv("PICTURES_BETA_ENABLED"); raw != "" {
 		enabled, err := strconv.ParseBool(raw)

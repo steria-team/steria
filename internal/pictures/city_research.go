@@ -49,11 +49,22 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		cancel()
 	}
 	result := citymap.ResearchResult{Facts: facts}
-	if req.City == "samui" && !req.SkipPhoto && ctx.Err() == nil {
+	if req.City == "samui" && req.Scope != "site" && !req.SkipPhoto && ctx.Err() == nil {
 		stage("photos")
 		// Commons serves a free, license-aware metadata API. Do not scrape
 		// Google Images, booking websites or official hotel photos.
-		photo, photoErr := findCommonsPhoto(ctx, req, publicClient())
+		var photo *citymap.LicensedPhoto
+		var photoErr error
+		if req.Managed {
+			hints := CommonsPhotoHints{}
+			if req.RetrievalIdentity != nil && req.RetrievalIdentity.Scope == "building" {
+				hints.Scope = "building"
+				hints.Aliases = append([]string(nil), req.RetrievalIdentity.Aliases...)
+			}
+			photo, photoErr = findCommonsPhotoManaged(ctx, req, publicClient(), hints)
+		} else {
+			photo, photoErr = findCommonsPhoto(ctx, req, publicClient())
+		}
 		if photoErr != nil {
 			req.Trace.Error("photos", "photo_lookup_failed")
 			req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: "photo_lookup_failed"}})
@@ -80,6 +91,17 @@ func (service *Service) researchFeatureFacts(ctx context.Context, req citymap.Re
 		defer service.mutex.Unlock()
 		service.settle("Здание: "+req.ID, j, false, nil)
 	}()
+	if req.Managed && req.City == "samui" {
+		if service.managed == nil {
+			return nil, fmt.Errorf("managed retrieval disabled")
+		}
+		return service.managed.research(ctx, req, stage, func(ctx context.Context, prompt string) (string, error) {
+			// No retry, unlike the legacy job helpers. No web tool in extraction.
+			answer, err := service.managed.search.ExtractBuilding(ctx, prompt)
+			j.pay(reviewCost, err)
+			return answer, err
+		})
+	}
 	stage("research")
 	cityName := map[string]string{"spb": "Санкт-Петербург, Россия", "samui": "Koh Samui, Thailand / เกาะสมุย"}[req.City]
 	identity, _ := json.Marshal(map[string]any{"city": cityName, "name": req.Name, "address": req.Address, "lat": req.Lat, "lon": req.Lon})

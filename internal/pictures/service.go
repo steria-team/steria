@@ -57,6 +57,7 @@ type Service struct {
 	load         photoLoader
 	perDay       int
 	betaDisabled bool
+	managed      *managedRetrieval
 	slots        chan struct{}
 	now          func() time.Time
 
@@ -72,10 +73,11 @@ type Service struct {
 
 // record is kept next to the picture and tells what it is based on.
 type record struct {
-	Address   string    `json:"address"`
-	Facts     Facts     `json:"facts"`
-	Prompt    string    `json:"prompt,omitempty"`
-	CheckedAt time.Time `json:"checked_at,omitzero"`
+	Address              string    `json:"address"`
+	Facts                Facts     `json:"facts"`
+	Prompt               string    `json:"prompt,omitempty"`
+	CheckedAt            time.Time `json:"checked_at,omitzero"`
+	BetaEvidenceRevision int       `json:"beta_evidence_revision,omitempty"`
 }
 
 // Picture is a drawing, or what is known about it so far.
@@ -206,6 +208,9 @@ func (service *Service) betaUnknownExpired(id string, known *record) bool {
 	if known == nil || known.Facts.Confidence != None || !strings.HasSuffix(id, betaSuffix) && !strings.HasPrefix(id, "samui-") {
 		return false
 	}
+	if strings.HasSuffix(id, betaSuffix) && known.BetaEvidenceRevision < betaEvidenceRevision {
+		return true
+	}
 	if known.CheckedAt.IsZero() {
 		return true
 	}
@@ -288,6 +293,14 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 	if pair {
 		found, saved, otherErr := service.look(otherID)
 		queueOther, otherKnown = otherErr == nil && found.Status == Absent, saved
+		// An expired negative can be explicitly retried, but is not a new
+		// counterpart. Never trigger a migrated/cached beta negative merely
+		// because the visitor requested the other algorithm.
+		if queueOther {
+			if prior, err := service.recall(otherID); err != nil || prior != nil && prior.Facts.Confidence == None {
+				queueOther = false
+			}
+		}
 	}
 	service.drawing[id] = Queued
 	service.put(user, house.ID())
@@ -383,6 +396,9 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	if err != nil {
 		status = "failed"
 		terminal := diagnose(string(lastStage), err)
+		if lastStage == Painting && job.promptRunes > 0 {
+			terminal.promptRunes, terminal.promptUTF8Bytes, terminal.promptUTF16Units = job.promptRunes, job.promptUTF8Bytes, job.promptUTF16Units
+		}
 		if job.terminalStage != "" {
 			terminal.stage = job.terminalStage
 			if terminal.category == "other" && (terminal.stage == "image_decode" || terminal.stage == "storage") {
@@ -397,7 +413,11 @@ func (service *Service) run(id string, house houses.House, known *record) {
 		}
 	} else if !drawn {
 		status = "unknown"
-		job.diagnostics = append(job.diagnostics, diagnostic{stage: string(lastStage), category: "insufficient_evidence"})
+		reason := job.insufficientReason
+		if reason == "" {
+			reason = "insufficient_evidence"
+		}
+		job.diagnostics = append(job.diagnostics, diagnostic{stage: string(lastStage), category: reason})
 	}
 	if len(job.diagnostics) > 0 {
 		if problemErr := service.recordProblems(id, job.diagnostics, status); problemErr != nil {
@@ -449,6 +469,9 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 			return false, err
 		}
 		known = &record{Address: house.Address, Facts: facts}
+		if beta {
+			known.BetaEvidenceRevision = betaEvidenceRevision
+		}
 		if beta || house.CityID == "samui" {
 			known.CheckedAt = service.now().UTC()
 		}

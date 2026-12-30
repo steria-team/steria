@@ -319,4 +319,43 @@ func TestResearchTraceOwnerOnly(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 
+	managedPost := func(session, accuracy string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/v1/feature/samui-osm-way-2/research?city=samui&owner=true&algorithm=managed&accuracy="+accuracy, strings.NewReader(`{"owner":true}`))
+		req.Header.Set("Authorization", "Bearer "+session)
+		req.Header.Set("X-Owner", "true")
+		out := httptest.NewRecorder()
+		app.ServeHTTP(out, req)
+		return out
+	}
+	if out := managedPost(owner, "strict"); out.Code != 503 || !strings.Contains(out.Body.String(), `"managed_retrieval_disabled"`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	m.EnableManagedRetrieval(true)
+	if out := get("/v1/research/quota", user); out.Code != 200 || !strings.Contains(out.Body.String(), `"managed_retrieval_available":false`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := get("/v1/research/quota", owner); out.Code != 200 || !strings.Contains(out.Body.String(), `"managed_retrieval_available":true`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := managedPost(user, "strict"); out.Code != 403 || !strings.Contains(out.Body.String(), `"managed_retrieval_owner_only"`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := managedPost(owner, "anything"); out.Code != 400 || !strings.Contains(out.Body.String(), `"unsupported_research_accuracy"`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	if out := managedPost(owner, "expanded"); out.Code != 202 || !strings.Contains(out.Body.String(), `"research_accuracy":"expanded"`) {
+		t.Fatal(out.Code, out.Body)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for {
+		d, _ := m.Detail("samui", "samui-osm-way-2")
+		if d.Status == "partial" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+
 }

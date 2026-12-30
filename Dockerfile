@@ -26,6 +26,11 @@ ENV GOMEMLIMIT=300MiB
 ENV MAP_DATA_CACHE_DIR=/pictures/catalog
 ENV MAP_RESEARCH_DIR=/pictures/catalog
 ENV MAP_DATA_DIR=/map-data
+ENV MAP_OSM_ENRICHMENT_ENABLED=true
+# Explicit owner-approved one-time pilot; durable cap, no automatic runs.
+ENV MAP_MANAGED_RETRIEVAL_ENABLED=true
+ENV MAP_MANAGED_RETRIEVAL_PILOT_LIMIT=10
+ENV MAP_MANAGED_RETRIEVAL_SOURCE_HOSTS=en.wikipedia.org,th.wikipedia.org
 ENV PICTURES_DIR=/pictures
 USER 65532:65532
 EXPOSE 5000

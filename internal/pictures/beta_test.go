@@ -35,7 +35,7 @@ func (fake *betaStudio) Study(_ context.Context, prompt string, _ [][]byte) (str
 	case strings.Contains(prompt, "архитектурный исследователь"):
 		return `{"matching":[1,2],"facts":[{"kind":"view","text":"Фасад прямо","photos":[1]},{"kind":"shape","text":"Широкий прямоугольный корпус","photos":[1]},{"kind":"floors","text":"Четыре этажа","photos":[2]},{"kind":"detail","text":"Лишняя башня","photos":[2]},{"kind":"detail","text":"Фантазия","photos":[99]},{"kind":"detail","text":"Угловой эркер","photos":[1]}]}`, nil
 	case strings.Contains(prompt, "независимый проверяющий"):
-		return `{"accepted":[1,2,3,5,100]}`, nil
+		return `{"accepted":[1,2,3,5,100],"whole_photos":[1]}`, nil
 	case strings.Contains(prompt, "редактор"):
 		return `{"scene":"Классический фасад","unique":"Эркер"}`, nil
 	default:
@@ -335,9 +335,10 @@ func TestBetaNegativeCacheExpiresAcrossRestart(t *testing.T) {
 		house := houses.House{Address: "old unknown"}
 		id := house.ID() + betaSuffix
 		clock := time.Now().UTC()
-		old := &record{Address: house.Address, Facts: Facts{Confidence: None}, CheckedAt: clock}
+		old := &record{Address: house.Address, Facts: Facts{Confidence: None}, CheckedAt: clock, BetaEvidenceRevision: betaEvidenceRevision}
 		if legacy {
 			old.CheckedAt = time.Time{}
+			old.BetaEvidenceRevision = 0
 		}
 		if err := s.remember(id, old); err != nil {
 			t.Fatal(err)
@@ -439,6 +440,7 @@ func TestBetaReportsSpecificStageWithoutLeaking(t *testing.T) {
 		{name: "truncated study", stage: "studying", want: "provider_truncated_answer", studyErr: responseIssue("chat", "length", errProviderTruncated)},
 		{name: "filtered study", stage: "studying", want: "refused", studyErr: responseIssue("chat", "content_filter", errProviderFiltered)},
 		{name: "truncated review", stage: "reviewing", want: "provider_truncated_answer", reviewErr: errProviderTruncated},
+		{name: "null whole photo array", stage: "reviewing", want: "invalid_schema", reviewReply: `{"accepted":[1,2],"whole_photos":null}`},
 		{name: "missing accepted array", stage: "reviewing", want: "invalid_schema", reviewReply: `{"private_payload":"secret-marker"}`},
 		{name: "refused paint stops", stage: "painting", want: "refused", paintErr: errProviderFiltered, paints: 1},
 	} {
@@ -540,5 +542,109 @@ func TestBetaFactsBoundedEvidence(t *testing.T) {
 		if strings.Contains(fact.Text, "invalid") || len(fact.Photos) > 2 || (len(fact.Photos) == 2 && fact.Photos[0] == fact.Photos[1]) {
 			t.Fatalf("invalid evidence: %+v", fact)
 		}
+	}
+}
+
+func TestBetaReviewWholePhotoAllowsNeutralView(t *testing.T) {
+	for _, tc := range []struct {
+		name, reply, reason string
+		ready               bool
+	}{
+		{"shape accepted and object visible", `{"accepted":[2,5],"whole_photos":[1]}`, "", true},
+		{"empty approval", `{"accepted":[],"whole_photos":[1]}`, "beta_review_no_accepted_facts", false},
+		{"details only", `{"accepted":[5],"whole_photos":[1]}`, "beta_review_no_verified_shape", false},
+		{"silhouette from partial photo", `{"accepted":[2,5],"whole_photos":[]}`, "beta_review_no_full_object", false},
+		{"whole photo is different", `{"accepted":[2,5],"whole_photos":[2]}`, "beta_review_no_full_object", false},
+		{"missing explicit full view", `{"accepted":[2,5]}`, "beta_review_no_full_object", false},
+		{"legacy same-photo view and silhouette", `{"accepted":[1,2,5]}`, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &contractBetaStudio{reviewReply: tc.reply}
+			s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.load = loadAll
+			house := houses.House{Address: "beta reviewed evidence"}
+			if _, err = s.StartBeta(house, "user", false); err != nil {
+				t.Fatal(err)
+			}
+			classic, beta := waitVariants(t, s, house)
+			if classic.Status != Ready {
+				t.Fatal(classic)
+			}
+			if tc.ready {
+				if beta.Status != Ready || fake.betaPaints != 1 {
+					t.Fatal(beta, fake.betaPaints)
+				}
+				story, err := s.StoryBeta(house)
+				if err != nil || story.Photos != 1 || !strings.Contains(story.Prompt, "Широкий прямоугольный корпус") || !strings.Contains(story.Prompt, "Угловой эркер") || strings.Contains(story.Prompt, "Лишняя башня") || strings.Contains(story.Prompt, "Четыре этажа") {
+					t.Fatal(story, err)
+				}
+				if tc.name == "shape accepted and object visible" && strings.Contains(story.Prompt, "Фасад прямо") {
+					t.Fatal("reintroduced rejected view")
+				}
+			} else {
+				if beta.Status != Unknown || fake.betaPaints != 0 {
+					t.Fatal(beta, fake.betaPaints)
+				}
+				page := s.Problems(ProblemFilter{Algorithm: "beta", Status: "unknown"})
+				if len(page.Problems) != 1 || page.Problems[0].Category != tc.reason || page.Problems[0].Stage != "reviewing" {
+					t.Fatal(page)
+				}
+				known, _ := s.recall(house.ID() + betaSuffix)
+				if known == nil || known.BetaEvidenceRevision != betaEvidenceRevision {
+					t.Fatal(known)
+				}
+			}
+			if fake.betaStudies != 1 || fake.betaReviews != 1 {
+				t.Fatal("unexpected AI repeat")
+			}
+		})
+	}
+}
+func TestBetaReviewCompactsEvidenceAndRequiresOneReference(t *testing.T) {
+	facts := []betaFact{{Kind: "shape", Text: "shape", Photos: []int{3}}, {Kind: "view", Text: "view", Photos: []int{1}}, {Kind: "detail", Text: "detail", Photos: []int{3}}}
+	compact, pages, files := betaReviewInput(facts, []string{"one", "irrelevant", "three"}, [][]byte{[]byte("1"), []byte("2"), []byte("3")})
+	if len(files) != 2 || string(files[1]) != "3" || pages[1] != "three" || compact[0].Photos[0] != 2 || facts[0].Photos[0] != 3 {
+		t.Fatal(compact, pages, files)
+	}
+	if got, why := betaReviewedFacts(compact, betaReviewDecision{Accepted: []int{1, 2, 3}}, 2); got != nil || why != "beta_review_no_full_object" {
+		t.Fatal(got, why)
+	}
+	if got, why := betaReviewedFacts(compact, betaReviewDecision{Accepted: []int{1, 2, 3}, WholePhotos: []int{2}}, 2); len(got) != 2 || got[0].Kind != "shape" || got[1].Kind != "detail" || why != "" {
+		t.Fatal(got, why)
+	}
+}
+func TestBetaOldNegativeOnlyExplicitRetry(t *testing.T) {
+	studio := &contractBetaStudio{reviewReply: `{"accepted":[],"whole_photos":[]}`}
+	s, err := NewService(t.TempDir(), Cities["spb"], studio, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.load = loadAll
+	house := houses.House{Address: "negative migration"}
+	if err = s.remember(house.ID()+betaSuffix, &record{Facts: Facts{Confidence: None}, CheckedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.LookBeta(house); got.Status != Absent || s.started != 0 {
+		t.Fatal(got)
+	}
+	if _, err = s.StartPair(house, "user", false); err != nil {
+		t.Fatal(err)
+	}
+	classic, beta := waitVariants(t, s, house)
+	if classic.Status != Ready || beta.Status != Absent || studio.betaStudies != 0 {
+		t.Fatal(classic, beta, studio.betaStudies)
+	}
+	if _, err = s.StartBeta(house, "user", false); err != nil {
+		t.Fatal(err)
+	}
+	classic, beta = waitVariants(t, s, house)
+	if classic.Status != Ready || beta.Status != Unknown || studio.betaStudies != 1 {
+		t.Fatal(classic, beta, studio.betaStudies)
+	}
+	if p, _ := s.StartBeta(house, "user", false); p.Status != Unknown || studio.betaStudies != 1 {
+		t.Fatal(p)
 	}
 }

@@ -10,6 +10,7 @@ import (
 )
 
 func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, purposes Purposes, visitors *auth.Service) {
+	addOSMEnrichment(mux, m)
 	mux.HandleFunc("GET /v1/cities", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"cities": m.Cities()}) })
 	mux.HandleFunc("GET /v1/city/houses", func(w http.ResponseWriter, r *http.Request) {
 		city := r.URL.Query().Get("city")
@@ -75,6 +76,34 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		mapAttribution(w)
 		writeJSON(w, 200, m.Features(city, b, zoom))
 	})
+	mux.HandleFunc("GET /v1/osm/search", func(w http.ResponseWriter, r *http.Request) {
+		city := r.URL.Query().Get("city")
+		if city != "samui" {
+			writeError(w, 400, "unsupported city")
+			return
+		}
+		q := strings.TrimSpace(r.URL.Query().Get("q"))
+		if len([]rune(q)) > 120 {
+			writeError(w, 400, "invalid q")
+			return
+		}
+		limit := 20
+		if r.URL.Query().Has("limit") {
+			n, e := strconv.Atoi(r.URL.Query().Get("limit"))
+			if e != nil || n < 1 || n > 100 {
+				writeError(w, 400, "invalid limit")
+				return
+			}
+			limit = n
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		mapAttribution(w)
+		writeJSON(w, 200, struct {
+			Enabled bool                      `json:"enabled"`
+			Results []citymap.OSMSearchResult `json:"results"`
+		}{m.OSMEnabled(), m.OSMSearch(city, q, limit)})
+	})
+	mux.HandleFunc("OPTIONS /v1/osm/search", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/research/quota", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -99,7 +128,13 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			}
 			id := r.PathValue("id")
 			w.Header().Set("Cache-Control", "no-store")
-			detail, ok := m.Detail(city, id)
+			var detail citymap.Detail
+			var ok bool
+			if r.Method == http.MethodGet && r.URL.Query().Get("enrichment") == "1" {
+				detail, ok = m.EnrichedDetail(city, id)
+			} else {
+				detail, ok = m.Detail(city, id)
+			}
 			if !ok {
 				writeError(w, 404, "feature not found")
 				return
@@ -118,7 +153,7 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				}
 				var err error
 				owner := visitors.Owner(token)
-				detail, status, err = m.StartAuthenticated(r.Context(), city, id, user, owner)
+				detail, status, err = m.StartAlgorithmAccuracy(r.Context(), city, id, user, owner, r.URL.Query().Get("algorithm"), r.URL.Query().Get("accuracy"))
 				if err != nil {
 					writeError(w, 500, "research unavailable")
 					return

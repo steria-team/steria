@@ -1,0 +1,784 @@
+[
+  {
+    "feature_id": "samui-osm-way-1144601301",
+    "stratum": "hotel",
+    "public_osm_name": "Mira Mare",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5674636421",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528060872",
+    "stratum": "hotel",
+    "public_osm_name": "Crystal Bay Beach Resort",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1561597753",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-291067391",
+    "stratum": "hotel",
+    "public_osm_name": "Panupong 2",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4634646992",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1356858371",
+    "stratum": "hotel",
+    "public_osm_name": "B",
+    "osm_category": "building:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/way/1356858371",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "explicit_named_public_footprint",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-532567859",
+    "stratum": "hotel",
+    "public_osm_name": "Samui Beach Residence Hotel",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/12525090402",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169729083",
+    "stratum": "hotel",
+    "public_osm_name": "Bandara Resort \u0026 Spa",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4207887890",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-537380940",
+    "stratum": "hotel",
+    "public_osm_name": "Villa Pavana",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4474552789",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-291067428",
+    "stratum": "hotel",
+    "public_osm_name": "Nora Chaweng",
+    "osm_category": "building:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/way/291067428",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "explicit_named_public_footprint",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-189845960",
+    "stratum": "hotel",
+    "public_osm_name": "Samui Beach Resort",
+    "osm_category": "building:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/way/189845960",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "explicit_named_public_footprint",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1270650498",
+    "stratum": "hotel",
+    "public_osm_name": "J\u0026Ariya Hotel",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/11799913299",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-767918868",
+    "stratum": "hotel",
+    "public_osm_name": "The Tree Samui",
+    "osm_category": "building:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/way/767918868",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "explicit_named_public_footprint",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-535136036",
+    "stratum": "hotel",
+    "public_osm_name": "P10 Design Hotel",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/2763514640",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1384138484",
+    "stratum": "hotel",
+    "public_osm_name": "Ark Bar Beach Resort 1",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1532948136",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-532746442",
+    "stratum": "hotel",
+    "public_osm_name": "Chaweng Bliss Bungalow",
+    "osm_category": "tourism:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/12516143255",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1356858372",
+    "stratum": "hotel",
+    "public_osm_name": "A",
+    "osm_category": "building:hotel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/way/1356858372",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "explicit_named_public_footprint",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169779988",
+    "stratum": "temple",
+    "public_osm_name": "วัดคีรีวงการาม",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1674784003",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169779953",
+    "stratum": "temple",
+    "public_osm_name": "สำนักสงฆ์ปฏิบัติธรรมหินลาด",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1674783963",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-242668516",
+    "stratum": "temple",
+    "public_osm_name": "Wat Laem Suwannaram",
+    "osm_category": "building:temple",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/way/242668516",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "explicit_named_public_footprint",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-527550977",
+    "stratum": "temple",
+    "public_osm_name": "วัดบ่อพุทธาราม (บ่อผุด)",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1367541220",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-201742910",
+    "stratum": "temple",
+    "public_osm_name": "Chinese Temple",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1896107238",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528321351",
+    "stratum": "temple",
+    "public_osm_name": "Wat Lamai",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1900407490",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169779911",
+    "stratum": "temple",
+    "public_osm_name": "Hai Lam Chinese Temple Samui",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4665638096",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-179791386",
+    "stratum": "temple",
+    "public_osm_name": "วัดพระเจดีย์แหลมสอ",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1901865615",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-462766101",
+    "stratum": "temple",
+    "public_osm_name": "Chinese Temple of Guanyin",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/11738586218",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-533111017",
+    "stratum": "temple",
+    "public_osm_name": "Ko Samui Nurun EIA San Mosque",
+    "osm_category": "amenity:place_of_worship",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1676070221",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-201742899",
+    "stratum": "food",
+    "public_osm_name": "Hachiya",
+    "osm_category": "amenity:cafe",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/14508231901",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528378498",
+    "stratum": "food",
+    "public_osm_name": "bamboo cafe",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5251296622",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-199281323",
+    "stratum": "food",
+    "public_osm_name": "Babu's Indian Hot",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/9490470333",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1374473958",
+    "stratum": "food",
+    "public_osm_name": "ชาวเรือ",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5637196226",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528312959",
+    "stratum": "food",
+    "public_osm_name": "Food lab",
+    "osm_category": "amenity:cafe",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/7242852585",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528378485",
+    "stratum": "food",
+    "public_osm_name": "Vitamin sea",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5910676087",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-545243745",
+    "stratum": "food",
+    "public_osm_name": "Seventy Fahrenheit",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4543199991",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-532746570",
+    "stratum": "food",
+    "public_osm_name": "Phensiri เพ็ญศิริ อาหารไทยพื้นบ้าน เกาะสมุย",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/9789821918",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-236534919",
+    "stratum": "food",
+    "public_osm_name": "MuaiThai restaraunt",
+    "osm_category": "amenity:cafe",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/2445577760",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1144600432",
+    "stratum": "food",
+    "public_osm_name": "Uncle Don's",
+    "osm_category": "amenity:cafe",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4252402595",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-666648871",
+    "stratum": "food",
+    "public_osm_name": "My Thai Food restaurant",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/12085121157",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169729164",
+    "stratum": "food",
+    "public_osm_name": "Link Cuisine \u0026 Lounge, Italian Restaurant",
+    "osm_category": "amenity:restaurant",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/10861857405",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-535547923",
+    "stratum": "shops",
+    "public_osm_name": "7-Eleven",
+    "osm_category": "shop:supermarket",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4330599396",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528664033",
+    "stratum": "shops",
+    "public_osm_name": "Tops Daily",
+    "osm_category": "shop:convenience",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/2638520837",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-170991754",
+    "stratum": "shops",
+    "public_osm_name": "7-Eleven",
+    "osm_category": "shop:convenience",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4395274391",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169638460",
+    "stratum": "shops",
+    "public_osm_name": "Night market",
+    "osm_category": "shop:convenience",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5217371323",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1144600000",
+    "stratum": "shops",
+    "public_osm_name": "7-Eleven",
+    "osm_category": "shop:convenience",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/3658661002",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528693986",
+    "stratum": "shops",
+    "public_osm_name": "7-Eleven",
+    "osm_category": "shop:convenience",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5137268410",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-189844300",
+    "stratum": "shops",
+    "public_osm_name": "Lakchame Boutique",
+    "osm_category": "shop:clothes",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/2010553770",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-545470144",
+    "stratum": "shops",
+    "public_osm_name": "Family Markt",
+    "osm_category": "shop:supermarket",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5271914440",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-535549115",
+    "stratum": "shops",
+    "public_osm_name": "7-Eleven",
+    "osm_category": "shop:supermarket",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/13534020301",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-189844352",
+    "stratum": "shops",
+    "public_osm_name": "Fresh Mart",
+    "osm_category": "shop:convenience",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/2014670358",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-533588172",
+    "stratum": "other_public",
+    "public_osm_name": "Grandma House",
+    "osm_category": "tourism:guest_house",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4780424221",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-545267093",
+    "stratum": "other_public",
+    "public_osm_name": "PTT",
+    "osm_category": "amenity:fuel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/5270072553",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-245138578",
+    "stratum": "other_public",
+    "public_osm_name": "Sportsman",
+    "osm_category": "amenity:bar",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/10580963842",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169750277",
+    "stratum": "other_public",
+    "public_osm_name": "PTT Petrol station",
+    "osm_category": "amenity:fuel",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4621598420",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-666648839",
+    "stratum": "other_public",
+    "public_osm_name": "Kulthida House",
+    "osm_category": "tourism:guest_house",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/6241684620",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-545469664",
+    "stratum": "other_public",
+    "public_osm_name": "Morya Pharmacy",
+    "osm_category": "amenity:pharmacy",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1893382521",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169638496",
+    "stratum": "other_public",
+    "public_osm_name": "Morning market",
+    "osm_category": "amenity:marketplace",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/4166000596",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1490923863",
+    "stratum": "other_public",
+    "public_osm_name": "Chillin Bar",
+    "osm_category": "amenity:bar",
+    "osm_scope": "site",
+    "osm_source_url": "https://www.openstreetmap.org/node/1673074774",
+    "current_osm_decision": "accepted",
+    "current_osm_reason": "unique_public_poi_inside",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-532746342",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-727901805",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-189993232",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1144600392",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1483921615",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1359216546",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169734975",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-533588149",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169779916",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169750290",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-168336366",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "name_conflict",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-533106755",
+    "stratum": "rejected_control",
+    "current_osm_decision": "rejected",
+    "current_osm_reason": "ambiguous_poi",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-671279612",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-462569805",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169750248",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-671579244",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-169741925",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-189844366",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-671425571",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-528060802",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-671562684",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-171526177",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-533111003",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-462737165",
+    "stratum": "unidentified_control",
+    "current_osm_decision": "none",
+    "current_osm_reason": "no_osm_anchor",
+    "independent_review": "pending"
+  },
+  {
+    "feature_id": "samui-osm-way-1144600396",
+    "stratum": "reported_regression",
+    "public_osm_name": "Bonny hotel",
+    "osm_source_url": "https://www.openstreetmap.org/way/1144600396",
+    "current_osm_decision": "review_reported",
+    "current_osm_reason": "historical_false_negative",
+    "independent_review": "pending"
+  }
+]

@@ -204,7 +204,7 @@ func TestClassicProvider400DoesNotRedraw(t *testing.T) {
 				t.Fatalf("HTTP 400 must stop after one paint: %+v (%v)", picture, studio.calls)
 			}
 			p := service.Problems(ProblemFilter{Status: "failed"})
-			if len(p.Problems) != 1 || p.Problems[0].HTTPStatus != 400 || p.Problems[0].ProviderCode != code {
+			if len(p.Problems) != 1 || p.Problems[0].HTTPStatus != 400 || p.Problems[0].ProviderCode != code || p.Problems[0].PromptRunes <= 0 || p.Problems[0].PromptUTF8Bytes <= p.Problems[0].PromptRunes || p.Problems[0].PromptUTF16Units < p.Problems[0].PromptRunes {
 				t.Fatalf("wrong diagnosis: %+v", p)
 			}
 		})
