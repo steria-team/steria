@@ -40,6 +40,12 @@ type Detail struct {
 	PhotoFailureCode         string                         `json:"photo_failure_code,omitempty"`
 	PhotoFailureStatus       int                            `json:"photo_failure_status,omitempty"`
 	PhotoFailureAt           *time.Time                     `json:"photo_failure_at,omitempty"`
+	PhotoFailureAPICode      string                         `json:"photo_failure_api_code,omitempty"`
+	PhotoFailureOperation    string                         `json:"photo_failure_operation,omitempty"`
+	PhotoFailureDetail       string                         `json:"photo_failure_detail,omitempty"`
+	PhotoFailureRetryAt      *time.Time                     `json:"photo_failure_retry_at,omitempty"`
+	PhotoAttemptOrigin       string                         `json:"photo_attempt_origin,omitempty"`
+	PhotoAttemptCount        int                            `json:"photo_attempt_count,omitempty"`
 	PhotoStatus              string                         `json:"photo_status,omitempty"`
 	ResearchAlgorithmVersion int                            `json:"research_algorithm_version,omitempty"`
 	ResearchRefreshAvailable *bool                          `json:"research_refresh_available,omitempty"`
@@ -98,9 +104,11 @@ type ResearchRequest struct {
 	PhotoSnapshot           string `json:",omitempty"`
 	PhotoCandidateTitle     string `json:"-"` // discovery only, never a cached identity change
 
-	AllowYandexPhotoDiscovery bool `json:"-"` // owner explicit reserved attempt only
-	YandexPhotoReserved       bool `json:"-"`
-	YandexPhotoSkipFree       bool `json:"-"` // exact completed free no-match, distinct Yandex attempt only
+	AllowYandexPhotoDiscovery bool            `json:"-"` // owner explicit reserved attempt only
+	YandexPhotoReserved       bool            `json:"-"`
+	YandexPhotoSkipFree       bool            `json:"-"` // exact completed free no-match, distinct Yandex attempt only
+	CommonsGate               *CommonsCircuit `json:"-"`
+	PhotoOrigin               string          `json:"-"`
 }
 type LicensedPhoto struct {
 	Source         string   `json:"source"`
@@ -129,31 +137,37 @@ type ResearchResult struct {
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
 type record struct {
-	AutoPhotoAttempt   bool              `json:"auto_photo_attempt,omitempty"`
-	Status             string            `json:"status"`
-	Stage              string            `json:"stage,omitempty"`
-	PhotoIdentity      string            `json:"photo_identity,omitempty"`
-	Photo              *LicensedPhoto    `json:"photo,omitempty"`
-	PhotoCheckedAt     time.Time         `json:"photo_checked_at,omitzero"`
-	PhotoFailureCode   string            `json:"photo_failure_code,omitempty"`
-	PhotoFailureStatus int               `json:"photo_failure_status,omitempty"`
-	PhotoFailureAt     time.Time         `json:"photo_failure_at,omitzero"`
-	PhotoOnly          bool              `json:"photo_only,omitempty"`
-	Refresh            bool              `json:"refresh,omitempty"`
-	AlgorithmVersion   int               `json:"research_algorithm_version,omitempty"`
-	FactClaims         map[string][]Fact `json:"fact_claims,omitempty"`
-	Info               map[string]Fact   `json:"info,omitempty"`
-	At                 time.Time         `json:"at"`
-	Reason             string            `json:"reason,omitempty"`
-	AnchorVersion      int               `json:"anchor_version,omitempty"`
-	AnchorID           string            `json:"anchor_id,omitempty"`
-	ManagedAttempted   bool              `json:"managed_attempted,omitempty"`
-	ResearchAccuracy   string            `json:"research_accuracy,omitempty"`
-	ResearchAlgorithm  string            `json:"research_algorithm,omitempty"`
-	TraceRunID         string            `json:"trace_run_id,omitempty"`
-	TraceCommitted     bool              `json:"trace_committed,omitempty"`
-	TraceFinishedAt    time.Time         `json:"trace_finished_at,omitzero"`
-	TraceErrorStage    string            `json:"trace_error_stage,omitempty"`
+	AutoPhotoAttempt      bool              `json:"auto_photo_attempt,omitempty"`
+	Status                string            `json:"status"`
+	Stage                 string            `json:"stage,omitempty"`
+	PhotoIdentity         string            `json:"photo_identity,omitempty"`
+	Photo                 *LicensedPhoto    `json:"photo,omitempty"`
+	PhotoCheckedAt        time.Time         `json:"photo_checked_at,omitzero"`
+	PhotoFailureCode      string            `json:"photo_failure_code,omitempty"`
+	PhotoFailureStatus    int               `json:"photo_failure_status,omitempty"`
+	PhotoFailureAt        time.Time         `json:"photo_failure_at,omitzero"`
+	PhotoFailureAPICode   string            `json:"photo_failure_api_code,omitempty"`
+	PhotoFailureOperation string            `json:"photo_failure_operation,omitempty"`
+	PhotoFailureDetail    string            `json:"photo_failure_detail,omitempty"`
+	PhotoFailureRetryAt   time.Time         `json:"photo_failure_retry_at,omitzero"`
+	PhotoAttemptOrigin    string            `json:"photo_attempt_origin,omitempty"`
+	PhotoAttemptCount     int               `json:"photo_attempt_count,omitempty"`
+	PhotoOnly             bool              `json:"photo_only,omitempty"`
+	Refresh               bool              `json:"refresh,omitempty"`
+	AlgorithmVersion      int               `json:"research_algorithm_version,omitempty"`
+	FactClaims            map[string][]Fact `json:"fact_claims,omitempty"`
+	Info                  map[string]Fact   `json:"info,omitempty"`
+	At                    time.Time         `json:"at"`
+	Reason                string            `json:"reason,omitempty"`
+	AnchorVersion         int               `json:"anchor_version,omitempty"`
+	AnchorID              string            `json:"anchor_id,omitempty"`
+	ManagedAttempted      bool              `json:"managed_attempted,omitempty"`
+	ResearchAccuracy      string            `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm     string            `json:"research_algorithm,omitempty"`
+	TraceRunID            string            `json:"trace_run_id,omitempty"`
+	TraceCommitted        bool              `json:"trace_committed,omitempty"`
+	TraceFinishedAt       time.Time         `json:"trace_finished_at,omitzero"`
+	TraceErrorStage       string            `json:"trace_error_stage,omitempty"`
 
 	YandexPhotoAttempted bool `json:"yandex_photo_attempted,omitempty"`
 }
@@ -193,6 +207,7 @@ type Research struct {
 	policyVersion  int
 	traces         *traceStore
 	photoIDs       map[string]string
+	commons        *CommonsCircuit
 }
 
 const researchAlgorithmVersion = 3
@@ -309,6 +324,8 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 			r.photoIDs[hid] = k
 		}
 	}
+	r.commons = OpenCommonsCircuit(dir, func() time.Time { return r.now() })
+	r.commons.seedRecent(r.db.Records)
 	m.research = r
 	return nil
 }
@@ -1036,6 +1053,13 @@ func (r *Research) setStage(id, stage string) {
 }
 func (r *Research) run(id string, req ResearchRequest) {
 	defer func() { <-r.slots }()
+	req.CommonsGate = r.commons
+	req.PhotoOrigin = "research"
+	if req.NightExperiment {
+		req.PhotoOrigin = "night_research"
+	} else if req.PhotoOnly {
+		req.PhotoOrigin = "manual"
+	}
 	ctx, cancel := nightWorkerContext(req, 120*time.Second)
 	defer cancel()
 	if req.PhotoOnly {
@@ -1059,8 +1083,12 @@ func (r *Research) run(id string, req ResearchRequest) {
 		result.Photo = nil
 		result.PhotoAttempted = false
 	}
-	rec := record{PhotoFailureCode: old.PhotoFailureCode, PhotoFailureStatus: old.PhotoFailureStatus, PhotoFailureAt: old.PhotoFailureAt, PhotoIdentity: old.PhotoIdentity, AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
+	rec := record{PhotoIdentity: old.PhotoIdentity, AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
+	copyPhotoDiagnostics(&rec, old)
 	if req.Scope != "site" {
+		if result.PhotoAttempted || req.PhotoOnly {
+			photoAttempt(&rec, req.PhotoOrigin)
+		}
 		failure := result.PhotoFailure
 		if req.PhotoOnly && err != nil && failure.Code == "" {
 			failure = PhotoFailureFor(err)

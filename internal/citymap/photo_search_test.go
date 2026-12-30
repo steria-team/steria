@@ -188,3 +188,90 @@ func TestPhotoFailureRejectsUnreviewedPersistedCode(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestCommonsSharedGateBlocksOtherCardsAndAutomaticReplay(t *testing.T) {
+	dir := t.TempDir()
+	src := writeMetroSynthetic(t, dir, "msk", 5)
+	if err := BuildMetroPack(PackBuildOptions{City: "msk", Input: src, OutputDir: dir, Snapshot: "2026-12-26T00:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	calls := make(chan ResearchRequest, 5)
+	provider := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		finish, b := req.CommonsGate.Acquire(ctx, req.PhotoOrigin == "manual")
+		if b.Code != "" {
+			return ResearchResult{}, b
+		}
+		calls <- req
+		if req.ID == "msk-osm-way-3" {
+			return ResearchResult{PhotoAttempted: true}, finish(PhotoFailure{Code: "commons_api_error", Status: 200, APICode: "other", Operation: "geosearch", Detail: "api_code"}, false)
+		}
+		finish(PhotoFailure{}, true)
+		return ResearchResult{PhotoAttempted: true}, nil
+	}
+	open := func() *Map {
+		m, e := Load("", nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableMetropolises(dir); e != nil {
+			t.Fatal(e)
+		}
+		if e = m.EnableFullResearch(filepath.Join(dir, "research"), 10, 10, provider); e != nil {
+			t.Fatal(e)
+		}
+		return m
+	}
+	m := open()
+	if d, status, e := m.StartPhoto("msk", "msk-osm-way-3", "visitor", false); status != 202 || e != nil {
+		t.Fatal(d, status, e)
+	}
+	<-calls
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		d, _ := m.Detail("msk", "msk-osm-way-3")
+		if d.PhotoStatus == "failed" {
+			if d.PhotoFailureStatus != 200 || d.PhotoFailureAPICode != "other" || d.PhotoAttemptCount != 1 || d.PhotoAttemptOrigin != "manual" || d.PhotoSearchAvailable == nil || *d.PhotoSearchAvailable {
+				t.Fatal(d)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	m.Close()
+	m = open()
+	defer m.Close()
+	d, _ := m.Detail("msk", "msk-osm-way-4")
+	if d.PhotoSearchAvailable == nil || *d.PhotoSearchAvailable || d.AutoPhotoAvailable == nil || *d.AutoPhotoAvailable || d.PhotoReason != "commons_backoff" {
+		t.Fatal(d)
+	}
+	if d, status, e := m.StartPhoto("msk", "msk-osm-way-4", "visitor", false); status != 429 || e != nil || d.PhotoReason != "commons_backoff" || len(calls) != 0 {
+		t.Fatal(d, status, e)
+	}
+	m.research.commons.now = func() time.Time { return time.Now().Add(20 * time.Minute) }
+	d, _ = m.Detail("msk", "msk-osm-way-4")
+	if d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable || d.AutoPhotoAvailable == nil || *d.AutoPhotoAvailable {
+		t.Fatal(d)
+	}
+	if d, status, e := m.StartPhoto("msk", "msk-osm-way-4", "visitor", false); status != 202 || e != nil {
+		t.Fatal(d, status, e)
+	}
+	<-calls
+	deadline = time.Now().Add(3 * time.Second)
+	for {
+		d, _ := m.Detail("msk", "msk-osm-way-4")
+		if d.PhotoStatus == "not_found" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	d, _ = m.Detail("msk", "msk-osm-way-3")
+	if d.AutoPhotoAvailable == nil || *d.AutoPhotoAvailable || d.PhotoFailureAPICode != "other" || d.PhotoFailureStatus != 200 || len(calls) != 0 {
+		t.Fatal(d)
+	}
+}

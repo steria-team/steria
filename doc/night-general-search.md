@@ -54,3 +54,42 @@ and scope, before reporting progress toward 95%.
 Reference: Yandex Search API
 https://yandex.cloud/docs/search-api/concepts/web-search (ordinary XML
 passages, localization, query controls).
+
+## Offline query and identity regression (next candidate)
+
+The two existing Russian general queries now use the same immutable selected
+identity and all typed address components but distinct street/address
+formatting. The first pairs the quoted selected name with a quoted distinctive
+street phrase, street type, exact house number, and abbreviated typed part.
+The second uses alternate street type placement, explicit house and
+corpus/structure, city, and building history. This improves retrieval
+opportunity without adding a call or promoting a query match to a fact.
+Unknown address syntax falls back to the original bounded query format;
+unsupported or ambiguous address evidence is not accepted. Address-only
+non-Russian queries never degrade to a city-only third search. Thai/English
+aliases remain the exact existing same-scope map/reviewed identity aliases.
+
+Research address comparison normalizes type placement/known abbreviations,
+spaced fractions and house letters, but does not omit street type or equate
+corpus with structure. It rejects conflicting occurrences, additional
+components, wrong types, numbers, fractions and letters. Independent photo
+selection logic is unchanged. Exact name evidence preserves initials and
+requires a subject boundary instead of a prefix of a different property.
+Explicitly different site names and Thai old/new qualifiers are not promoted.
+Primary-source snippets from a short reviewed exact-domain list are ranked
+first **after** identity eligibility, preserving provider order within tiers.
+This does not permit new direct reads or change source confidence. No
+deterministic extraction fallback was added; a provider refusal still stops.
+
+The same diagnostic fixture before/after (25 address-only cases, 13 name-only
+cases, 16 final synthetic evidence cases) measured 17/25 -> 24/25,
+10/13 -> 13/13, and 10/16 -> 15/16, respectively. The remaining address
+case deliberately abstains because the street type is omitted. All five
+structural false positives (spaced fraction/letter mismatch and distinct
+site-name extensions) were eliminated. One intentionally false synthetic
+source claim, explicitly asserting construction rather than facade history,
+can be retained only as ai_found, not verified; a stronger independent fact
+remains preferred with the disagreement recorded. This is not a measurement
+of real provider result recall or real historical correctness, and the
+fixtures do not constitute source quotations. No real model/search requests,
+ledger changes, new provider attempts, or replays were performed.

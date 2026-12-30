@@ -394,6 +394,15 @@ func (m *Map) startNightPhoto(city, id, user string, owner bool, batchID string)
 		d.PhotoReason = "busy"
 		return d, 429, nil
 	}
+	if failure := r.commons.Availability(false); failure.Code != "" {
+		<-r.slots
+		r.mu.Unlock()
+		d.PhotoReason = "commons_backoff"
+		if !failure.RetryAt.IsZero() {
+			d.PhotoRetryAt = &failure.RetryAt
+		}
+		return d, 429, nil
+	}
 	req.NightExperiment = true
 	req.AllowYandexPhotoDiscovery = true
 	req.YandexPhotoReserved = true
@@ -404,6 +413,7 @@ func (m *Map) startNightPhoto(city, id, user string, owner bool, batchID string)
 	pending.Reason = ""
 	pending.At = r.now().UTC()
 	pending.YandexPhotoAttempted = true
+	photoAttempt(&pending, "night_discovery")
 	r.db.Records[k] = pending
 	r.nightReserveLocked(city, id, "photo", "")
 	if err := r.save(); err != nil {

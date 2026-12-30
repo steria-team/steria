@@ -1,0 +1,240 @@
+{
+  "version": "msk-reviewed-facts-v1-2026-12-30",
+  "checked_at": "2026-12-30",
+  "reference_footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+  "rights_note": "Facts only independently worded, source links. No verified explicit open license. No copied source prose or images. Unknown license remains null.",
+  "sources": {
+    "temple_fhu": {
+      "title": "Финансово-хозяйственное управление РПЦ — история храма",
+      "url": "https://www.fedmp.ru/church/hram-prepodobnogo-vasiliya-ispovednika-u-rogozhskoj-zastavy/",
+      "publisher": "church",
+      "published": null,
+      "license": null
+    },
+    "temple_diocese": {
+      "title": "Московская епархия — справочник храмов, запись 452",
+      "url": "https://sprav.moseparh.ru/org/452",
+      "publisher": "church",
+      "published": null,
+      "license": null
+    },
+    "temple_city": {
+      "title": "Москультура — учётная карточка церкви в Новой деревне",
+      "url": "https://mosculture.ru/object/tserkov-vasiliya-ispovednika-chto-v-novoj-derevne-1897-g/",
+      "publisher": "mosculture",
+      "published": null,
+      "license": null
+    },
+    "museum_operator": {
+      "title": "Дом Н. В. Гоголя — контакты музея",
+      "url": "https://www.domgogolya.ru/info/contacts/",
+      "publisher": "museum",
+      "published": null,
+      "license": null
+    },
+    "museum_order": {
+      "title": "Мосгорнаследие — охранный предмет 7А, акт ГИКЭ 28.10.2024, с.7–8",
+      "url": "https://www.mos.ru/upload/documents/files/8911/AKTGIKEgMoskvaNikitinskiibylvar77apdfMoskvaNikitinskiibylvar77a.pdf",
+      "publisher": "moscow_government",
+      "published": "2024-10-28",
+      "license": null
+    },
+    "museum_catalog": {
+      "title": "Олимпиада Музеи. Парки. Усадьбы — каталог площадок",
+      "url": "https://museum.cpm.moscow/museums/29/info",
+      "publisher": "cpm_moscow",
+      "published": null,
+      "license": null
+    },
+    "museum_history": {
+      "title": "Дом Гоголя — история дома",
+      "url": "https://www.domgogolya.ru/museum/house_history.php",
+      "publisher": "museum",
+      "published": null,
+      "license": null
+    },
+    "palaty_order": {
+      "title": "Мосгорнаследие — акт ГИКЭ 21.08.2023, с.17; приказ 291 от 09.06.2023",
+      "url": "https://www.mos.ru/upload/documents/files/5397/AktGIKEPZOKyzneckiiMost21082023.pdf",
+      "publisher": "moscow_government",
+      "published": "2023-08-21",
+      "license": null
+    },
+    "palaty_expert": {
+      "title": "Мосгорнаследие — акт ГИКЭ 27.12.2024, с.12",
+      "url": "https://www.mos.ru/upload/documents/files/6571/AKTKyzneckiiMostyld17str3.pdf",
+      "publisher": "moscow_government",
+      "published": "2024-12-27",
+      "license": null
+    },
+    "palaty_diocese": {
+      "title": "Тверская епархия — Тверское подворье в Москве",
+      "url": "https://tvereparhia.ru/news/publications/tverskoe-podvore-v-moskve/",
+      "publisher": "tver_diocese",
+      "published": "2022-05-27",
+      "license": null
+    },
+    "palaty_card": {
+      "title": "Москультура — учётная карточка Палат Тверского подворья",
+      "url": "https://mosculture.ru/object/palaty-tverskogo-podvorya-xvii-v/",
+      "publisher": "mosculture",
+      "published": null,
+      "license": null
+    }
+  },
+  "records": [
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-49494822",
+      "scope": "building",
+      "osm_source_url": "https://www.openstreetmap.org/way/49494822",
+      "osm_name": "Храм Василия Исповедника",
+      "osm_address": "Международная улица, 10 с2",
+      "geometry_sha256": "00322895b964bd9b2af61e393a19a4bb4141ecd36852a001cc135086d78e763b",
+      "claims": [
+        {
+          "field": "name",
+          "value": "Храм Василия Исповедника",
+          "precision": "exact_public_name",
+          "sources": [
+            "temple_fhu",
+            "temple_city"
+          ],
+          "note": "Reviewed official rendering: Храм преподобного Василия Исповедника у Рогожской заставы. Preserve equivalent original map label to avoid spurious exact-text conflict. City card confirms same dedication and exact address under historic name."
+        },
+        {
+          "field": "address",
+          "value": "Международная улица, 10 с2",
+          "precision": "exact_numbered_building",
+          "sources": [
+            "temple_diocese",
+            "temple_city"
+          ],
+          "note": "Reviewed official rendering: Международная улица, 10, строение 2. Preserve equivalent original map label to avoid spurious exact-text conflict."
+        },
+        {
+          "field": "purpose",
+          "value": "Православный храм",
+          "precision": "current_public_function",
+          "sources": [
+            "temple_diocese",
+            "temple_city"
+          ],
+          "note": ""
+        },
+        {
+          "field": "years",
+          "value": "1895–1897",
+          "precision": "construction_year_range",
+          "sources": [
+            "temple_fhu",
+            "temple_city"
+          ],
+          "note": "Project 1894, works 1895–1897; 1917 HOITH contradicted."
+        },
+        {
+          "field": "architect",
+          "value": "А. П. Попов",
+          "precision": "original_design",
+          "sources": [
+            "temple_fhu",
+            "temple_city"
+          ],
+          "note": "Design changes by Kaminsky/Freidenberg not combined into original design label."
+        }
+      ]
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-relation-5371132",
+      "scope": "building",
+      "osm_source_url": "https://www.openstreetmap.org/relation/5371132",
+      "osm_name": "Музей Н. В. Гоголя",
+      "osm_address": "Никитский бульвар, 7А",
+      "geometry_sha256": "e80625a215c919a75cdb6bc1fd45b22eb5c82916b740de130fc201cc3885ac58",
+      "claims": [
+        {
+          "field": "name",
+          "value": "Музей Н. В. Гоголя",
+          "precision": "exact_public_name",
+          "sources": [
+            "museum_operator",
+            "museum_catalog"
+          ],
+          "note": "Reviewed official rendering: Дом Н. В. Гоголя — мемориальный музей и научная библиотека. Preserve equivalent original map label to avoid spurious exact-text conflict."
+        },
+        {
+          "field": "address",
+          "value": "Никитский бульвар, 7А",
+          "precision": "exact_numbered_building",
+          "sources": [
+            "museum_operator",
+            "museum_order"
+          ],
+          "note": "Reviewed official rendering: Никитский бульвар, 7А. Preserve equivalent original map label to avoid spurious exact-text conflict."
+        },
+        {
+          "field": "purpose",
+          "value": "Мемориальный музей и научная библиотека",
+          "precision": "current_public_function",
+          "sources": [
+            "museum_operator",
+            "museum_catalog"
+          ],
+          "note": ""
+        },
+        {
+          "field": "years",
+          "value": "XVIII - XIX вв.",
+          "precision": "multi_period_centuries",
+          "sources": [
+            "museum_order",
+            "museum_history"
+          ],
+          "note": "Equivalent to HOITH; no single date or architect known."
+        }
+      ]
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-52475408",
+      "scope": "building",
+      "osm_source_url": "https://www.openstreetmap.org/way/52475408",
+      "osm_name": "Палаты тверского подворья",
+      "osm_address": "улица Кузнецкий Мост, 17 с2",
+      "geometry_sha256": "8bc82efc01afb1d30248159383d5a405ab5a542a3b70ae0ed1d0d836a9c8fddd",
+      "claims": [
+        {
+          "field": "name",
+          "value": "Палаты тверского подворья",
+          "precision": "exact_public_name",
+          "sources": [
+            "palaty_order",
+            "palaty_card"
+          ],
+          "note": "Reviewed official rendering: Палаты Тверского подворья. Preserve equivalent original map label to avoid spurious exact-text conflict."
+        },
+        {
+          "field": "address",
+          "value": "улица Кузнецкий Мост, 17 с2",
+          "precision": "exact_numbered_building",
+          "sources": [
+            "palaty_order",
+            "palaty_diocese"
+          ],
+          "note": "Reviewed official rendering: Улица Кузнецкий Мост, 17, строение 2. Preserve equivalent original map label to avoid spurious exact-text conflict."
+        },
+        {
+          "field": "years",
+          "value": "XVII в.",
+          "precision": "second_half_century",
+          "sources": [
+            "palaty_expert",
+            "palaty_diocese"
+          ],
+          "note": "Second half of XVII c. for core, no single date. Preserve compatible HOITH wording; current use unconfirmed."
+        }
+      ]
+    }
+  ]
+}

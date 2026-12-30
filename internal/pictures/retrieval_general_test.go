@@ -45,8 +45,15 @@ func TestGeneralManagedQueriesLocalized(t *testing.T) {
 	} {
 		req := citymap.ResearchRequest{City: tc.city, Name: tc.name, Address: tc.address, Scope: "building", Accuracy: "expanded"}
 		q := generalRetrievalQueries(req)
-		if len(q) != tc.n || !strings.Contains(q[0].Text, tc.local) || !strings.Contains(q[0].Text, `"`+tc.address+`"`) || strings.Contains(q[0].Text, "site:") {
+		if len(q) != tc.n || !strings.Contains(q[0].Text, tc.local) || strings.Contains(q[0].Text, "site:") {
 			t.Fatalf("%+v", q)
+		}
+		if tc.city == "msk" || tc.city == "spb" {
+			if strings.Contains(q[0].Text, `"`+tc.address+`"`) || !strings.Contains(q[0].Text, "10") || !strings.Contains(q[1].Text, "10") {
+				t.Fatalf("Russian query should retain structured address, not literal full quoted string: %+v", q)
+			}
+		} else if !strings.Contains(q[0].Text, `"`+tc.address+`"`) {
+			t.Fatal(q)
 		}
 	}
 	if q := generalRetrievalQueries(citymap.ResearchRequest{City: "msk", Scope: "building", Accuracy: "expanded"}); len(q) != 0 {

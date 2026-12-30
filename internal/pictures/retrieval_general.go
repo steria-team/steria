@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -70,7 +71,7 @@ func safeSnippetText(s string, limit int) string {
 func generalRetrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 	name, addr := queryText(req.Name), queryText(req.Address)
 	var thai, latin, locality string
-	if ri := req.RetrievalIdentity; ri != nil && ri.Scope == req.Scope {
+	if ri := req.RetrievalIdentity; ri != nil && ri.Scope == req.Scope && (req.Name == "" || ri.Name == req.Name) {
 		locality = queryText(ri.Locality)
 		if name == "" {
 			name = queryText(ri.Name)
@@ -89,7 +90,10 @@ func generalRetrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 		}
 	}
 	if name == "" && !numberedPhotoAddress(addr) {
-		return nil
+		_, structured := parseResearchRussianAddress(addr)
+		if (req.City != "msk" && req.City != "spb") || !structured {
+			return nil
+		}
 	}
 	q := func(lang, n, a, city, suffix string) retrievalQuery {
 		var parts []string
@@ -115,28 +119,35 @@ func generalRetrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 		}
 		return retrievalQuery{lang, strings.Join(parts, " ")}
 	}
-	if req.City == "msk" {
-		// Address takes precedence for ordinary residential and unnamed buildings.
-		return []retrievalQuery{
-			q("ru", name, addr, "Москва", ""),
-			q("ru", func() string {
-				if addr != "" {
-					return ""
-				}
-				return name
-			}(), addr, "Москва", "год постройки"),
+	if req.City == "msk" || req.City == "spb" {
+		city := "Москва"
+		if req.City == "spb" {
+			city = "Санкт-Петербург"
 		}
-	}
-	if req.City == "spb" {
-		return []retrievalQuery{
-			q("ru", name, addr, "Санкт-Петербург", ""),
-			q("ru", func() string {
-				if addr != "" {
-					return ""
-				}
-				return name
-			}(), addr, "Санкт-Петербург", "год постройки"),
+		if first, second, ok := researchRussianQueryAddress(req.Address); ok {
+			// Search the exact selected name and structured address first.
+			// The alternate uses official spelling and broad building history,
+			// not the same exact quoted punctuation or only a construction year.
+			parts := []string{first, city}
+			if name != "" {
+				parts = append([]string{`"` + name + `"`}, parts...)
+			}
+			v := strings.Join(parts, " ")
+			if len(strings.Fields(v)) > 35 || utf8.RuneCountInString(v) > 400 {
+				v = first + " " + city
+			}
+			w := second + " " + city + " история здания"
+			if len(strings.Fields(v)) <= 35 && len(strings.Fields(w)) <= 35 && utf8.RuneCountInString(v) <= 400 && utf8.RuneCountInString(w) <= 400 {
+				return []retrievalQuery{{"ru", v}, {"ru", w}}
+			}
 		}
+		// Unsupported/complex input is not rewritten heuristically. The
+		// evidence matcher still requires an exact typed building address.
+		alternateName := name
+		if addr != "" {
+			alternateName = ""
+		}
+		return []retrievalQuery{q("ru", name, addr, city, ""), q("ru", alternateName, addr, city, "история здания")}
 	}
 	city, localCity := "Koh Samui", "เกาะสมุย"
 	if req.City == "bangkok" {
@@ -150,11 +161,11 @@ func generalRetrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 	if thai == "" {
 		thai = name
 	}
-	return []retrievalQuery{
-		q("en", latin, addr, city, ""),
-		q("th", thai, addr, localCity, ""),
-		q("en", latin, "", city, "official"),
+	queries := []retrievalQuery{q("en", latin, addr, city, ""), q("th", thai, addr, localCity, "")}
+	if latin != "" {
+		queries = append(queries, q("en", latin, "", city, "official"))
 	}
+	return queries
 }
 
 type generalEvidence struct {
@@ -237,19 +248,58 @@ var genericGeneralName = map[string]bool{
 // Reject a selected name appearing only as the suffix of a different
 // property name ("Grand Island Hotel" != "Island Hotel"). A subject starts
 // the clause or follows an explicit grammatical marker, not any prior word.
+var generalInitialDot = regexp.MustCompile(`(^|[^\p{L}\p{N}])([\p{L}])\.[ \t]*([\p{L}])`)
+
+func generalSubjectClauses(raw string) []string {
+	raw = cleanFeatureText(raw)
+	for i := 0; i < 4; i++ {
+		next := generalInitialDot.ReplaceAllString(raw, "${1}${2} ${3}")
+		if next == raw {
+			break
+		}
+		raw = next
+	}
+	return strings.FieldsFunc(raw, func(r rune) bool { return strings.ContainsRune(".,;:!?()[]\"«»—–", r) })
+}
+
+// Following prose must start with a relation/location marker rather than an
+// arbitrary name extension (Beach Club, old/new site, Annex, phase, etc.).
+// Exact name in a standalone clause is always allowed; city/address and
+// source scope are independently validated by the caller.
+func generalSubjectTail(tail string) bool {
+	for _, marker := range []string{
+		"is", "are", "was", "were", "serves", "offers", "provides", "stands", "lies", "located", "situated",
+		"in", "on", "at", "address", "moscow", "bangkok", "koh samui", "ko samui", "samui",
+		"это", "является", "представляет", "используется", "находится", "расположен", "расположена", "расположено",
+		"построен", "построена", "построено", "возведен", "возведён", "в", "на", "у", "адрес", "москва", "санкт петербург",
+	} {
+		if tail == marker || strings.HasPrefix(tail, marker+" ") {
+			return true
+		}
+	}
+	for _, marker := range []string{"เป็น", "ตั้งอยู่", "อยู่ที่", "อยู่ใน", "บนเกาะ", "เกาะสมุย", "กรุงเทพมหานคร"} {
+		if strings.HasPrefix(tail, marker) {
+			return true
+		}
+	}
+	return false
+}
 func generalNamedSubject(name, excerpt string) bool {
 	for _, alias := range aliasList(name) {
 		if genericIdentity(alias) || utf8.RuneCountInString(alias) < 5 {
 			continue
 		}
-		for _, part := range strings.FieldsFunc(cleanFeatureText(excerpt), func(r rune) bool { return strings.ContainsRune(".,;:!?()[]\"«»—–", r) }) {
+		for _, part := range generalSubjectClauses(excerpt) {
 			norm := normalizeEvidence(part)
 			for _, prefix := range []string{"", "the ", "building ", "building named ", "named ", "located at ", "guestrooms at ", "guest rooms at ", "rooms at ", "здание ", "дом ", "находится ", "расположен ", "расположено ", "расположена ", "известен как ", "известно как "} {
 				want := prefix + alias
-				if norm == want || strings.HasPrefix(norm, want+" ") {
+				if norm == want {
 					return true
 				}
-				if containsThai(alias) && strings.HasPrefix(norm, want) {
+				if strings.HasPrefix(norm, want+" ") && generalSubjectTail(strings.TrimSpace(strings.TrimPrefix(norm, want))) {
+					return true
+				}
+				if containsThai(alias) && strings.HasPrefix(norm, want) && generalSubjectTail(strings.TrimSpace(strings.TrimPrefix(norm, want))) {
 					return true
 				}
 			}
@@ -281,12 +331,23 @@ func generalDistinctiveName(req citymap.ResearchRequest, excerpt string) (string
 // or a former property name. Do not use those as factual evidence.
 func generalScopeSafe(req citymap.ResearchRequest, name, quote string) bool {
 	norm := normalizeEvidence(quote)
+	// Parenthesized or punctuated Thai old/new qualifiers can be lost by
+	// splitting subject clauses. Keep that distinct label unresolved rather
+	// than accepting an exact prefix as the current mapped site.
+	if containsThai(name) {
+		n := normalizeEvidence(name)
+		for _, suffix := range []string{"เก่า", "ใหม่"} {
+			if strings.Contains(norm, n+suffix) || strings.Contains(norm, n+" "+suffix) {
+				return false
+			}
+		}
+	}
 	for _, v := range []string{req.Name, name, req.Address} {
 		if v != "" {
 			norm = strings.ReplaceAll(norm, normalizeEvidence(v), " ")
 		}
 	}
-	for _, bad := range []string{"near", "nearby", "next to", "opposite", "beside", "adjacent", "annex", "branch", "wing", "phase", "tenant", "inside", "located in the building", "part of", "formerly known as", "former name", "formerly called", "rebranded", "formerly", "бывший", "ранее назывался", "бывшая", "бывшее", "переименован", "рядом", "соседний", "напротив", "пристройка", "павильон", "филиал", "арендатор", "в составе", "на территории", "часть комплекса"} {
+	for _, bad := range []string{"near", "nearby", "next to", "opposite", "beside", "adjacent", "annex", "branch", "wing", "phase", "tenant", "beach club", "yacht club", "inside", "located in the building", "part of", "formerly known as", "former name", "formerly called", "rebranded", "formerly", "бывший", "ранее назывался", "бывшая", "бывшее", "переименован", "рядом", "соседний", "напротив", "пристройка", "павильон", "филиал", "арендатор", "в составе", "на территории", "часть комплекса"} {
 		if phraseContains(norm, bad) {
 			return false
 		}
@@ -331,6 +392,9 @@ func generalQuoteIdentity(req citymap.ResearchRequest, quote string) (string, bo
 }
 
 func generalTitleConflict(req citymap.ResearchRequest, title string) bool {
+	if (req.City == "msk" || req.City == "spb") && researchRussianTitleAddressConflict(req.Address, title) {
+		return true
+	}
 	if req.Address == "" || title == "" || generalAddressMatch(req, title) || generalPartialAddressMatch(req, title) {
 		return false
 	}
@@ -399,6 +463,13 @@ func generalPurposeValue(req citymap.ResearchRequest, f proposedFact, subject st
 	if !ok {
 		switch v {
 		case "temple", "buddhist temple", "hindu temple", "shrine", "วัด", "храм":
+			category = value
+		case "resort", "beach resort", "курорт":
+			// An explicit use definition can describe the named site only;
+			// it cannot describe the individual accommodation building.
+			if req.Scope != "site" {
+				return "", false
+			}
 			category = value
 		case "restaurant", "ресторан", "cafe", "café", "кафе", "guesthouse", "hostel", "marketplace", "clinic", "клиника", "villa", "shop", "store", "sports hall", "gym", "sports centre", "parking garage", "гараж", "пожарная часть":
 			category = value
@@ -610,6 +681,24 @@ func generalSnippetValue(req citymap.ResearchRequest, f proposedFact, source gen
 	return "", "", false
 }
 
+// A small, reviewed exact-host rank signal for already eligible snippets.
+// It does NOT authorize a new direct-page read or mark a claim verified.
+// Provider order remains stable within a tier, direct evidence still leads,
+// and conflicting snippets retain their ordinary equal confidence.
+var generalOfficialRankHosts = map[string]map[string]bool{
+	"msk":   {"sprav.moseparh.ru": true, "www.fedmp.ru": true, "edh.psk-mp.ru": true, "www.domgogolya.ru": true, "mosculture.ru": true, "www.mos.ru": true},
+	"samui": {"crystalbaysamui.com": true, "culturalenvi.onep.go.th": true, "onab.go.th": true, "www.phensiri.com": true, "api-tourismproduct.tourismthailand.org": true},
+}
+
+func rankGeneralSnippets(city string, snippets []generalEvidence) []generalEvidence {
+	official := func(s generalEvidence) bool {
+		u, ok := safeRetrievalURL(s.URL)
+		return ok && s.Kind == "yandex_search_snippet" && generalOfficialRankHosts[city][strings.ToLower(u.Hostname())]
+	}
+	sort.SliceStable(snippets, func(i, j int) bool { return official(snippets[i]) && !official(snippets[j]) })
+	return snippets
+}
+
 func boundedGeneralEvidence(s string) string {
 	if len(s) <= 2800 {
 		return s
@@ -724,7 +813,7 @@ func (r *managedRetrieval) researchGeneral(ctx context.Context, req citymap.Rese
 					rr.Reason = "source_not_approved"
 				}
 				idx, previouslySelected := snippetByURL[d.URL]
-				if rr.Decision != "selected" && generalSnippetEligible(req, d.URL) && !generalTitleConflict(req, d.Title) && (len(snippets) < 6 || previouslySelected) {
+				if rr.Decision != "selected" && generalSnippetEligible(req, d.URL) && !generalTitleConflict(req, d.Title) && (len(snippets) < 15 || previouslySelected) {
 					var passages []string
 					for _, p := range d.Passages[:min(3, len(d.Passages))] {
 						p = safeSnippetText(p, 600)
@@ -769,6 +858,8 @@ func (r *managedRetrieval) researchGeneral(ctx context.Context, req citymap.Rese
 			break
 		}
 	}
+	snippets = rankGeneralSnippets(req.City, snippets)
+	snippets = snippets[:min(6, len(snippets))]
 	sources := append(direct, snippets...)
 	if len(sources) == 0 {
 		stage("checking_sources")

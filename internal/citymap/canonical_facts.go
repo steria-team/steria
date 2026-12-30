@@ -154,6 +154,15 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 			}
 		}
 	}
+	// Exact, offline manually reviewed building observations are additional
+	// canonical claims. They are never written into the pack, legacy card,
+	// paid research journal, site records, or experiment accounting.
+	for field, values := range m.reviewedMoscowClaims(d) {
+		if claims == nil {
+			claims = map[string][]Fact{}
+		}
+		claims[field] = append(claims[field], values...)
+	}
 	h.BuildingFacts = houses.BuildBuildingFacts(claims)
 	d.BuildingFacts = h.BuildingFacts
 	d.House = h

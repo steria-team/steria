@@ -109,7 +109,11 @@ func commonsMock(t *testing.T, responses [][]commonsPage, queries *[]url.Values)
 		if i >= len(responses) {
 			t.Fatal("too many requests")
 		}
-		b, _ := json.Marshal(map[string]any{"query": map[string]any{"pages": responses[i]}})
+		pages := responses[i]
+		if pages == nil {
+			pages = []commonsPage{}
+		}
+		b, _ := json.Marshal(map[string]any{"query": map[string]any{"pages": pages}})
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(string(b))), Request: r}, nil
 	})}
 }
