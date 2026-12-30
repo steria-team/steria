@@ -54,6 +54,8 @@ func New(index *houses.Index, illustrator Illustrator, ownerCode string, visitor
 	mux.HandleFunc("GET "+illustrationPath+"{id}/story", illustrationStory(index, illustrator))
 	mux.HandleFunc("POST /v1/illustrations/reset", resetIllustrations(illustrator, ownerCode))
 	mux.HandleFunc("OPTIONS /v1/illustrations/reset", preflight("POST, OPTIONS"))
+	mux.HandleFunc("GET /v1/illustrations/stats", illustrationStats(illustrator, visitors))
+	mux.HandleFunc("OPTIONS /v1/illustrations/stats", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
 	addAuth(mux, visitors)
 	mux.HandleFunc("POST /{$}", dialogflow)

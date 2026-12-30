@@ -31,6 +31,16 @@ func (fake *fakeIllustrator) Look(houses.House) (pictures.Picture, error) {
 
 func (fake *fakeIllustrator) Story(houses.House) (*pictures.Story, error) { return fake.story, nil }
 
+func (fake *fakeIllustrator) Stats(costs bool) pictures.Stats { return fakeStats(costs) }
+
+func fakeStats(costs bool) pictures.Stats {
+	stats := pictures.Stats{Drawn: 4, Failed: 1, DrawnToday: 2, LeftToday: 18, PerDay: 20}
+	if costs {
+		stats.Costs = &pictures.Costs{Spent: 0.5, Since: "2026-12-30", Notes: []pictures.Note{}}
+	}
+	return stats
+}
+
 func (fake *fakeIllustrator) Reset() (int, error) {
 	fake.resets++
 	return 7, nil

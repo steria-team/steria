@@ -6,6 +6,7 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -89,7 +90,7 @@ func singer() houses.House {
 func lookAt(test *testing.T, fake *fakeStudio, house houses.House) (Facts, []Stage) {
 	test.Helper()
 	var stages []Stage
-	facts, err := look(context.Background(), fake, loadAll, Cities["spb"], house, func(stage Stage) { stages = append(stages, stage) })
+	facts, err := look(context.Background(), &job{Studio: fake}, loadAll, Cities["spb"], house, func(stage Stage) { stages = append(stages, stage) })
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -163,9 +164,37 @@ func TestLookWithoutPhotos(test *testing.T) {
 
 func TestLookRejectsBadAnswers(test *testing.T) {
 	for _, answer := range []string{"", "ничего не нашёл", `{"confidence":"high"`, `{"confidence":"sure","scene":"дом"}`} {
-		_, err := look(context.Background(), &fakeStudio{researched: answer}, loadAll, Cities["spb"], singer(), func(Stage) {})
+		_, err := look(context.Background(), &job{Studio: &fakeStudio{researched: answer}}, loadAll, Cities["spb"], singer(), func(Stage) {})
 		if err == nil {
 			test.Errorf("no error for %q", answer)
+		}
+	}
+}
+
+func TestLookTellsWhyPhotosAreNotUsed(test *testing.T) {
+	const found = `{"confidence":"high — известен вид","scene":"Пять этажей"}`
+	for _, item := range []struct {
+		fake fakeStudio
+		want string
+		cost float64
+	}{
+		{fakeStudio{researched: found}, "поиск фото: no search", 0},
+		{fakeStudio{found: []WebPhoto{}, researched: found}, "загрузка фото, найдено 0: no photos", findCost},
+		{fakeStudio{found: []WebPhoto{{Image: "gone"}}, researched: found}, "загрузка фото, найдено 1: gone: gone", findCost},
+		{fakeStudio{found: []WebPhoto{{Image: "1"}}, studied: "не знаю", researched: found},
+			`изучение фото, загружено 1: no JSON in the answer "не знаю"`, findCost + studyCost},
+	} {
+		item.fake.better = `{"scene":"Пять этажей"}`
+		job := &job{Studio: &item.fake}
+		facts, err := look(context.Background(), job, loadAll, Cities["spb"], singer(), func(Stage) {})
+		if err != nil || facts.Scene != "Пять этажей" {
+			test.Errorf("got %+v, %v", facts, err)
+		}
+		if !slices.Equal(job.problems, []string{item.want}) {
+			test.Errorf("got %q, want %q", job.problems, item.want)
+		}
+		if want := item.cost + researchCost + reviewCost; math.Abs(job.spent-want) > 1e-9 {
+			test.Errorf("%s: spent %f, want %f", item.want, job.spent, want)
 		}
 	}
 }

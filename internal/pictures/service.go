@@ -60,6 +60,7 @@ type Service struct {
 	failed  map[string]time.Time
 	day     string
 	started int
+	ledger  ledger
 }
 
 // record is kept next to the picture and tells what it is based on.
@@ -116,6 +117,7 @@ func NewService(dir string, city City, studio Studio, perDay int) (*Service, err
 			return nil, fmt.Errorf("%s: %w", service.counter(), err)
 		}
 	}
+	service.ledger = service.loadLedger()
 	return service, nil
 }
 
@@ -213,7 +215,8 @@ func (service *Service) Story(house houses.House) (*Story, error) {
 func (service *Service) run(id string, house houses.House, known *record) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), drawTimeout)
-	err := service.draw(ctx, id, house, known)
+	job := &job{Studio: service.studio}
+	drawn, err := service.draw(ctx, job, id, house, known)
 	cancel()
 	<-service.slots
 	if err != nil {
@@ -227,18 +230,20 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	if err != nil {
 		service.failed[id] = service.now()
 	}
+	service.settle(house.Address, job, drawn, err)
 }
 
-func (service *Service) draw(ctx context.Context, id string, house houses.House, known *record) error {
+// draw returns false without an error when too little is known about the house.
+func (service *Service) draw(ctx context.Context, job *job, id string, house houses.House, known *record) (bool, error) {
 	stage := func(stage Stage) {
 		service.mutex.Lock()
 		defer service.mutex.Unlock()
 		service.drawing[id] = stage
 	}
 	if known == nil {
-		facts, err := look(ctx, service.studio, service.load, service.city, house, stage)
+		facts, err := look(ctx, job, service.load, service.city, house, stage)
 		if err != nil {
-			return err
+			return false, err
 		}
 		known = &record{Address: house.Address, Facts: facts}
 		if facts.Confidence != None {
@@ -246,26 +251,27 @@ func (service *Service) draw(ctx context.Context, id string, house houses.House,
 		}
 		// Kept even if the painting fails, so that the search is paid for once.
 		if err := service.remember(id, known); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if known.Facts.Confidence == None {
-		return nil
+		return false, nil
 	}
 	stage(Painting)
-	painted, err := service.studio.Paint(ctx, known.Prompt)
+	painted, err := job.Paint(ctx, known.Prompt)
 	if err != nil {
-		return err
+		return false, err
 	}
 	picture, err := toJPEG(painted)
 	if err != nil {
-		return err
+		return false, err
 	}
 	// A reset may have removed it in the meantime.
 	if err := service.remember(id, known); err != nil {
-		return err
+		return false, err
 	}
-	return write(service.path(id, ".jpg"), picture)
+	err = write(service.path(id, ".jpg"), picture)
+	return err == nil, err
 }
 
 func (service *Service) remember(id string, known *record) error {

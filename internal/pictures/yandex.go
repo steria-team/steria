@@ -103,7 +103,10 @@ func (yandex *Yandex) Review(ctx context.Context, prompt string) (string, error)
 
 func (yandex *Yandex) chat(ctx context.Context, model string, content any) (string, error) {
 	var reply struct {
-		Choices []struct{ Message struct{ Content string } }
+		Choices []struct {
+			Message      struct{ Content string }
+			FinishReason string `json:"finish_reason"`
+		}
 	}
 	err := yandex.post(ctx, yandex.url+"/chat/completions", map[string]any{
 		"model": "gpt://" + yandex.Folder + "/" + model, "temperature": 0.2,
@@ -115,7 +118,11 @@ func (yandex *Yandex) chat(ctx context.Context, model string, content any) (stri
 	if len(reply.Choices) == 0 {
 		return "", fmt.Errorf("%s gave no answer", model)
 	}
-	return reply.Choices[0].Message.Content, nil
+	choice := reply.Choices[0]
+	if choice.Message.Content == "" {
+		return "", fmt.Errorf("%s gave an empty answer, finish reason %q", model, choice.FinishReason)
+	}
+	return choice.Message.Content, nil
 }
 
 func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []string, error) {

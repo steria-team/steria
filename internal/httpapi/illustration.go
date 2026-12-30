@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/pictures"
 )
@@ -27,6 +29,8 @@ type Illustrator interface {
 	Start(house houses.House, unlimited bool) (pictures.Picture, error)
 	Story(house houses.House) (*pictures.Story, error)
 	Reset() (int, error)
+	// Stats adds the costs only if asked.
+	Stats(costs bool) pictures.Stats
 }
 
 // illustrate adds the address of the drawing to a house. The edition makes
@@ -144,5 +148,18 @@ func resetIllustrations(illustrator Illustrator, code string) http.HandlerFunc {
 		}
 		log.Printf("reset: %d drawings removed", removed)
 		writeJSON(writer, http.StatusOK, map[string]int{"removed": removed})
+	}
+}
+
+// illustrationStats shows the costs and the problems only to the owner.
+func illustrationStats(illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Cache-Control", "no-store")
+		if illustrator == nil {
+			writeError(writer, http.StatusNotFound, "Houses are not drawn")
+			return
+		}
+		token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
+		writeJSON(writer, http.StatusOK, illustrator.Stats(visitors != nil && visitors.Owner(token)))
 	}
 }
