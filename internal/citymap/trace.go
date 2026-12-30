@@ -71,12 +71,15 @@ type TraceRetrievalResult struct {
 	DurationMS int64  `json:"duration_ms,omitempty"`
 }
 type TraceRetrieval struct {
-	Language   string                 `json:"language"`
-	Query      string                 `json:"query"`
-	DurationMS int64                  `json:"duration_ms"`
-	Status     string                 `json:"status"`
-	Reason     string                 `json:"reason,omitempty"`
-	Results    []TraceRetrievalResult `json:"results"`
+	Language      string                 `json:"language"`
+	Query         string                 `json:"query"`
+	DurationMS    int64                  `json:"duration_ms"`
+	Status        string                 `json:"status"`
+	Reason        string                 `json:"reason,omitempty"`
+	HTTPStatus    int                    `json:"http_status,omitempty"`
+	ProviderCode  string                 `json:"provider_code,omitempty"`
+	SearchXMLCode int                    `json:"search_xml_code,omitempty"`
+	Results       []TraceRetrievalResult `json:"results"`
 }
 type TraceRun struct {
 	ExtractionModel string `json:"extraction_model,omitempty"`
@@ -426,6 +429,17 @@ func sanitizeRetrieval(q TraceRetrieval) TraceRetrieval {
 	}
 	if q.Reason != "" {
 		q.Reason = safeTraceReason(q.Reason)
+	}
+	if q.HTTPStatus < 100 || q.HTTPStatus > 599 {
+		q.HTTPStatus = 0
+	}
+	if q.SearchXMLCode < 1 || q.SearchXMLCode > 99999 || q.HTTPStatus != 200 {
+		q.SearchXMLCode = 0
+	}
+	switch q.ProviderCode {
+	case "", "invalid_argument", "invalid_request_error", "invalid_prompt", "permission_denied", "unauthenticated", "resource_exhausted", "rate_limit_exceeded", "insufficient_quota", "content_filter", "content_policy_violation", "image_content_policy_violation", "cancelled", "unknown", "deadline_exceeded", "not_found", "already_exists", "failed_precondition", "aborted", "out_of_range", "unimplemented", "internal", "unavailable", "data_loss", "server_error":
+	default:
+		q.ProviderCode = ""
 	}
 	q.Results = q.Results[:min(5, len(q.Results))]
 	for i, result := range q.Results {

@@ -51,15 +51,16 @@ const (
 
 // Service draws each house once and keeps the picture in a folder.
 type Service struct {
-	dir          string
-	city         City
-	studio       Studio
-	load         photoLoader
-	perDay       int
-	betaDisabled bool
-	managed      *managedRetrieval
-	slots        chan struct{}
-	now          func() time.Time
+	dir           string
+	city          City
+	studio        Studio
+	load          photoLoader
+	perDay        int
+	betaDisabled  bool
+	managed       *managedRetrieval
+	purposeReader *managedRetrieval
+	slots         chan struct{}
+	now           func() time.Time
 
 	mutex    sync.Mutex
 	drawing  map[string]Stage

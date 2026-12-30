@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.18.2
+  version: 0.18.3
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -51,6 +51,7 @@ paths:
                         research_enabled: {type: boolean}
                         illustration_enabled: {type: boolean}
                         photo_search_enabled: {type: boolean}
+                        purpose_search_enabled: {type: boolean}
 
   /v1/city/houses:
     get:
@@ -295,6 +296,35 @@ paths:
         '401':
           description: Требуется вход
 
+  /v1/feature/{id}/purpose:
+    post:
+      summary: Явно найти нынешнее и/или оригинальное назначение здания
+      description: Авторизация обязательна. Один ограниченный текстовый поиск, только подтверждённые буквальные цитаты допустимых статей Wikipedia, без замены существующих фактов. Результаты и этапы доступны GET карточки; закрытие приложения не отменяет работу.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: city
+          in: query
+          required: true
+          schema: {type: string, enum: [samui, msk, bangkok]}
+      responses:
+        '200':
+          description: Результат либо сохранённое состояние
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MapDetail'}
+        '202':
+          description: Поиск выполняется; GET карточки показывает purpose_status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MapDetail'}
+        '401': {description: Требуется вход}
+        '404': {description: Контур не найден}
+        '429': {description: Квота исчерпана или работники заняты}
+        '503': {description: Поиск назначения отключён}
+
   /v1/feature/{id}/photo:
     post:
       summary: Явно найти лицензированное фото выбранного здания (без текстового AI)
@@ -507,7 +537,14 @@ paths:
         Здания из базы от старых к новым, без года — в конце. Литеры одного дома
         считаются одним зданием, если у них нет своих названий. Порядок фамилии и
         инициалов не важен. Ответ не запускает рисование.
+        Для Самуи, Москвы и Бангкока только точные полные подписи из источников;
+        одинаковая подпись не подтверждает одну личность, совместные кредиты не разделяются.
       parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+            enum: [spb, samui, msk, bangkok]
         - name: name
           in: query
           required: true
@@ -529,6 +566,18 @@ paths:
                 type: object
                 required: [works]
                 properties:
+                  identity_status:
+                    type: string
+                    enum: [unresolved_source_label]
+                    description: Для новых городов совпали подписи, но не установлена личность.
+                  biography_status:
+                    type: string
+                    enum: [unavailable]
+                  attribution:
+                    type: string
+                    enum: [source_reported_labels]
+                  truncated:
+                    type: boolean
                   works:
                     type: array
                     items:
@@ -537,9 +586,16 @@ paths:
           description: Нет name
         '404':
           description: Такого архитектора нет в базе, либо это типовой проект (ТП) или «не установлен»
+        '503':
+          description: Индекс подписей недоступен или занят
 
   /v1/architect/biography:
     parameters:
+      - name: city
+        in: query
+        schema:
+          type: string
+          enum: [spb, samui, msk, bangkok]
       - name: name
         in: query
         required: true
@@ -549,7 +605,7 @@ paths:
         example: Сюзор П. Ю.
     get:
       summary: Получить биографию архитектора, собранную ИИ
-      description: Ничего не запускает.
+      description: Ничего не запускает. В новых городах возвращает 404 до независимого подтверждения личности.
       responses: &biographyResponses
         '200':
           description: Биография
@@ -591,7 +647,7 @@ paths:
         '502':
           description: Не получилось, новая попытка возможна через 10 минут
     post:
-      summary: Собрать биографию архитектора, если её ещё нет
+      summary: Собрать биографию архитектора, если её ещё нет (только СПб)
       responses: *biographyResponses
 
   /v1/suggest:
@@ -1307,6 +1363,9 @@ components:
                   duration_ms: {type: integer}
                   status: {type: string, enum: [completed, failed]}
                   reason: {type: string}
+                  http_status: {type: integer, description: HTTP response status on failed search when known}
+                  provider_code: {type: string, description: Allowlisted provider REST code only}
+                  search_xml_code: {type: integer, description: Numeric search XML error code on failed HTTP 200 search}
                   results:
                     type: array
                     maxItems: 5
@@ -1380,6 +1439,10 @@ components:
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
         stage: {type: string, enum: [identification, research, searching_web, reading_sources, extracting, checking_sources, photos, saving, done, failed]}
         photo_status: {type: string, enum: [not_tried, searching, not_found, ready, failed]}
+        purpose_search_available: {type: boolean}
+        purpose_status: {type: string, enum: [not_tried, searching, ready, not_found, failed]}
+        purpose_stage: {type: string, enum: [research, checking_sources, saving]}
+        purpose_reason: {type: string}
         photo_search_available: {type: boolean}
         photo_stage: {type: string, enum: [photos, saving]}
         photo_reason: {type: string}
@@ -1598,6 +1661,10 @@ components:
         checked_at:
           type: string
           format: date-time
+        coordinate_kind: {type: string, enum: [building_subject], description: Координата проверенного здания, не камеры}
+        identity_basis: {type: string, enum: [reviewed_exact_subject], description: Проверенная вручную привязка точного фасада}
+        subject_id: {type: string, description: Идентификатор проверенного контура}
+        source_sha1: {type: string, description: SHA1 точного проверенного исходного файла Commons}
     Suggestion:
       type: object
       required: [type, title, subtitle, query]

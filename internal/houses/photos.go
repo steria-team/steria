@@ -29,13 +29,17 @@ type Photo struct {
 	// ID names the photo in the API of this server.
 	ID string `json:"-"`
 	// Source is a copy about 960 pixels wide on the servers of Wikimedia.
-	Source     string `json:"-"`
-	URL        string `json:"url"`
-	Page       string `json:"page"`
-	Author     string `json:"author"`
-	License    string `json:"license"`
-	LicenseURL string `json:"license_url,omitempty"`
-	CheckedAt  string `json:"checked_at,omitempty"`
+	Source         string `json:"-"`
+	URL            string `json:"url"`
+	Page           string `json:"page"`
+	Author         string `json:"author"`
+	License        string `json:"license"`
+	LicenseURL     string `json:"license_url,omitempty"`
+	CheckedAt      string `json:"checked_at,omitempty"`
+	CoordinateKind string `json:"coordinate_kind,omitempty"`
+	IdentityBasis  string `json:"identity_basis,omitempty"`
+	SubjectID      string `json:"subject_id,omitempty"`
+	SourceSHA1     string `json:"source_sha1,omitempty"`
 }
 
 // loadPhotos returns the photos by photoKey.

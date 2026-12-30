@@ -97,3 +97,25 @@ func TestExplicitMetroPhotoDurabilityQuotaAndDedup(t *testing.T) {
 		t.Fatal("visitor unlimited")
 	}
 }
+
+func TestReviewedPhotoFreshnessAndSubjectBinding(t *testing.T) {
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	req := ResearchRequest{City: "msk", ID: "msk-osm-relation-3062892", Scope: "building", PhotoSourceURL: "https://www.openstreetmap.org/relation/3062892", PhotoSnapshot: "2026-12-29T00:11:00Z"}
+	p := &LicensedPhoto{IdentityBasis: "reviewed_exact_subject", CoordinateKind: "building_subject", SubjectID: req.ID, CheckedAt: now.Format(time.RFC3339), License: "CC BY 4.0", Author: "Юрий Д.К.", SourceSHA1: "9eae542c8d58e828a7233a77f257536c3ca3a27c", Page: "https://commons.wikimedia.org/wiki/File:Moscow_Manege_-_2024.jpg", Source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Moscow_Manege_-_2024.jpg/960px-Moscow_Manege_-_2024.jpg"}
+	if !reviewedPhotoCurrent(req, p, now) {
+		t.Fatal("fresh rejected")
+	}
+	if reviewedPhotoCurrent(req, p, now.Add(31*24*time.Hour)) {
+		t.Fatal("stale accepted")
+	}
+	q := req
+	q.ID = "other"
+	if reviewedPhotoCurrent(q, p, now) {
+		t.Fatal("wrong subject accepted")
+	}
+	q = req
+	q.Scope = "site"
+	if reviewedPhotoCurrent(q, p, now) {
+		t.Fatal("site accepted")
+	}
+}

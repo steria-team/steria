@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 
@@ -30,6 +31,12 @@ func (m *Map) EnableMetropolises(dir string) error {
 		if e != nil {
 			failures = append(failures, fmt.Errorf("%s pack: %w", id, e))
 			continue
+		}
+		// Optional sidecar: missing/stale architect data degrades only that
+		// read-only view, never the city's map or building cards.
+		d.architects, e = loadArchitectIndex(dir, id, d.manifest.Count)
+		if e != nil && !os.IsNotExist(e) {
+			log.Print(architectIndexNotice(id, e))
 		}
 		c := metroCities[id]
 		c.Footprints = true
@@ -142,7 +149,7 @@ func (m *Map) metroFeed(city string, offset, limit int) ([]houses.House, int, *i
 			continue
 		}
 		if f, ok := d.feature(int(binary.BigEndian.Uint32(buf[:]))); ok {
-			if h, ok := m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)).House.(houses.House); ok {
+			if h, ok := m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot))).House.(houses.House); ok {
 				out = append(out, h)
 			}
 		}
