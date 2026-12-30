@@ -178,6 +178,10 @@ func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) 
 	err := yandex.post(ctx, yandex.url+"/images/generations", map[string]any{
 		"model": "art://" + yandex.Folder + "/" + yandexImageModel, "prompt": prompt, "size": yandexSize,
 	}, &reply)
+	// The filter of the painter answers in this way too.
+	if status := (*statusError)(nil); errors.As(err, &status) && status.code == http.StatusBadRequest {
+		return nil, fmt.Errorf("%w: %w", ErrRefused, err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +189,17 @@ func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) 
 		return nil, errors.New("no picture in the answer")
 	}
 	return base64.StdEncoding.DecodeString(reply.Data[0].Base64)
+}
+
+// statusError is an answer that is not OK.
+type statusError struct {
+	address string
+	code    int
+	answer  string
+}
+
+func (err *statusError) Error() string {
+	return fmt.Sprintf("%s: %d %s: %.500s", err.address, err.code, http.StatusText(err.code), err.answer)
 }
 
 func (yandex *Yandex) post(ctx context.Context, address string, body, reply any) error {
@@ -209,7 +224,7 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 		return err
 	}
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s: %.500s", address, response.Status, answer)
+		return &statusError{address: address, code: response.StatusCode, answer: string(answer)}
 	}
 	if err := json.Unmarshal(answer, reply); err != nil {
 		return fmt.Errorf("%s: %w", address, err)

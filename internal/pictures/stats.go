@@ -145,7 +145,7 @@ type job struct {
 
 func (job *job) note(what string, err error) {
 	text := []rune(oneLine(what + ": " + err.Error()))
-	job.problems = append(job.problems, string(text[:min(len(text), 500)]))
+	job.problems = append(job.problems, string(text[:min(len(text), 900)]))
 }
 
 func (job *job) pay(cost float64, err error) {

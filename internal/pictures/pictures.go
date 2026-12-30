@@ -147,7 +147,7 @@ func photoQuery(house houses.House) string {
 	if !generic.MatchString(house.Name) {
 		address += " " + house.Name
 	}
-	return shorten(address+" фасад здания", 400)
+	return shorten(address+" "+kindOf(house).search, 400)
 }
 
 // loadPhotos keeps the first maxPhotos that can be loaded. The error tells why
@@ -263,7 +263,7 @@ func review(ctx context.Context, studio Studio, house houses.House, facts *Facts
 
 Правила:
 - Используй только то, что есть в тексте выше. Ничего не придумывай.
-`+fmt.Sprintf(`- Описание не длиннее %d знаков, начинается с ракурса, без адреса, имён, дат и истории. Число этажей, форма и настоящие цвета должны остаться.
+`+fmt.Sprintf(`- Описание не длиннее %d знаков, начинается с ракурса, без адреса, имён, дат и истории. Форма, настоящие цвета и, если это дом, число этажей должны остаться.
 
 Ответь одним объектом JSON без пояснений:
 {"unique": "что в рисунке покажет уникальность здания, одна-две фразы", "scene": "итоговое описание"}`, maxScene))
@@ -284,6 +284,34 @@ func review(ctx context.Context, studio Studio, house houses.House, facts *Facts
 	return nil
 }
 
+// ErrRefused means that the painter does not accept the prompt.
+var ErrRefused = errors.New("the painter refuses the prompt")
+
+// soften describes the building in words that the filter of the painter should
+// accept. Nobody knows what it dislikes, so anything sensitive goes.
+func soften(ctx context.Context, studio Studio, scene string) (string, error) {
+	answer, err := studio.Review(ctx, "Нейросеть отказалась рисовать здание по описанию: фильтр принял что-то в нём за запретную тему.\n\nОписание: "+scene+`
+
+Перепиши описание нейтрально, как для учебника архитектуры:
+- Убери имена, названия организаций, политику, войну, оружие, религию, болезни, смерть, гербы, флаги, эмблемы, портреты, статуи людей и надписи. Вместо них назови форму: «купол», «башня», «скульптура на крыше».
+- Замени слова, которые вне архитектуры звучат тревожно или двусмысленно.
+`+fmt.Sprintf(`- Сохрани ракурс, форму, цвета и материалы, у дома и число этажей. Ничего не придумывай. Не длиннее %d знаков.
+
+Ответь одним объектом JSON без пояснений:
+{"scene": "новое описание"}`, maxScene))
+	if err != nil {
+		return "", err
+	}
+	var softer struct{ Scene string }
+	if err := parseAnswer(answer, &softer); err != nil {
+		return "", err
+	}
+	if softer.Scene = oneLine(softer.Scene); softer.Scene == "" {
+		return "", errors.New("no description")
+	}
+	return softer.Scene, nil
+}
+
 func describe(house houses.House) string {
 	var text strings.Builder
 	line := func(label, value string) {
@@ -296,6 +324,7 @@ func describe(house houses.House) string {
 	line("Архитектор", deref(house.Architect))
 	line("Стиль", deref(house.Style))
 	line("Годы постройки", deref(house.Years))
+	line("Важно", kindOf(house).rule)
 	if house.Lat != nil && house.Lon != nil {
 		line("Координаты", fmt.Sprintf("%.6f, %.6f", *house.Lat, *house.Lon))
 	}
