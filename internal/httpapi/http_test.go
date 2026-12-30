@@ -1,0 +1,120 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/steria-team/steria/internal/houses"
+)
+
+func request(handler http.Handler, method, target, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Origin", "https://steria-team.github.io")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, req)
+	return response
+}
+
+func checkJSON(test *testing.T, response *httptest.ResponseRecorder, status int, expected string) {
+	test.Helper()
+	if response.Code != status || !strings.HasPrefix(response.Header().Get("Content-Type"), "application/json") {
+		test.Fatalf("expected JSON with status %d, got %d: %s", status, response.Code, response.Body)
+	}
+	var got, want any
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		test.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(expected), &want); err != nil {
+		test.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		test.Errorf("got %s, want %s", response.Body, expected)
+	}
+}
+
+func TestHouse(test *testing.T) {
+	index, err := houses.Load()
+	if err != nil {
+		test.Fatal(err)
+	}
+	handler := New(index)
+	get := func(address string) *httptest.ResponseRecorder {
+		return request(handler, "GET", "/v1/house?address="+url.QueryEscape(address), "")
+	}
+	checkJSON(test, get("проспект Медиков10 к2"), 200, `{
+		"r_adress":"проспект Медиков10 к2","r_name":"","r_years_string":"2015",
+		"r_architect":null,"r_style":null
+	}`)
+	checkJSON(test, get("Каменноостровский проспект, дом 59"), 200, `{
+		"r_adress":"197022, г.Санкт-Петербург, Каменноостровский проспект, дом 59, литера А",
+		"r_name":"Доходный дом И. Д. Агафонова","r_years_string":"1908-1909",
+		"r_architect":"Мульханов П. М.","r_style":"Модерн"
+	}`)
+	checkJSON(test, request(handler, "GET", "/v1/house", ""), 400, `{
+		"message":{"address":"Missing required parameter in the JSON body or the post body or the query string"}
+	}`)
+
+	const singer = "г.Санкт-Петербург, Невский проспект, дом 28, литера А"
+	const manege = "191123, г.Санкт-Петербург, Манежный переулок, дом 15-17, литера А"
+	for query, want := range map[string]string{
+		"манежный пер 15-17":                    manege,
+		"Манежный пеР 15-17":                    manege,
+		"Невский 28":                            singer,
+		"Невский пр., д. 28 лит. А":             singer,
+		"Санкт-Петербург, Невский проспект, 28": singer,
+		"невский 28а":                           singer,
+		"10 линия 23":                           "199178, г.Санкт-Петербург, 10-я линия В.О., дом 23, литера А",
+		"Большой пр. П.С. 10":                   "г.Санкт-Петербург, Большой проспект П.С., дом 10, литера А",
+		"парашютная 61к4":                       "Парашютная улица61 к4",
+	} {
+		test.Run(query, func(test *testing.T) {
+			test.Parallel()
+			response := get(query)
+			var house houses.House
+			if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &house) != nil || house.Address != want {
+				test.Fatalf("got %d: %s, want %q", response.Code, response.Body, want)
+			}
+			if response.Header().Get("X-Data-Attribution") == "" {
+				test.Error("missing attribution")
+			}
+		})
+	}
+
+	for _, query := range []string{"bad", "Невский", "Невский 9999", "Большой проспект 10", "28", ""} {
+		checkJSON(test, get(query), 500, `{"message":{"Error":"Could not get information at this address: `+query+`"}}`)
+	}
+}
+
+func TestRoutes(test *testing.T) {
+	handler := New(&houses.Index{})
+	response := request(handler, "GET", "/test", "")
+	if response.Code != 200 || response.Body.String() != "test" {
+		test.Fatalf("unexpected probe response: %d %s", response.Code, response.Body)
+	}
+	for _, route := range []struct {
+		method string
+		path   string
+		status int
+	}{
+		{"POST", "/unknown", 404},
+		{"GET", "/debug-sentry", 404},
+		{"GET", "/", 405},
+		{"POST", "/v1/house", 405},
+		{"GET", "/v1/house", 400},
+		{"OPTIONS", "/v1/house", 204},
+		{"OPTIONS", "/", 204},
+	} {
+		response := request(handler, route.method, route.path, "")
+		if response.Code != route.status || response.Header().Get("Access-Control-Allow-Origin") != "*" {
+			test.Errorf("%s %s: status %d, headers %v", route.method, route.path, response.Code, response.Header())
+		}
+		if route.method == "OPTIONS" && response.Header().Get("Access-Control-Allow-Methods") == "" {
+			test.Error("missing preflight methods")
+		}
+	}
+}
