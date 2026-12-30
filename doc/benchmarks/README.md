@@ -110,3 +110,5 @@ missing/repeated IDs or changed fixture hashes, separates site/physical
 building and strict/broader scope, and reports full-cohort coverage,
 resolved precision and unresolved results separately. No benchmark was
 re-run to create it.
+
+* [Дополнение о правах и возможных источниках фото Москвы](moscow-photo-source-rights-appendix-2026-12-30.md) — предварительное публичное обнаружение условий mos.ru/foto.mos.ru и ограничений доступа Mapillary; отдельный файл, не изменение замороженного протокола. Ни одного нового принятого изображения или подтверждённого прироста benchmark.
