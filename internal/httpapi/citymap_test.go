@@ -1,13 +1,17 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/houses"
+	"github.com/steria-team/steria/internal/pictures"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCityMapAPI(t *testing.T) {
@@ -103,5 +107,74 @@ func TestSamuiTextSearch(t *testing.T) {
 	}
 	if r = request(h, "GET", "/v1/house?city=samui&address=15+Beach+Road", ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"r_name":""`) {
 		t.Fatal(r.Code, r.Body)
+	}
+}
+
+func TestSamuiEnrichedCardAndFeedReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-1","geometry":{"type":"Point","coordinates":[100,9.5]},"properties":{"name":"Example Hotel","address":"25 Shore Road","source":"OpenStreetMap"}},{"type":"Feature","id":"samui-osm-way-2","geometry":{"type":"Point","coordinates":[100.01,9.5]},"properties":{"name":"Other Hotel","source":"OpenStreetMap"}}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := citymap.Load(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	fn := func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+		stage("research")
+		calls++
+		return citymap.ResearchResult{Facts: map[string]citymap.Fact{"purpose": {Value: "Hotel", Source: citymap.Source{URL: "https://official.example"}, CheckedAt: "2026-12-30T10:00:00Z"}}, PhotoAttempted: true, Photo: &citymap.LicensedPhoto{Source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/F.jpg/960px-F.jpg", Page: "https://commons.wikimedia.org/wiki/File:F.jpg", License: "CC BY 4.0", LicenseURL: "https://creativecommons.org/licenses/by/4.0/", CheckedAt: "2026-12-30T10:00:00Z", Author: "Public Photographer", Lat: req.Lat, Lon: req.Lon}}, nil
+	}
+	if err := m.EnableFullResearch(t.TempDir(), 5, 5, fn); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeIllustrator{picture: pictures.Picture{Status: pictures.Absent}}
+	app := New(nil, fake, nil, nil, "", nil, m)
+	if r := request(app, "GET", "/v1/city/houses?city=samui", ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"houses":[]`) {
+		t.Fatal(r.Code, r.Body)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", "samui-osm-way-1", "u"); code != 202 {
+		t.Fatal(code)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		d, _ := m.Detail("samui", "samui-osm-way-1")
+		if d.Status == "partial" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	r := request(app, "GET", "/v1/city/houses?city=samui&limit=1", "")
+	var page struct {
+		Houses []houses.House
+		Total  int
+	}
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &page) != nil || page.Total != 1 || len(page.Houses) != 1 || page.Houses[0].Purpose.Now != "Hotel" || page.Houses[0].Photo == nil || !strings.Contains(page.Houses[0].Illustration, "/v1/illustration/samui-") {
+		t.Fatal(r.Code, r.Body)
+	}
+	h := page.Houses[0]
+	if h.ResearchInfo["purpose"].Source.URL != "https://official.example" || h.FeatureID != "samui-osm-way-1" || h.Photo.Author != "Public Photographer" {
+		t.Fatal(h)
+	}
+	if r := request(app, "GET", "/v1/house?city=samui&address=Example+Hotel", ""); r.Code != 200 || !strings.Contains(r.Body.String(), h.ID()) {
+		t.Fatal(r.Code, r.Body)
+	}
+	if r := request(app, "GET", h.Illustration, ""); r.Code != 204 {
+		t.Fatal(r.Code, r.Body)
+	}
+	if r := request(app, "POST", h.Illustration, ""); r.Code != 401 || fake.started != 0 {
+		t.Fatal("unauthenticated paid drawing", r.Code, fake.started)
+	}
+	if r := request(app, "GET", "/v1/city/houses?city=samui&limit=101", ""); r.Code != 400 {
+		t.Fatal(r.Code)
+	}
+	if r := request(app, "GET", "/v1/city/houses?city=samui&offset=1&limit=1", ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"houses":[]`) {
+		t.Fatal(r.Code, r.Body)
+	}
+	if calls != 1 {
+		t.Fatal("GET triggered research", calls)
 	}
 }

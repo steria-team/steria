@@ -93,6 +93,7 @@ type Map struct {
 	indexes     map[string]*cityIndex
 	research    *Research
 	samuiSearch *searchIndex
+	samuiHouses map[string]string
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -166,6 +167,13 @@ func Load(dir string, legacy *houses.Index, cacheDirs ...string) (*Map, error) {
 		}
 	}
 	m.samuiSearch = buildSearch(m.indexes["samui"])
+	m.samuiHouses = make(map[string]string)
+	if idx := m.indexes["samui"]; idx != nil {
+		for id := range idx.features {
+			h := houses.House{CityID: "samui", FeatureID: id}
+			m.samuiHouses[h.ID()] = id
+		}
+	}
 	return m, errors.Join(failures...)
 }
 

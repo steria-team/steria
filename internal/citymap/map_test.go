@@ -154,3 +154,138 @@ func TestCompressedDiskGeometryMatchesMemory(t *testing.T) {
 		t.Fatal("geometry still resident")
 	}
 }
+
+func TestSamuiCardPhotoBackfillSingleFlight(t *testing.T) {
+	m := loadFixture(t)
+	dir := t.TempDir()
+	id := "samui-osm-way-123"
+	// Seed a legacy text-only result from old backend.
+	old := func(context.Context, string, string, string) (map[string]Fact, error) {
+		return map[string]Fact{"purpose": {Value: "Hotel", Source: Source{URL: "https://hotel.example/info"}, CheckedAt: "2026-12-30T10:00:00Z"}, "years": {Value: "2010", Source: Source{URL: "https://hotel.example/info"}, CheckedAt: "2026-12-30T10:00:00Z"}}, nil
+	}
+	if err := m.EnableResearch(dir, 1, 1, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, status, _ := m.Start(context.Background(), "samui", id, "u"); status != 202 {
+		t.Fatal(status)
+	}
+	wait := func(m *Map, status string) Detail {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			d, _ := m.Detail("samui", id)
+			if d.Status == status {
+				return d
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(d)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	wait(m, "partial")
+	oldCard, _ := m.Detail("samui", id)
+	if oldCard.PhotoStatus != "not_tried" {
+		t.Fatal(oldCard)
+	}
+	m = loadFixture(t)
+	gate := make(chan struct{})
+	var calls atomic.Int32
+	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		calls.Add(1)
+		if !req.PhotoOnly || req.ID != id || req.Name != "Test Building" || req.Lat == 0 {
+			t.Errorf("not a photo-only request: %+v", req)
+		}
+		stage("photos")
+		<-gate
+		return ResearchResult{PhotoAttempted: true}, nil
+	}
+	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	// Already exhausted the paid quota. Photo-only doesn't consume another order.
+	for _, u := range []string{"u", "other"} {
+		if d, code, _ := m.Start(context.Background(), "samui", id, u); code != 202 || len(d.Info) != 2 || d.Stage != "photos" {
+			t.Fatal(d, code)
+		}
+	}
+	close(gate)
+	d := wait(m, "partial")
+	if d.PhotoStatus != "not_found" || len(d.Info) != 2 || calls.Load() != 1 || m.research.db.Total != 1 {
+		t.Fatal(d, calls.Load())
+	}
+	// Persisted no-match must not loop after a restart or any visitor.
+	m = loadFixture(t)
+	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	if d, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 200 || d.PhotoStatus != "not_found" || calls.Load() != 1 {
+		t.Fatal(d, code, calls.Load())
+	}
+	feed, total, next := m.HouseFeed("samui", 0, 1)
+	if total != 1 || next != nil || len(feed) != 1 || feed[0].Purpose.Now != "Hotel" || *feed[0].Years != "2010" || feed[0].FeatureID != id {
+		t.Fatal(feed, total, next)
+	}
+}
+
+func TestSamuiStagesAndLicensedPhotoPersist(t *testing.T) {
+	m := loadFixture(t)
+	dir := t.TempDir()
+	id := "samui-osm-way-123"
+	gate := make(chan struct{})
+	step := make(chan struct{})
+	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		stage("research")
+		stage("checking_sources")
+		close(step)
+		<-gate
+		stage("photos")
+		return ResearchResult{Facts: map[string]Fact{"architect": {Value: "Architect A", Source: Source{URL: "https://official.example"}, CheckedAt: "2026-12-30T10:00:00Z"}}, PhotoAttempted: true, Photo: &LicensedPhoto{Source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Test.jpg/960px-Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Photographer", License: "CC BY 4.0", LicenseURL: "https://creativecommons.org/licenses/by/4.0/", CheckedAt: "2026-12-30T10:00:00Z", Lat: req.Lat, Lon: req.Lon}}, nil
+	}
+	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 202 {
+		t.Fatal(code)
+	}
+	<-step
+	d, _ := m.Detail("samui", id)
+	if d.Stage != "checking_sources" || d.Status != "researching" {
+		t.Fatal(d)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "research.json"))
+	if err != nil || !bytes.Contains(b, []byte(`"stage":"checking_sources"`)) {
+		t.Fatal(string(b), err)
+	}
+	close(gate)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		d, _ = m.Detail("samui", id)
+		if d.Status == "partial" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// Restart proves facts, photo and stable ID survive.
+	m = loadFixture(t)
+	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = m.Detail("samui", id)
+	feed, total, _ := m.HouseFeed("samui", 0, 20)
+	if d.Stage != "done" || d.PhotoStatus != "ready" || total != 1 || len(feed) != 1 || feed[0].Photo == nil || feed[0].Photo.Author != "Photographer" || *feed[0].Architect != "Architect A" {
+		t.Fatal(d, feed, total)
+	}
+	hid := feed[0].ID()
+	if h, ok := m.HouseByID(hid); !ok || h.ID() != hid || h.Photo.URL != "/v1/photo/"+hid {
+		t.Fatal(h, ok)
+	}
+	if h, ok := m.Photo(hid); !ok || h.Source == "" {
+		t.Fatal(h, ok)
+	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 200 {
+		t.Fatal(code)
+	}
+}

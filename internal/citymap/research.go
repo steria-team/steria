@@ -5,41 +5,68 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/steria-team/steria/internal/houses"
+	"math"
+	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
-type Source struct {
-	URL   string `json:"url"`
-	Title string `json:"title,omitempty"`
-}
-type Fact struct {
-	Value     string `json:"value"`
-	Source    Source `json:"source"`
-	CheckedAt string `json:"checked_at"`
-}
+type Source = houses.ResearchSource
+type Fact = houses.ResearchFact
 type Detail struct {
-	ID      string          `json:"id"`
-	City    string          `json:"city"`
-	Status  string          `json:"status"`
-	House   any             `json:"house,omitempty"`
-	Name    string          `json:"name,omitempty"`
-	Address string          `json:"address,omitempty"`
-	Lat     float64         `json:"lat"`
-	Lon     float64         `json:"lon"`
-	Sources []Source        `json:"sources"`
-	Info    map[string]Fact `json:"info,omitempty"`
-	Reason  string          `json:"reason,omitempty"`
+	ID          string          `json:"id"`
+	City        string          `json:"city"`
+	Status      string          `json:"status"`
+	Stage       string          `json:"stage,omitempty"`
+	PhotoStatus string          `json:"photo_status,omitempty"`
+	House       any             `json:"house,omitempty"`
+	Name        string          `json:"name,omitempty"`
+	Address     string          `json:"address,omitempty"`
+	Lat         float64         `json:"lat"`
+	Lon         float64         `json:"lon"`
+	Sources     []Source        `json:"sources"`
+	Info        map[string]Fact `json:"info,omitempty"`
+	Reason      string          `json:"reason,omitempty"`
 }
 type Researcher func(context.Context, string, string, string) (map[string]Fact, error)
+
+// ResearchRequest derives only from the selected map feature, not client input.
+type ResearchRequest struct {
+	City, ID, Name, Address string
+	Lat, Lon                float64
+	PhotoOnly               bool
+}
+type LicensedPhoto struct {
+	Source     string  `json:"source"`
+	Page       string  `json:"page"`
+	Author     string  `json:"author"`
+	License    string  `json:"license"`
+	LicenseURL string  `json:"license_url,omitempty"`
+	CheckedAt  string  `json:"checked_at"`
+	Lat        float64 `json:"lat"`
+	Lon        float64 `json:"lon"`
+}
+type ResearchResult struct {
+	Facts          map[string]Fact
+	Photo          *LicensedPhoto
+	PhotoAttempted bool
+}
+type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
+
 type record struct {
-	Status string          `json:"status"`
-	Info   map[string]Fact `json:"info,omitempty"`
-	At     time.Time       `json:"at"`
-	Reason string          `json:"reason,omitempty"`
+	Status         string          `json:"status"`
+	Stage          string          `json:"stage,omitempty"`
+	Photo          *LicensedPhoto  `json:"photo,omitempty"`
+	PhotoCheckedAt time.Time       `json:"photo_checked_at,omitzero"`
+	PhotoOnly      bool            `json:"photo_only,omitempty"`
+	Info           map[string]Fact `json:"info,omitempty"`
+	At             time.Time       `json:"at"`
+	Reason         string          `json:"reason,omitempty"`
 }
 type journal struct {
 	Version int               `json:"version"`
@@ -52,21 +79,36 @@ type Research struct {
 	mu             sync.Mutex
 	filename       string
 	db             journal
-	researcher     Researcher
+	researcher     FullResearcher
 	limit, perUser int
 	slots          chan struct{}
 	now            func() time.Time
+	photoBackfill  bool
 }
 
 func key(city, id string) string { return CityID(city) + "/" + id }
 func (m *Map) EnableResearch(dir string, limit, perUser int, fn Researcher) error {
+	if fn == nil {
+		return nil
+	}
+	err := m.EnableFullResearch(dir, limit, perUser, func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		stage("research")
+		facts, err := fn(ctx, req.City, req.Name, req.Address)
+		return ResearchResult{Facts: facts}, err
+	})
+	if m.research != nil {
+		m.research.photoBackfill = false
+	}
+	return err
+}
+func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearcher) error {
 	if dir == "" || fn == nil || limit <= 0 || perUser <= 0 {
 		return nil
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	r := &Research{filename: filepath.Join(dir, "research.json"), researcher: fn, limit: limit, perUser: perUser, slots: make(chan struct{}, 2), now: time.Now, db: journal{Version: 1, Users: map[string]int{}, Records: map[string]record{}}}
+	r := &Research{filename: filepath.Join(dir, "research.json"), researcher: fn, photoBackfill: true, limit: limit, perUser: perUser, slots: make(chan struct{}, 2), now: time.Now, db: journal{Version: 1, Users: map[string]int{}, Records: map[string]record{}}}
 	data, err := os.ReadFile(r.filename)
 	if err == nil {
 		if err = json.Unmarshal(data, &r.db); err != nil {
@@ -82,7 +124,17 @@ func (m *Map) EnableResearch(dir string, limit, perUser int, fn Researcher) erro
 	// automatically; keep its reserved quota and require a later deliberate retry.
 	for id, rec := range r.db.Records {
 		if rec.Status == "researching" {
+			if rec.PhotoOnly {
+				rec.Status = "partial"
+				rec.Stage = "failed"
+				rec.Reason = "photo_search_interrupted"
+				rec.PhotoCheckedAt = r.now().UTC()
+				rec.PhotoOnly = false
+				r.db.Records[id] = rec
+				continue
+			}
 			rec.Status = "failed"
+			rec.Stage = "failed"
 			rec.Reason = "interrupted"
 			rec.At = r.now().UTC()
 			r.db.Records[id] = rec
@@ -128,7 +180,8 @@ func (r *Research) save() error {
 func (r *Research) hasFacts(city, id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return len(r.db.Records[key(city, id)].Info) > 0
+	rec := r.db.Records[key(city, id)]
+	return len(rec.Info) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)
 }
 func (r *Research) read(city, id string) record {
 	r.mu.Lock()
@@ -150,18 +203,45 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		d.Sources = append(d.Sources, Source{URL: "https://kontikimaps.ru/how-old/cities250/datasets/", Title: "How old is this house (ODbL)"})
 		return d, true
 	}
+	if d.City == "samui" {
+		d.House = samuiHouse(d, nil)
+		d.PhotoStatus = "not_tried"
+	}
 	if strings.TrimSpace(d.Name) == "" && strings.TrimSpace(d.Address) == "" {
 		d.Reason = "unidentified_building"
+		return d, true
+	}
+	if d.City == "samui" && !m.uniqueFeature(f) {
+		d.Reason = "ambiguous_building"
 		return d, true
 	}
 	if m.research != nil {
 		rec := m.research.read(city, id)
 		d.Info = rec.Info
+		d.Stage = rec.Stage
 		d.Reason = rec.Reason
+		if d.City == "samui" {
+			switch {
+			case rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo):
+				d.PhotoStatus = "ready"
+			case rec.Status == "researching" && (rec.PhotoOnly || rec.Stage == "photos" || rec.Stage == "saving"):
+				d.PhotoStatus = "searching"
+			case !rec.PhotoCheckedAt.IsZero():
+				d.PhotoStatus = "not_found"
+			default:
+				d.PhotoStatus = "not_tried"
+			}
+		}
 		if rec.Status != "" {
 			d.Status = rec.Status
 		}
-		for _, fact := range rec.Info {
+		fields := make([]string, 0, len(rec.Info))
+		for field := range rec.Info {
+			fields = append(fields, field)
+		}
+		sort.Strings(fields)
+		for _, field := range fields {
+			fact := rec.Info[field]
 			seen := false
 			for _, s := range d.Sources {
 				seen = seen || s.URL == fact.Source.URL
@@ -170,8 +250,28 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 				d.Sources = append(d.Sources, fact.Source)
 			}
 		}
+		if d.City == "samui" {
+			if rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo) {
+				d.Sources = append(d.Sources, Source{URL: rec.Photo.Page, Title: "Wikimedia Commons · " + rec.Photo.License})
+			}
+			d.House = samuiHouse(d, rec.Photo)
+		}
+
 	}
 	return d, true
+}
+func (m *Map) uniqueFeature(f *Feature) bool {
+	if m.samuiSearch == nil {
+		return false
+	}
+	name, address := strings.TrimSpace(f.Properties.Name), strings.TrimSpace(f.Properties.Address)
+	label := name
+	if name != "" && address != "" && searchKey(name) != searchKey(address) {
+		label = name + " — " + address
+	} else if label == "" {
+		label = address
+	}
+	return label != "" && m.samuiSearch.aliases[searchKey(label)] == f
 }
 func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, error) {
 	d, ok := m.Detail(city, id)
@@ -181,7 +281,7 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 	if user == "" {
 		return d, 401, nil
 	}
-	if d.Status == "known" || d.Status == "partial" {
+	if d.Reason == "ambiguous_building" || (d.City != "samui" && (d.Status == "known" || d.Status == "partial")) {
 		return d, 200, nil
 	}
 	if strings.TrimSpace(d.Name) == "" && strings.TrimSpace(d.Address) == "" {
@@ -190,6 +290,9 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 	}
 	r := m.research
 	if r == nil {
+		if d.Status == "known" || d.Status == "partial" {
+			return d, 200, nil
+		}
 		d.Reason = "research_disabled"
 		return d, 503, nil
 	}
@@ -197,15 +300,19 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 	r.mu.Lock()
 	rec := r.db.Records[idKey]
 	now := r.now().UTC()
+	photoOnly := false
 	switch rec.Status {
 	case "researching":
 		r.mu.Unlock()
 		d, _ = m.Detail(city, id)
 		return d, 202, nil
 	case "partial", "known":
-		r.mu.Unlock()
-		d, _ = m.Detail(city, id)
-		return d, 200, nil
+		photoOnly = d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero()
+		if !photoOnly {
+			r.mu.Unlock()
+			d, _ = m.Detail(city, id)
+			return d, 200, nil
+		}
 	case "not_found":
 		if now.Sub(rec.At) < 30*24*time.Hour {
 			r.mu.Unlock()
@@ -224,7 +331,7 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		r.db.Total = 0
 		r.db.Users = map[string]int{}
 	}
-	if r.db.Total >= r.limit || r.db.Users[user] >= r.perUser {
+	if !photoOnly && (r.db.Total >= r.limit || r.db.Users[user] >= r.perUser) {
 		r.mu.Unlock()
 		d.Reason = "daily_limit"
 		return d, 429, nil
@@ -243,12 +350,21 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		d.Reason = "catalog_limit"
 		return d, 503, nil
 	}
-	r.db.Records[idKey] = record{Status: "researching", At: now}
-	r.db.Total++
-	r.db.Users[user]++
+	if photoOnly {
+		// Keep verified facts visible; no paid text-model request is made.
+		pending := rec
+		pending.Status, pending.Stage, pending.PhotoOnly = "researching", "photos", true
+		r.db.Records[idKey] = pending
+	} else {
+		r.db.Records[idKey] = record{Status: "researching", Stage: "identification", At: now}
+		r.db.Total++
+		r.db.Users[user]++
+	}
 	if err := r.save(); err != nil {
-		r.db.Total--
-		r.db.Users[user]--
+		if !photoOnly {
+			r.db.Total--
+			r.db.Users[user]--
+		}
 		if rec.Status == "" {
 			delete(r.db.Records, idKey)
 		} else {
@@ -259,29 +375,212 @@ func (m *Map) Start(_ context.Context, city, id, user string) (Detail, int, erro
 		return d, 500, err
 	}
 	r.mu.Unlock()
-	go r.run(idKey, d.City, d.Name, d.Address)
+	go r.run(idKey, ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly})
 	d, _ = m.Detail(city, id)
 	return d, 202, nil
 }
-func (r *Research) run(id, city, name, address string) {
+
+// setStage records actual work transitions; no external message is accepted as a stage.
+func (r *Research) setStage(id, stage string) {
+	switch stage {
+	case "identification", "research", "checking_sources", "photos", "saving":
+	default:
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rec := r.db.Records[id]
+	if rec.Status != "researching" || rec.Stage == stage {
+		return
+	}
+	rec.Stage = stage
+	r.db.Records[id] = rec
+	if err := r.save(); err != nil {
+		fmt.Fprintln(os.Stderr, "could not save research stage")
+	}
+}
+func (r *Research) run(id string, req ResearchRequest) {
 	defer func() { <-r.slots }()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	facts, err := r.researcher(ctx, city, name, address)
-	rec := record{Status: "partial", Info: facts, At: r.now().UTC()}
-	if err != nil {
+	result, err := r.researcher(ctx, req, func(stage string) { r.setStage(id, stage) })
+	r.setStage(id, "saving")
+	now := r.now().UTC()
+	if result.Photo != nil && (!validLicensedPhoto(result.Photo) || !photoNear(req.Lat, req.Lon, result.Photo)) {
+		result.Photo = nil
+	}
+	rec := record{Status: "partial", Stage: "done", Info: result.Facts, Photo: result.Photo, At: now}
+	if req.City == "samui" && (result.PhotoAttempted || result.Photo != nil || req.PhotoOnly) {
+		rec.PhotoCheckedAt = now
+	}
+	if req.PhotoOnly {
+		old := r.read(req.City, req.ID)
+		rec.Info, rec.At = old.Info, old.At
+		if rec.Photo != nil {
+			rec.At = now
+		}
+		if err != nil {
+			rec.Stage = "failed"
+			rec.Reason = "photo_search_failed"
+		}
+	} else if err != nil {
 		rec.Status = "failed"
+		rec.Stage = "failed"
 		rec.Reason = "research_failed"
+		if errors.Is(err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded {
+			rec.Reason = "research_timeout"
+		}
 		rec.Info = nil
-	} else if len(facts) == 0 {
+		rec.Photo = nil
+	} else if len(result.Facts) == 0 && result.Photo == nil {
 		rec.Status = "not_found"
 		rec.Reason = "no_verified_facts"
 	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.db.Records[id] = rec
 	if err := r.save(); err != nil {
-		r.db.Records[id] = record{Status: "failed", At: r.now().UTC(), Reason: "storage_failed"}
-		fmt.Fprintf(os.Stderr, "could not save research: %v\n", err)
+		if req.PhotoOnly {
+			rec.Stage = "failed"
+			rec.Reason = "storage_failed"
+			rec.Photo = nil
+			r.db.Records[id] = rec
+		} else {
+			r.db.Records[id] = record{Status: "failed", Stage: "failed", At: r.now().UTC(), Reason: "storage_failed"}
+		}
+		fmt.Fprintln(os.Stderr, "could not save research")
 	}
+}
+
+// samuiHouse is the legacy-compatible card filled only from verified facts.
+func samuiHouse(d Detail, photo *LicensedPhoto) houses.House {
+	h := houses.House{CityID: "samui", FeatureID: d.ID, Name: d.Name, Address: d.Address, Lat: &d.Lat, Lon: &d.Lon, ResearchInfo: d.Info, ResearchSources: d.Sources}
+	if h.Name == "" {
+		h.Name = d.Info["name"].Value
+	}
+	set := func(key string) *string {
+		if f, ok := d.Info[key]; ok && f.Value != "" {
+			v := f.Value
+			return &v
+		}
+		return nil
+	}
+	h.Architect, h.Years, h.Style = set("architect"), set("years"), set("style")
+	if f, ok := d.Info["purpose"]; ok && f.Value != "" {
+		h.Purpose = &houses.Purpose{Now: f.Value, AI: true, Sources: []string{f.Source.URL}}
+	}
+	if photo != nil && validLicensedPhoto(photo) && photoNear(d.Lat, d.Lon, photo) {
+		h.Photo = &houses.Photo{ID: h.ID(), Source: photo.Source, URL: houses.PhotoPath + h.ID(), Page: photo.Page, Author: photo.Author, License: photo.License, LicenseURL: photo.LicenseURL, CheckedAt: photo.CheckedAt}
+	}
+	return h
+}
+
+func photoNear(lat, lon float64, p *LicensedPhoto) bool {
+	if p == nil {
+		return false
+	}
+	// 40m radius, same threshold used for Commons metadata search. Never
+	// promote an old or malformed coordinate to photo evidence.
+	a := (p.Lat - lat) * math.Pi / 180
+	b := (p.Lon - lon) * math.Pi / 180
+	h := math.Sin(a/2)*math.Sin(a/2) + math.Cos(lat*math.Pi/180)*math.Cos(p.Lat*math.Pi/180)*math.Sin(b/2)*math.Sin(b/2)
+	return !math.IsNaN(h) && h >= 0 && h <= 1 && 6371000*2*math.Asin(math.Sqrt(h)) <= 40
+}
+
+// Validate cached source data as well as new research. Only Commons image
+// files and explicit permissive licenses are accepted by the proxy.
+func validLicensedPhoto(p *LicensedPhoto) bool {
+	source, err := url.Parse(p.Source)
+	if err != nil || source.Scheme != "https" || source.Hostname() != "upload.wikimedia.org" || source.User != nil || source.Port() != "" || !strings.HasPrefix(source.Path, "/wikipedia/commons/") {
+		return false
+	}
+	page, err := url.Parse(p.Page)
+	if err != nil || page.Scheme != "https" || page.Hostname() != "commons.wikimedia.org" || page.User != nil || page.Port() != "" || !strings.HasPrefix(page.Path, "/wiki/File:") {
+		return false
+	}
+	if strings.TrimSpace(p.Author) == "" || p.CheckedAt == "" {
+		return false
+	}
+	license, err := url.Parse(p.LicenseURL)
+	if err != nil || license.Scheme != "https" || license.Hostname() != "creativecommons.org" || license.User != nil || license.Port() != "" {
+		return false
+	}
+	path := strings.TrimSuffix(license.Path, "/")
+	if _, err := time.Parse(time.RFC3339, p.CheckedAt); err != nil {
+		return false
+	}
+	switch p.License {
+	case "CC0":
+		return path == "/publicdomain/zero/1.0"
+	case "Public domain":
+		return path == "/publicdomain/mark/1.0"
+	case "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0":
+		return path == "/licenses/by/"+strings.TrimPrefix(p.License, "CC BY ")
+	}
+	return false
+}
+
+// HouseByID resolves only the city-specific map identifier and never an SPB address.
+func (m *Map) HouseByID(id string) (houses.House, bool) {
+	feature, ok := m.samuiHouses[id]
+	if !ok {
+		return houses.House{}, false
+	}
+	d, ok := m.Detail("samui", feature)
+	if !ok {
+		return houses.House{}, false
+	}
+	h, ok := d.House.(houses.House)
+	return h, ok
+}
+func (m *Map) Photo(id string) (*houses.Photo, bool) {
+	h, ok := m.HouseByID(id)
+	return h.Photo, ok && h.Photo != nil
+}
+
+// HouseFeed is a bounded, deterministic read-only list of previously verified
+// cards. A feature with only OSM metadata or a failed lookup is not a result.
+func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *int) {
+	found := make([]houses.House, 0)
+	if city != "samui" || m.research == nil {
+		return found, 0, nil
+	}
+	type candidate struct {
+		id string
+		at time.Time
+	}
+	candidates := []candidate{}
+	r := m.research
+	r.mu.Lock()
+	for key, rec := range r.db.Records {
+		id, ok := strings.CutPrefix(key, "samui/")
+		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly) && (len(rec.Info) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
+			if f, exists := m.Feature(city, id); exists && m.uniqueFeature(f) && (len(rec.Info) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
+				candidates = append(candidates, candidate{id, rec.At})
+			}
+		}
+	}
+	r.mu.Unlock()
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].at.Equal(candidates[j].at) {
+			return candidates[i].id < candidates[j].id
+		}
+		return candidates[i].at.After(candidates[j].at)
+	})
+	total := len(candidates)
+	offset = min(max(offset, 0), total)
+	end := min(offset+min(max(limit, 1), 100), total)
+	for _, c := range candidates[offset:end] {
+		if d, ok := m.Detail(city, c.id); ok {
+			if h, ok := d.House.(houses.House); ok {
+				found = append(found, h)
+			}
+		}
+	}
+	var next *int
+	if end < total {
+		next = &end
+	}
+	return found, total, next
 }

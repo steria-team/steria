@@ -11,6 +11,41 @@ import (
 
 func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, purposes Purposes, visitors *auth.Service) {
 	mux.HandleFunc("GET /v1/cities", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"cities": m.Cities()}) })
+	mux.HandleFunc("GET /v1/city/houses", func(w http.ResponseWriter, r *http.Request) {
+		city := r.URL.Query().Get("city")
+		if city != "samui" {
+			writeError(w, 400, "unsupported city")
+			return
+		}
+		offset, limit := 0, 20
+		var err error
+		if r.URL.Query().Has("offset") {
+			offset, err = strconv.Atoi(r.URL.Query().Get("offset"))
+			if err != nil || offset < 0 {
+				writeError(w, 400, "invalid offset")
+				return
+			}
+		}
+		if r.URL.Query().Has("limit") {
+			limit, err = strconv.Atoi(r.URL.Query().Get("limit"))
+			if err != nil || limit < 1 || limit > 100 {
+				writeError(w, 400, "invalid limit")
+				return
+			}
+		}
+		result, total, next := m.HouseFeed(city, offset, limit)
+		for i, h := range result {
+			result[i] = describe(illustrator, purposes, h)
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		mapAttribution(w)
+		writeJSON(w, 200, struct {
+			Houses     []houses.House `json:"houses"`
+			Total      int            `json:"total"`
+			NextOffset *int           `json:"next_offset,omitempty"`
+		}{result, total, next})
+	})
+
 	mux.HandleFunc("GET /v1/map/features", func(w http.ResponseWriter, r *http.Request) {
 		city := r.URL.Query().Get("city")
 		if !citymap.ValidCity(city) {
@@ -83,7 +118,7 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			writeJSON(w, status, detail)
 		})
 	}
-	for _, path := range []string{"/v1/cities", "/v1/map/features", "/v1/feature/{id}", "/v1/feature/{id}/research"} {
+	for _, path := range []string{"/v1/cities", "/v1/city/houses", "/v1/map/features", "/v1/feature/{id}", "/v1/feature/{id}/research"} {
 		mux.HandleFunc("OPTIONS "+path, preflight("GET, POST, OPTIONS"))
 	}
 }

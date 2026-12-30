@@ -20,7 +20,21 @@ import (
 //go:embed dataset/spb_houses.csv.gz
 var data []byte
 
+type ResearchSource struct {
+	URL   string `json:"url"`
+	Title string `json:"title,omitempty"`
+}
+type ResearchFact struct {
+	Value     string         `json:"value"`
+	Source    ResearchSource `json:"source"`
+	CheckedAt string         `json:"checked_at"`
+}
 type House struct {
+	ResearchInfo    map[string]ResearchFact `json:"research_info,omitempty"`
+	ResearchSources []ResearchSource        `json:"research_sources,omitempty"`
+	// City and feature identify a mapped non-SPB building, independently of its evolving facts.
+	CityID    string  `json:"city_id,omitempty"`
+	FeatureID string  `json:"feature_id,omitempty"`
 	Address   string  `json:"r_adress"`
 	Name      string  `json:"r_name"`
 	Architect *string `json:"r_architect"`
@@ -137,6 +151,10 @@ func coordinate(value string) *float64 {
 // ID names the house in the API. It stays the same while the address and the
 // coordinates in the dataset do.
 func (house House) ID() string {
+	if house.CityID == "samui" && house.FeatureID != "" {
+		sum := sha256.Sum256([]byte(house.CityID + "/" + house.FeatureID))
+		return "samui-" + hex.EncodeToString(sum[:8])
+	}
 	text := house.Address
 	if house.Lat != nil && house.Lon != nil {
 		text += fmt.Sprintf("|%f|%f", *house.Lat, *house.Lon)
