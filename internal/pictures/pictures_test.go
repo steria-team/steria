@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/steria-team/steria/internal/houses"
 )
@@ -25,22 +26,23 @@ func singer() houses.House {
 }
 
 func TestLook(test *testing.T) {
-	const found = "Вот ответ:\n```json\n" +
-		`{"confidence":"high","floors":"6","details":["glass globe on a corner tower"]}` + "\n```\nГотово {}"
+	const found = "Вот ответ:\n```json\n" + `{"confidence":"high","scene":"Шесть этажей,\n башня с глобусом"}` + "\n```\nГотово {}"
 	page := []string{"https://example.org/singer"}
 	for _, item := range []struct {
 		name, answer string
 		sources      []string
+		search       bool
 		want         Confidence
 	}{
-		{"found", found, page, High},
-		{"no sources", found, nil, Medium},
-		{"nothing found", `{"confidence":"none"}`, page, None},
-		{"sure but empty", `{"confidence":"high","setting":"a street"}`, page, None},
+		{"found", found, page, true, High},
+		{"cites nothing", found, nil, true, Medium},
+		{"no search", found, nil, false, High},
+		{"nothing found", `{"confidence":"none"}`, page, true, None},
+		{"sure but empty", `{"confidence":"high","scene":" "}`, page, true, None},
 	} {
 		test.Run(item.name, func(test *testing.T) {
 			fake := &fakeResearcher{answer: item.answer, sources: item.sources}
-			facts, err := Look(context.Background(), fake, Cities["spb"], singer(), true)
+			facts, err := Look(context.Background(), fake, Cities["spb"], singer(), item.search)
 			if err != nil {
 				test.Fatal(err)
 			}
@@ -55,12 +57,15 @@ func TestLook(test *testing.T) {
 			if strings.Contains(fake.prompt, "Архитектор:") {
 				test.Error("the question names an unknown architect")
 			}
+			if strings.Contains(fake.prompt, "в интернете") != item.search {
+				test.Error("the question must ask for a search only when there is one")
+			}
 		})
 	}
 }
 
 func TestLookRejectsBadAnswers(test *testing.T) {
-	for _, answer := range []string{"", "ничего не нашёл", `{"confidence":"high"`, `{"confidence":"sure","floors":"6"}`} {
+	for _, answer := range []string{"", "ничего не нашёл", `{"confidence":"high"`, `{"confidence":"sure","scene":"дом"}`} {
 		if _, err := Look(context.Background(), &fakeResearcher{answer: answer}, Cities["spb"], singer(), true); err == nil {
 			test.Errorf("no error for %q", answer)
 		}
@@ -68,22 +73,25 @@ func TestLookRejectsBadAnswers(test *testing.T) {
 }
 
 func TestPrompt(test *testing.T) {
-	city := Cities["spb"]
-	drawn := Prompt(city, Facts{
-		Confidence: High, Subject: "an Art Nouveau office building", Floors: "6",
-		Details: []string{"glass globe", "bronze eagles"},
-	})
-	for _, part := range []string{"Art Nouveau office", "Floors: 6", "glass globe; bronze eagles", city.Look, Frame} {
-		if !strings.Contains(drawn, part) {
-			test.Errorf("the prompt lacks %q", part)
+	for name, city := range Cities {
+		scene := "Шесть этажей, угловая башня с глобусом."
+		if prompt := Prompt(city, Facts{Confidence: High, Scene: scene}); !strings.HasSuffix(prompt, scene) || !strings.HasPrefix(prompt, city.Look) {
+			test.Errorf("%s: unexpected prompt %s", name, prompt)
 		}
-	}
-	if strings.Contains(drawn, "Roof:") {
-		test.Error("the prompt has an empty fact")
-	}
 
-	neutral := Prompt(city, Facts{Confidence: None, Subject: "an office"})
-	if strings.Contains(neutral, "office") || !strings.Contains(neutral, city.Neutral) {
-		test.Errorf("a building without facts must get the neutral scene, got %s", neutral)
+		// A description of the length that is asked for must fit whole.
+		full := strings.Repeat("я", maxScene)
+		if prompt := Prompt(city, Facts{Confidence: High, Scene: full}); !strings.HasSuffix(prompt, full) {
+			test.Errorf("%s: no room for %d characters", name, maxScene)
+		}
+		long := Prompt(city, Facts{Confidence: High, Scene: strings.Repeat("окна, ", 200)})
+		if count := utf8.RuneCountInString(long); count > maxPrompt || !strings.HasSuffix(long, "окна") {
+			test.Errorf("%s: %d characters: %s", name, count, long)
+		}
+
+		neutral := Prompt(city, Facts{Confidence: None, Scene: scene})
+		if strings.Contains(neutral, scene) || !strings.Contains(neutral, city.Neutral) || utf8.RuneCountInString(neutral) > maxPrompt {
+			test.Errorf("%s: unexpected neutral prompt %s", name, neutral)
+		}
 	}
 }
