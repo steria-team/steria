@@ -3,14 +3,42 @@ package pictures
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/steria-team/steria/internal/citymap"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
+
+func TestMapResearchStagesAndProviderFailure(t *testing.T) {
+	studio := &fakeStudio{researched: `{"facts":[]}`}
+	service, err := NewService(t.TempDir(), Cities["spb"], studio, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stages []string
+	stage := func(name string) { stages = append(stages, name) }
+	// Metadata without coordinates cannot be used to select a licensed photo.
+	req := citymap.ResearchRequest{City: "samui", ID: "fixture", Name: "Fixture Hotel"}
+	result, err := service.ResearchMapFeature(t.Context(), req, stage)
+	if err != nil || !result.PhotoAttempted || result.Photo != nil || len(result.Facts) != 0 || !slices.Equal(stages, []string{"research", "checking_sources", "photos"}) {
+		t.Fatal(result, stages, err)
+	}
+	stages = nil
+	req.PhotoOnly = true
+	result, err = service.ResearchMapFeature(t.Context(), req, stage)
+	if err != nil || !result.PhotoAttempted || !slices.Equal(stages, []string{"photos"}) || studio.calls["research"] != 1 {
+		t.Fatal(result, stages, err, studio.calls)
+	}
+	studio.researchErr = errors.New("provider offline")
+	if _, err := service.ResearchFeature(t.Context(), "spb", "Fixture", "25"); !errors.Is(err, studio.researchErr) || studio.calls["research"] != 2 {
+		t.Fatal(err, studio.calls)
+	}
+}
 
 func TestVerifiedCityFacts(t *testing.T) {
 	answer := `{"facts":[{"field":"architect","value":"Architect A","url":"https://example.org/confirmed","excerpt":"Hotel Example, 12 Main Street, originally designed by Architect A"},{"field":"years","value":"1900","url":"https://example.org/confirmed","excerpt":"Hotel Example, 12 Main Street, opened in 1900"},{"field":"style","value":"Gothic","url":"https://example.org/other","excerpt":"Hotel Example is Gothic"},{"field":"purpose","value":"School","url":"https://example.org/confirmed","excerpt":"Other Building is a School"}]}`

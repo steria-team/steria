@@ -19,6 +19,12 @@ type Point struct {
 // How far to look, in metres. Most houses have enough neighbours in the first circle.
 var radii = []float64{300, 1500, 8000, 50000}
 
+const metresPerDegree = 111195
+
+func latitudeBand(latitude float64) int {
+	return int(math.Floor(latitude * 100))
+}
+
 // Service buildings that nobody opens a card for, unless they have a known architect.
 var service = []string{"трансформат", "подстанц", "котельн", "гараж", "туалет"}
 
@@ -34,7 +40,7 @@ func (index *Index) Nearby(text string, near *Point, limit int) (House, []Neighb
 	}
 	neighbors := []Neighbor{}
 	origin, ok := center.point()
-	if !ok {
+	if !ok || limit <= 0 {
 		return center.house, neighbors, true
 	}
 	for _, radius := range radii {
@@ -61,19 +67,27 @@ func (index *Index) closestNamesake(item *entry, near Point) *entry {
 
 // around lists the houses within the radius, one entry for all letters of a house.
 func (index *Index) around(center *entry, origin Point, radius float64) []Neighbor {
-	found := map[string]*entry{}
-	for _, item := range index.entries {
-		point, ok := item.point()
-		if !ok || origin.distance(point) > radius || item.sameHouse(center) || item.service() {
-			continue
-		}
-		key := item.key()
-		if known := found[key]; known == nil || item.preferredTo(known) {
-			found[key] = item
+	found := map[string]int{}
+	span := radius / metresPerDegree
+	last := latitudeBand(origin.Lat + span)
+	for band := latitudeBand(origin.Lat - span); band <= last; band++ {
+		for _, position := range index.latitudeBands[band] {
+			item := index.entries[position]
+			point, _ := item.point()
+			if origin.distance(point) > radius || item.sameHouse(center) || item.service() {
+				continue
+			}
+			key := item.key()
+			previous, exists := found[key]
+			if !exists || item.preferredTo(index.entries[previous]) ||
+				(position < previous && !index.entries[previous].preferredTo(item)) {
+				found[key] = position
+			}
 		}
 	}
 	neighbors := make([]Neighbor, 0, len(found))
-	for _, item := range found {
+	for _, position := range found {
+		item := index.entries[position]
 		point, _ := item.point()
 		neighbors = append(neighbors, Neighbor{item.house, int(math.Round(origin.distance(point)))})
 	}
@@ -92,8 +106,7 @@ func (item *entry) point() (Point, bool) {
 
 // distance is in metres. The Earth is flat enough within one city.
 func (from Point) distance(to Point) float64 {
-	const degree = 111195
-	return degree * math.Hypot(to.Lat-from.Lat, (to.Lon-from.Lon)*math.Cos(from.Lat*math.Pi/180))
+	return metresPerDegree * math.Hypot(to.Lat-from.Lat, (to.Lon-from.Lon)*math.Cos(from.Lat*math.Pi/180))
 }
 
 func (item *entry) sameHouse(other *entry) bool {
