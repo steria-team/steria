@@ -33,7 +33,7 @@ func TestProblemsPersistence(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if err := s.recordProblems("abcd"+betaSuffix, []diagnostic{{"painting", category(context.DeadlineExceeded)}}, "failed"); err != nil {
+	if err := s.recordProblems("abcd"+betaSuffix, []diagnostic{{stage: "painting", category: category(context.DeadlineExceeded)}}, "failed"); err != nil {
 		t.Fatal(err)
 	}
 	if raw, err := os.ReadFile(s.problemsPath()); err != nil || strings.Contains(string(raw), "secret") || strings.Contains(string(raw), "TOKEN") {
@@ -105,15 +105,40 @@ func TestProblemsBoundsAndCategories(t *testing.T) {
 		err  error
 		want string
 	}{
-		{&statusError{code: 429, answer: "secret"}, "rate_limited"},
-		{&statusError{code: 401, answer: "secret"}, "provider_auth"},
-		{&statusError{code: 503, answer: "secret"}, "provider_unavailable"},
+		{&statusError{code: 429}, "rate_limited"},
+		{&statusError{code: 401}, "provider_auth"},
+		{&statusError{code: 503}, "provider_unavailable"},
 		{invalidAnswer{errors.New("private payload")}, "invalid_response"},
 		{ErrRefused, "refused"},
 		{context.Canceled, "cancelled"},
 	} {
 		if got := category(item.err); got != item.want {
 			t.Errorf("category %s != %s", got, item.want)
+		}
+	}
+}
+
+func TestProblemGroupsKeepSafeHTTPDetails(t *testing.T) {
+	s, err := NewService(t.TempDir(), Cities["spb"], nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"invalid_argument", "invalid_argument", "invalid_prompt"} {
+		d := diagnose("painting", &statusError{code: 400, providerCode: code, operation: "paint"})
+		if err := s.recordProblems("house", []diagnostic{d}, "failed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page := s.Problems(ProblemFilter{})
+	if page.Total != 2 {
+		t.Fatal(page)
+	}
+	for _, p := range page.Problems {
+		if p.HTTPStatus != 400 || p.Operation != "paint" || p.ProviderCode == "" {
+			t.Fatal(p)
+		}
+		if p.ProviderCode == "invalid_argument" && p.Count != 2 {
+			t.Fatal(p)
 		}
 	}
 }

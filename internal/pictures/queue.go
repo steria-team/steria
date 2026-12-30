@@ -30,6 +30,9 @@ type queue struct {
 	Edition string `json:"edition"`
 	// Tries has the houses that are being drawn and how often each was begun.
 	Tries map[string]int `json:"tries"`
+	// InFlight is durably written before any paid operation. A restart must
+	// not automatically replay an attempt whose completion is unknown.
+	InFlight map[string]Stage `json:"in_flight"`
 	// Orders are what each user has asked to draw, the newest first.
 	Orders map[string][]order `json:"orders"`
 }
@@ -70,6 +73,13 @@ func (service *Service) loadQueue() queue {
 	if known.Tries == nil {
 		known.Tries = map[string]int{}
 	}
+	if known.InFlight == nil {
+		known.InFlight = map[string]Stage{}
+		// Old queues did not distinguish waiting from already-started paid work.
+		for id := range known.Tries {
+			known.InFlight[id] = Queued
+		}
+	}
 	if known.Orders == nil {
 		known.Orders = map[string][]order{}
 	}
@@ -82,7 +92,7 @@ func (service *Service) saveQueue() error {
 	if err != nil {
 		return err
 	}
-	return write(service.queueFile(), data)
+	return writeDurable(service.queueFile(), data)
 }
 
 // put moves the house to the top of the list of the user.
@@ -189,11 +199,22 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 				if !ok {
 					category = "house_unavailable"
 				}
-				if problemErr := service.recordProblems(id, []diagnostic{{"queued", category}}, "failed"); problemErr != nil {
+				if problemErr := service.recordProblems(id, []diagnostic{{stage: "queued", category: category}}, "failed"); problemErr != nil {
 					log.Print("generation problems journal: could not write")
 				}
 			}
 			delete(service.queue.Tries, id)
+			delete(service.queue.InFlight, id)
+			continue
+		}
+		if stage, started := service.queue.InFlight[id]; started {
+			// Never replay paid work after a crash with an unknown outcome.
+			service.failed[id] = service.now()
+			if problemErr := service.recordProblems(id, []diagnostic{{stage: string(stage), category: "interrupted_unknown"}}, "failed"); problemErr != nil {
+				log.Print("generation problems journal: could not write")
+			}
+			delete(service.queue.Tries, id)
+			delete(service.queue.InFlight, id)
 			continue
 		}
 		known, err := service.recall(id)
@@ -216,6 +237,7 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 // done takes a finished drawing out of the queue.
 func (service *Service) done(id string) {
 	delete(service.queue.Tries, id)
+	delete(service.queue.InFlight, id)
 	if err := service.saveQueue(); err != nil {
 		log.Printf("queue of the drawings: %v", err)
 	}

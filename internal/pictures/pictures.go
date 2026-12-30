@@ -13,7 +13,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/steria-team/steria/internal/houses"
 )
@@ -443,8 +444,32 @@ func oneLine(text string) string {
 // paintPrompt describes the picture, in at most maxPrompt characters.
 func paintPrompt(city City, kind kind, scene string) string {
 	start, rest := kind.whole+" ", ". "+city.Look+" "+frame
-	scene = strings.TrimRight(phrases(scene, maxPrompt-utf8.RuneCountInString(start+rest)), " .")
-	return start + scene + rest
+	// Normalize invisible formatting before the first submission; do not
+	// rewrite content in response to a moderation decision.
+	scene = oneLine(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
+			return ' '
+		}
+		return r
+	}, scene))
+	if scene == "" {
+		return ""
+	}
+	budget := maxPrompt - len(utf16.Encode([]rune(start+rest)))
+	if budget <= 0 {
+		return ""
+	}
+	for budget > 0 {
+		body := strings.TrimRight(phrases(scene, budget), " .")
+		prompt := start + body + rest
+		if validImagePrompt(prompt) {
+			return prompt
+		}
+		// Preserve whole phrases where possible and enforce the conservative
+		// UTF-16 length as well as the documented character count.
+		budget -= max(1, len(utf16.Encode([]rune(prompt)))-maxPrompt)
+	}
+	return ""
 }
 
 // phrases cuts text after a whole phrase, if that keeps most of it: the painter

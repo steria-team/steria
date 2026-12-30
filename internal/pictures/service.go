@@ -46,7 +46,7 @@ const (
 	retryAfter = 10 * time.Minute
 	// A negative beta result can become stale as photos or a model change.
 	betaUnknownRetryAfter = 24 * time.Hour
-	drawTimeout           = 8 * time.Minute
+	drawTimeout           = 18 * time.Minute
 )
 
 // Service draws each house once and keeps the picture in a folder.
@@ -272,7 +272,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 		if service.started >= service.perDay {
 			return Picture{Status: Limited}, nil
 		}
-		if err := write(service.counter(), fmt.Appendf(nil, "%s %d\n", service.day, service.started+1)); err != nil {
+		if err := writeDurable(service.counter(), fmt.Appendf(nil, "%s %d\n", service.day, service.started+1)); err != nil {
 			return Picture{Status: Failed}, err
 		}
 		service.started++
@@ -351,8 +351,20 @@ func (service *Service) story(id string) (*Story, error) {
 func (service *Service) run(id string, house houses.House, known *record) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), drawTimeout)
-	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.CityID == "samui"}
-	drawn, err := service.draw(ctx, job, id, house, known)
+	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.CityID == "samui", retryQuota: true, currentStage: Queued}
+	// Persist the marker before any operation that may incur cost. If it
+	// cannot be made durable, do not start external work.
+	service.mutex.Lock()
+	service.queue.InFlight[id] = Queued
+	checkpointErr := service.saveQueue()
+	service.mutex.Unlock()
+	var drawn bool
+	err := checkpointErr
+	if err == nil {
+		drawn, err = service.draw(ctx, job, id, house, known)
+	} else {
+		job.terminalStage = "storage"
+	}
 	cancel()
 	<-service.slots
 	if err != nil {
@@ -370,7 +382,7 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	status := "recovered"
 	if err != nil {
 		status = "failed"
-		terminal := diagnostic{stage: string(lastStage), category: category(err)}
+		terminal := diagnose(string(lastStage), err)
 		if job.terminalStage != "" {
 			terminal.stage = job.terminalStage
 			if terminal.category == "other" && (terminal.stage == "image_decode" || terminal.stage == "storage") {
@@ -416,6 +428,13 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		service.mutex.Lock()
 		defer service.mutex.Unlock()
 		service.drawing[id] = stage
+		job.currentStage = stage
+		if _, ok := service.queue.InFlight[id]; ok {
+			service.queue.InFlight[id] = stage
+			if err := service.saveQueue(); err != nil {
+				log.Print("queue stage could not be saved")
+			}
+		}
 	}
 	if known == nil {
 		var facts Facts
@@ -464,10 +483,18 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		}
 		// One attempt only. Never rewrite or retry a model refusal.
 		painted, err = job.Paint(ctx, known.Prompt)
-	} else if job.licensedOnly {
-		painted, err = job.Paint(ctx, known.Prompt)
 	} else {
-		painted, err = service.paint(ctx, job, known, kindOf(house), stage)
+		if known.Facts.Scene != "" {
+			known.Prompt = paintPrompt(city, kindOf(house), known.Facts.Scene)
+		}
+		if !validImagePrompt(known.Prompt) {
+			return false, errInvalidPrompt
+		}
+		if job.licensedOnly {
+			painted, err = job.Paint(ctx, known.Prompt)
+		} else {
+			painted, err = service.paint(ctx, job, known, kindOf(house), stage)
+		}
 	}
 	if err != nil {
 		return false, err

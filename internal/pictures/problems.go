@@ -21,15 +21,18 @@ const problemRetention = 90 * 24 * time.Hour
 // Problem groups repeated occurrences by house, algorithm revision, stage,
 // category and outcome; its fields never contain provider payloads or prompts.
 type Problem struct {
-	HouseID   string    `json:"house_id"`
-	Algorithm string    `json:"algorithm"`
-	Edition   string    `json:"edition"`
-	Stage     string    `json:"stage"`
-	Category  string    `json:"category"`
-	Status    string    `json:"status"`
-	FirstAt   time.Time `json:"first_at"`
-	LastAt    time.Time `json:"last_at"`
-	Count     int       `json:"count"`
+	HouseID      string    `json:"house_id"`
+	Algorithm    string    `json:"algorithm"`
+	Edition      string    `json:"edition"`
+	Stage        string    `json:"stage"`
+	Category     string    `json:"category"`
+	Status       string    `json:"status"`
+	FirstAt      time.Time `json:"first_at"`
+	LastAt       time.Time `json:"last_at"`
+	Count        int       `json:"count"`
+	HTTPStatus   int       `json:"http_status,omitempty"`
+	ProviderCode string    `json:"provider_code,omitempty"`
+	Operation    string    `json:"operation,omitempty"`
 }
 
 type ProblemFilter struct {
@@ -44,7 +47,20 @@ type ProblemPage struct {
 	NextOffset *int      `json:"next_offset,omitempty"`
 }
 
-type diagnostic struct{ stage, category string }
+type diagnostic struct {
+	stage, category         string
+	httpStatus              int
+	providerCode, operation string
+}
+
+func diagnose(stage string, err error) diagnostic {
+	d := diagnostic{stage: stage, category: category(err)}
+	var status *statusError
+	if errors.As(err, &status) {
+		d.httpStatus, d.providerCode, d.operation = status.code, status.providerCode, status.operation
+	}
+	return d
+}
 
 func category(err error) string {
 	if err == nil {
@@ -85,16 +101,23 @@ func category(err error) string {
 		return "cancelled"
 	}
 	var status *statusError
-	if errors.As(err, &status) {
+	if errors.As(err, &status) && status.providerCode == "response_read_error" {
+		return "network"
+	}
+	if errors.As(err, &status) && status.code != 0 {
 		switch {
 		case status.contentFiltered():
 			return "refused"
-		case status.code == 408:
+		case status.code == 408 || status.code == 504 || status.providerCode == "deadline_exceeded":
 			return "timeout"
 		case status.code == 401 || status.code == 403:
 			return "provider_auth"
-		case status.code == 429:
+		case status.code == 429 || status.providerCode == "resource_exhausted" || status.providerCode == "rate_limit_exceeded" || status.providerCode == "insufficient_quota":
 			return "rate_limited"
+		case status.providerCode == "invalid_prompt":
+			return "invalid_prompt"
+		case strings.HasPrefix(status.providerCode, "invalid_image") || status.providerCode == "image_too_large" || status.providerCode == "image_too_small" || status.providerCode == "image_parse_error" || status.providerCode == "image_file_too_large" || status.providerCode == "unsupported_image_media_type" || status.providerCode == "empty_image_file" || status.providerCode == "failed_to_download_image" || status.providerCode == "image_file_not_found":
+			return "invalid_image_input"
 		case status.code >= 500:
 			return "provider_unavailable"
 		default:
@@ -122,7 +145,7 @@ func category(err error) string {
 // noteDiagnostic accepts only stages derived from our own call sites.
 // Text from providers is deliberately not retained.
 func noteDiagnostic(what string, err error) diagnostic {
-	result := diagnostic{category: category(err)}
+	result := diagnose("", err)
 	switch {
 	case what == "поиск фото" || what == "бета: поиск фото":
 		result.stage = "searching"
@@ -184,13 +207,13 @@ func (service *Service) recordProblems(id string, diagnostics []diagnostic, stat
 	houseID := strings.TrimSuffix(id, betaSuffix)
 	for _, item := range diagnostics {
 		pos := slices.IndexFunc(data, func(p Problem) bool {
-			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status
+			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status && p.HTTPStatus == item.httpStatus && p.ProviderCode == item.providerCode && p.Operation == item.operation
 		})
 		if pos >= 0 {
 			data[pos].Count++
 			data[pos].LastAt = now
 		} else {
-			data = append(data, Problem{HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, FirstAt: now, LastAt: now, Count: 1})
+			data = append(data, Problem{HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, HTTPStatus: item.httpStatus, ProviderCode: item.providerCode, Operation: item.operation, FirstAt: now, LastAt: now, Count: 1})
 		}
 	}
 	data = trimProblems(data, now)
@@ -228,7 +251,13 @@ func (service *Service) Problems(filter ProblemFilter) ProblemPage {
 
 // writeProblems makes the new journal durable before atomically replacing the old snapshot.
 func (service *Service) writeProblems(raw []byte) error {
-	tmp, err := os.CreateTemp(service.dir, ".problems-*")
+	return writeDurable(service.problemsPath(), raw)
+}
+
+// writeDurable creates a private, fsynced snapshot and atomically replaces the file.
+func writeDurable(path string, raw []byte) error {
+	directory := filepath.Dir(path)
+	tmp, err := os.CreateTemp(directory, ".snapshot-*")
 	if err != nil {
 		return err
 	}
@@ -244,10 +273,10 @@ func (service *Service) writeProblems(raw []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp.Name(), service.problemsPath()); err != nil {
+	if err := os.Rename(tmp.Name(), path); err != nil {
 		return err
 	}
-	dir, err := os.Open(service.dir)
+	dir, err := os.Open(directory)
 	if err != nil {
 		return err
 	}

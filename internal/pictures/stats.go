@@ -147,6 +147,9 @@ type job struct {
 	terminalStage string
 	safeNotes     bool
 	licensedOnly  bool
+	retryQuota    bool
+	retried       bool
+	currentStage  Stage
 }
 
 func (job *job) note(what string, err error) {
@@ -167,35 +170,71 @@ func (job *job) pay(cost float64, err error) {
 	}
 }
 
+// A returned 429 with an explicit quota code and a short Retry-After
+// is a rejected request, not an unknown completion. Retry at most once per
+// drawing job, never on timeouts, moderation, 400, 5xx or connection errors.
+func retryRejected[T any](ctx context.Context, job *job, call func() (T, error)) (T, error) {
+	result, err := call()
+	var status *statusError
+	if !job.retryQuota || job.retried || !errors.As(err, &status) || status.code != 429 ||
+		(status.providerCode != "resource_exhausted" && status.providerCode != "rate_limit_exceeded") ||
+		status.retryAfter <= 0 || status.retryAfter > 15*time.Second {
+		return result, err
+	}
+	job.retried = true
+	// Do not schedule a retry that cannot begin before the job expires.
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= status.retryAfter {
+		return result, err
+	}
+	if ctx.Err() != nil {
+		return result, err
+	}
+	job.diagnostics = append(job.diagnostics, diagnose(string(job.currentStage), err))
+	timer := time.NewTimer(status.retryAfter)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		return call()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	}
+}
+
 func (job *job) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
 	if job.licensedOnly {
 		return nil, nil
 	}
-	found, err := job.Studio.FindPhotos(ctx, query)
+	found, err := retryRejected(ctx, job, func() ([]WebPhoto, error) { return job.Studio.FindPhotos(ctx, query) })
 	job.pay(findCost, err)
 	return found, err
 }
-
 func (job *job) Study(ctx context.Context, prompt string, photos [][]byte) (string, error) {
-	answer, err := job.Studio.Study(ctx, prompt, photos)
+	answer, err := retryRejected(ctx, job, func() (string, error) { return job.Studio.Study(ctx, prompt, photos) })
 	job.pay(studyCost, err)
 	return answer, err
 }
-
 func (job *job) Research(ctx context.Context, prompt string) (string, []string, error) {
-	answer, sources, err := job.Studio.Research(ctx, prompt)
+	type result struct {
+		answer  string
+		sources []string
+	}
+	reply, err := retryRejected(ctx, job, func() (result, error) {
+		answer, sources, err := job.Studio.Research(ctx, prompt)
+		return result{answer, sources}, err
+	})
 	job.pay(researchCost, err)
-	return answer, sources, err
+	return reply.answer, reply.sources, err
 }
-
 func (job *job) Review(ctx context.Context, prompt string) (string, error) {
-	answer, err := job.Studio.Review(ctx, prompt)
+	answer, err := retryRejected(ctx, job, func() (string, error) { return job.Studio.Review(ctx, prompt) })
 	job.pay(reviewCost, err)
 	return answer, err
 }
-
 func (job *job) Paint(ctx context.Context, prompt string) ([]byte, error) {
-	picture, err := job.Studio.Paint(ctx, prompt)
+	picture, err := retryRejected(ctx, job, func() ([]byte, error) { return job.Studio.Paint(ctx, prompt) })
 	job.pay(paintCost, err)
 	return picture, err
 }
