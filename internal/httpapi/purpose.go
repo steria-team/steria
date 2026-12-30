@@ -74,6 +74,9 @@ func startPurpose(index *houses.Index, purposes Purposes, visitors *auth.Service
 				}
 				owner = visitors.Owner(token)
 			}
+			if !explicitPaidAdmission(writer, request) {
+				return
+			}
 			var err error
 			if found, status, err = purposes.Start(house, owner); err != nil {
 				log.Printf("purpose of %s: %v", house.Address, err)

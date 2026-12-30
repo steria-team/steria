@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -69,14 +70,15 @@ type Service struct {
 	slots                        chan struct{}
 	now                          func() time.Time
 
-	mutex    sync.Mutex
-	drawing  map[string]Stage
-	failed   map[string]time.Time
-	day      string
-	started  int
-	ledger   ledger
-	problems []Problem
-	queue    queue
+	mutex          sync.Mutex
+	drawing        map[string]Stage
+	pausedOrdinary map[string]bool // previously accepted queue, held only during experiment; guarded by mutex
+	failed         map[string]time.Time
+	day            string
+	started        int
+	ledger         ledger
+	problems       []Problem
+	queue          queue
 }
 
 // record is kept next to the picture and tells what it is based on.
@@ -213,6 +215,9 @@ func (service *Service) look(id string) (Picture, *record, error) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return Picture{Status: Failed}, nil, err
 	}
+	if service.pausedOrdinary[id] {
+		return Picture{Status: Drawing, Stage: Queued}, nil, nil
+	}
 	known, err := service.recall(id)
 	if err != nil {
 		return Picture{Status: Failed}, nil, err
@@ -300,6 +305,9 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 	picture, known, err := service.look(id)
 	if err != nil || picture.Status != Absent {
 		return picture, err
+	}
+	if citymap.OrdinaryPaidPaused(service.now()) {
+		return Picture{Status: Limited}, nil
 	}
 	// A previous failed paint may have cached beta evidence without geometry.
 	// Only an explicit beta start can refresh that incomplete record. Ready

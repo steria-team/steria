@@ -124,9 +124,19 @@ func approximateHandler(index houseByID, illustrator Illustrator, purposes Purpo
 			}
 			p, err := a.LookApproximate(h)
 			if err == nil && p.Status == pictures.Drawing {
-				p, err = a.StartApproximate(h, user, visitors.Owner(token))
+				// Following an existing queue entry is a distinct read-only
+				// operation. Never call Start after Look reported Drawing:
+				// completion/reset could race between those calls.
+				if follower, ok := a.(interface {
+					FollowApproximate(houses.House, string) error
+				}); ok {
+					err = follower.FollowApproximate(h, user)
+				}
 			}
 			if err == nil && p.Status == pictures.Absent {
+				if !explicitPaidAdmission(w, r) {
+					return
+				}
 				owner := visitors.Owner(token)
 				if !owner && !visitors.Allowed(user) {
 					writeJSON(w, 429, map[string]any{"message": map[string]string{"Error": "No more pictures for you today"}, "limit": "visitor"})

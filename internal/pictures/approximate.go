@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -203,6 +204,9 @@ func (s *Service) startApproximate(h houses.House, user string, owner, night boo
 		}
 		return p, err
 	}
+	if !night && citymap.OrdinaryPaidPaused(s.now()) {
+		return Picture{Status: Limited}, nil
+	}
 	known, _ := approximatePlan(h)
 	if known == nil {
 		return Picture{Status: Unknown}, nil
@@ -254,6 +258,23 @@ func (s *Service) startApproximate(h houses.House, user string, owner, night boo
 	}
 	go s.run(id, h, known)
 	return Picture{Status: Drawing, Stage: Queued}, nil
+}
+
+// FollowApproximate registers interest only while an already accepted job
+// is present. It cannot start work if the queue completed between HTTP Look
+// and this method, and requires no paid intent marker.
+func (s *Service) FollowApproximate(h houses.House, user string) error {
+	if user == "" || !s.ApproximateEnabled() {
+		return nil
+	}
+	id := h.ID() + approximateSuffix
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if _, active := s.drawing[id]; !active && !s.pausedOrdinary[id] {
+		return nil
+	}
+	s.putApproximate(user, h)
+	return s.saveQueue()
 }
 
 func (s *Service) StoryApproximate(h houses.House) (*Story, error) {
@@ -316,6 +337,11 @@ func (s *Service) resumeApproximate(id string, tries int) {
 		delete(s.queue.InFlight, id)
 		return
 	}
+	if citymap.OrdinaryPaidPaused(s.now()) {
+		s.pauseOrdinary(id)
+		return
+	}
+	delete(s.pausedOrdinary, id)
 	s.queue.Tries[id]++
 	s.drawing[id] = Queued
 	go s.run(id, houses.House{Address: known.Address}, known)

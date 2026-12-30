@@ -223,14 +223,6 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 // StartYandexPhoto is an explicit paid-discovery opt-in; ordinary manual
 // and automatic photo search never authorize this separate pilot.
 func (m *Map) StartYandexPhoto(city, id, user string, owner bool) (Detail, int, error) {
-	if owner && nightConfigured() {
-		d, ok := m.Detail(city, id)
-		if !ok {
-			return d, 404, nil
-		}
-		d.PhotoReason = "night_explicit_required"
-		return d, 403, nil
-	}
 	return m.startPhoto(city, id, user, owner, false, true)
 }
 
@@ -263,16 +255,25 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 			return d, 429, nil
 		}
 	}
-	if yandex && (!owner || d.YandexPhotoSearchAvailable == nil || !*d.YandexPhotoSearchAvailable) {
-		d.PhotoReason = "yandex_photo_pilot_unavailable"
-		return d, 403, nil
-	}
 	if d.PhotoStatus == "ready" || d.PhotoStatus == "searching" {
 		if d.PhotoStatus == "searching" {
 			return d, 202, nil
 		}
 		return d, 200, nil
 	}
+	if yandex && !owner {
+		d.PhotoReason = "yandex_photo_pilot_unavailable"
+		return d, 403, nil
+	}
+	if yandex && OrdinaryPaidPaused(m.research.now()) {
+		d.PhotoReason = "night_experiment_active"
+		return d, 429, nil
+	}
+	if yandex && (d.YandexPhotoSearchAvailable == nil || !*d.YandexPhotoSearchAvailable) {
+		d.PhotoReason = "yandex_photo_pilot_unavailable"
+		return d, 403, nil
+	}
+
 	if automatic && (!autoPhotoEnabled() || d.AutoPhotoAvailable == nil || !*d.AutoPhotoAvailable) {
 		return d, 200, nil
 	}
@@ -303,6 +304,11 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 		return d, 202, nil
 	}
 	now := r.now().UTC()
+	if yandex && OrdinaryPaidPaused(now) {
+		r.mu.Unlock()
+		d.PhotoReason = "night_experiment_active"
+		return d, 429, nil
+	}
 	if automatic {
 		// No auto revalidation/retry, even after a stale fingerprint or cooldown.
 		old := r.db.Records[key(city, id)]

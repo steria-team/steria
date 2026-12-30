@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -199,6 +200,9 @@ func (service *Service) orderStatus(id string) (Status, Stage, error) {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return Failed, "", err
 	}
+	if service.pausedOrdinary[id] {
+		return Drawing, Queued, nil
+	}
 	if known, err := service.recall(id); err != nil {
 		return Failed, "", err
 	} else if known != nil && known.Facts.Confidence == None {
@@ -210,10 +214,20 @@ func (service *Service) orderStatus(id string) (Status, Stage, error) {
 // Resume goes on with the drawings that the last run of the server has not
 // finished. They do not count again, and what was found out about a house is
 // not paid for twice.
+// pauseOrdinary retains an accepted, not-yet-started queued job as queued,
+// and never changes its persisted tries or in-flight markers.
+func (service *Service) pauseOrdinary(id string) {
+	if service.pausedOrdinary == nil {
+		service.pausedOrdinary = map[string]bool{}
+	}
+	service.pausedOrdinary[id] = true
+}
+
 func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	for id, tries := range service.queue.Tries {
+		delete(service.pausedOrdinary, id)
 		if strings.HasSuffix(id, geometryCanarySuffix) {
 			if _, active := service.drawing[id]; !active {
 				service.abandonCanary(id)
@@ -263,6 +277,10 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 			delete(service.queue.InFlight, id)
 			continue
 		}
+		if citymap.OrdinaryPaidPaused(service.now()) {
+			service.pauseOrdinary(id)
+			continue
+		}
 		known, err := service.recall(id)
 		if service.betaUnknownExpired(id, known) {
 			known = nil
@@ -284,6 +302,7 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 func (service *Service) done(id string) {
 	delete(service.queue.Tries, id)
 	delete(service.queue.InFlight, id)
+	delete(service.pausedOrdinary, id)
 	if err := service.saveQueue(); err != nil {
 		log.Printf("queue of the drawings: %v", err)
 	}

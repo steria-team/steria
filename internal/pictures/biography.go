@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -142,6 +143,9 @@ func (biographer *Biographer) Start(name string, works []houses.House, unlimited
 	known, status, err := biographer.look(name, works)
 	if err != nil || status != Absent {
 		return known, status, err
+	}
+	if citymap.OrdinaryPaidPaused(biographer.drawings.now()) {
+		return nil, Limited, nil
 	}
 	if !unlimited {
 		if allowed, err := biographer.quota.take(biographer.drawings.today()); err != nil {

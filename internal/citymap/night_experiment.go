@@ -14,6 +14,14 @@ var nightDeadline = time.Date(2026, 12, 30, 21, 10, 0, 0, time.UTC)
 
 func NightExperimentDeadline() time.Time { return nightDeadline }
 
+// OrdinaryPaidPaused prevents a new, unaccounted paid job from bypassing the
+// exclusive, explicitly budgeted experiment window. It does not depend on
+// the ledger being readable or on its stop state; cached/free work remains
+// available and ordinary paid admission resumes at the unchanged deadline.
+func OrdinaryPaidPaused(now time.Time) bool {
+	return nightConfigured() && now.UTC().Before(nightDeadline)
+}
+
 const nightSearchLimit = 480000
 const nightDrawingLimit = 120000
 const nightTextReserve = 4000

@@ -115,6 +115,9 @@ func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.
 				writeError(writer, http.StatusUnauthorized, "Sign in to draw the house")
 				return
 			}
+			if !explicitPaidAdmission(writer, request) {
+				return
+			}
 			owner := visitors.Owner(token)
 			if !owner && !visitors.Allowed(user) {
 				writeJSON(writer, http.StatusTooManyRequests, map[string]any{

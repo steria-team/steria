@@ -752,14 +752,6 @@ func (m *Map) StartAlgorithm(ctx context.Context, city, id, user string, owner b
 	return m.StartAlgorithmAccuracy(ctx, city, id, user, owner, algorithm, "")
 }
 func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, owner bool, algorithm, accuracy string) (Detail, int, error) {
-	if owner && nightConfigured() && algorithm == "managed" {
-		d, ok := m.Detail(city, id)
-		if !ok {
-			return d, 404, nil
-		}
-		d.Reason = "night_explicit_required"
-		return d, 403, nil
-	}
 	if city == "msk" {
 		return m.startMoscowResearch(city, id, user, owner, algorithm, accuracy)
 	}
@@ -904,6 +896,12 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 			d, _ = responseDetail(city, id)
 			return d, 200, nil
 		}
+	}
+	if !photoOnly && OrdinaryPaidPaused(now) {
+		r.mu.Unlock()
+		d, _ = responseDetail(city, id)
+		d.Reason = "night_experiment_active"
+		return d, 429, nil
 	}
 	pilotKey := key(city, id)
 	if managed && !photoOnly {

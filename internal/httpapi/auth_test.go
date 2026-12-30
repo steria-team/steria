@@ -76,6 +76,7 @@ func TestSignInToDraw(test *testing.T) {
 	}
 	draw := func(session string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", target, nil)
+		req.Header.Set(paidIntentHeader, explicitPaidIntent)
 		if session != "" {
 			req.Header.Set("Authorization", "Bearer "+session)
 		}

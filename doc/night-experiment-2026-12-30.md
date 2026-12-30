@@ -57,3 +57,30 @@ night ledger includes current batch and per-item outcomes. Ordinary owner
 direct night actions are blocked while batch runs.
 
 Explicit owner approximation uses existing illustration URL with night=1; ordinary explicit owner approximation is also budget-gated during the active window, but ordinary explicit mode resumes after expiration. The explicit night route refuses even if a cached result exists. No geometry launch through the existing classic/beta pair.
+
+
+## Admission isolation in 0.21.3
+
+During the configured active window, not only the owner experiment but every
+new ordinary paid admission is isolated: legacy purpose/biography, classic,
+beta, approximate illustration, ordinary city purpose/text, and old Moscow
+managed/paid photo discovery return no new job or quota reservation. The
+HTTP denial is 429 with `reason: night_experiment_active` (city details use
+the existing reason fields). A new ordinary classic/beta/approximate drawing or legacy purpose/biography also requires
+`X-Steria-Intent: explicit-search` after existing authentication, including
+outside the window; omitted/other marker returns 428
+`explicit_intent_required`. Cached, in-flight and failed status reads,
+ordinary free Commons/photo backfill, and authorized explicit night routes
+retain their existing behavior. The stopped ledger does not disable the
+guard, and is never reset by this change. No new paid worker is admitted.
+
+Safe previously accepted ordinary queued work whose provider operation has
+not started remains in the durable queue with unchanged tries and queued
+status during the window and until normal future recovery. At cutoff new
+explicit ordinary requests may be admitted again; the release schedules no
+paid timer or wake at cutoff. A later normal restart may resume only the
+previously accepted safe unstarted jobs; the existing in-flight/unknown/night
+reconciliation never replays.
+No automatic retry of the experiment and no new authorization or budget.
+This is an admission/recovery safeguard, not proof that previously accepted
+work did or did not bill; verified locally with fake clock and fake Studio.

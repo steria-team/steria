@@ -246,6 +246,12 @@ func (m *Map) startMoscowResearch(city, id, user string, owner bool, algorithm, 
 		d.Reason = "moscow_pilot_already_used"
 		return d, 200, nil
 	}
+	if OrdinaryPaidPaused(r.now()) {
+		r.mu.Unlock()
+		d, _ = m.Detail(city, id)
+		d.Reason = "night_experiment_active"
+		return d, 429, nil
+	}
 	if len(r.db.MoscowReservations) >= r.moscowLimit || r.moscowReservedMilliRub()+moscowFactReserveMilliRub > moscowTotalReserveMilliRub {
 		r.mu.Unlock()
 		d.Reason = "moscow_pilot_limit"

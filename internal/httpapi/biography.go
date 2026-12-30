@@ -54,6 +54,9 @@ func biography(index *houses.Index, biographer Biographer, visitors *auth.Servic
 				}
 				owner = visitors.Owner(token)
 			}
+			if !explicitPaidAdmission(writer, request) {
+				return
+			}
 			found, status, err = biographer.Start(name, works, owner)
 		}
 		if err != nil {

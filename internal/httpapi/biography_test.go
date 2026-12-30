@@ -52,7 +52,7 @@ func TestBiography(test *testing.T) {
 	if response := request(New(index, nil, fake, nil, "", visitors), "POST", target, ""); response.Code != 401 || fake.started != 0 {
 		test.Errorf("without a sign-in: got %d, %d started", response.Code, fake.started)
 	}
-	if response := request(open, "POST", target, ""); response.Code != 202 || fake.started != 1 {
+	if response := paidIntentRequest(open, "POST", target, "", explicitPaidIntent); response.Code != 202 || fake.started != 1 {
 		test.Errorf("got %d, %d started", response.Code, fake.started)
 	}
 	other := "/v1/architect/biography?name=" + url.QueryEscape("Никто Н. Н.")
@@ -84,7 +84,7 @@ func TestBiographyWithOneWork(test *testing.T) {
 	if response := request(open, "GET", target, ""); response.Code != 204 || fake.started != 0 {
 		test.Fatalf("GET: got %d, %d started", response.Code, fake.started)
 	}
-	if response := request(open, "POST", target, ""); response.Code != 202 || fake.started != 1 {
+	if response := paidIntentRequest(open, "POST", target, "", explicitPaidIntent); response.Code != 202 || fake.started != 1 {
 		test.Fatalf("POST: got %d, %d started", response.Code, fake.started)
 	}
 	fake.now = pictures.Ready
