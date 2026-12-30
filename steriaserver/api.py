@@ -35,7 +35,7 @@ class HouseResource(Resource):
         args: Dict[str, str] = parser.parse_args()
         address: str = args['address']
         try:
-            data: HouseData = HouseData.from_carto(address)
+            data: HouseData = HouseData.from_address(address)
         except Exception:
             msg: str = f'Could not get information at this address: {address}'
             abort(

@@ -3,7 +3,7 @@
 
 Steria - это приложение позволяющее получить информацию о 
  историческом здании или сооружении в Санкт-Петербурге. 
- Информация о зданиях берется с сайта [carto](https://nslavin.carto.com/tables/how_old_is_this_house_1005/public/map).
+Информация о зданиях берется из локальной базы [steriaserver/dataset](../steriaserver/dataset/README.md), полученной из набора [How old is this house](https://kontikimaps.ru/how-old/cities250/datasets/) (лицензия ODbL).
  
 ## Компоненты
 

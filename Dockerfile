@@ -14,12 +14,12 @@ COPY steriaserver steriaserver
 
 COPY steria.py .
 
-ENV FLASK_APP api.py
+ENV FLASK_APP steria.py
 
 RUN chown -R steria:steria ./
 
 USER steria
 
 #EXPOSE 5000
-ENTRYPOINT ["python"]
-CMD ["steria.py"]
+CMD exec gunicorn --preload --workers 1 --threads 4 \
+    --bind 0.0.0.0:${PORT:-5000} steria:app
