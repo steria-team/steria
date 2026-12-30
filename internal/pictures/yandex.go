@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -35,13 +37,16 @@ type Yandex struct {
 	Folder string
 	Key    string
 
-	url       string
-	searchURL string
-	client    *http.Client
+	url         string
+	searchURL   string
+	client      *http.Client
+	textSlots   chan struct{}
+	imageSlots  chan struct{}
+	searchSlots chan struct{}
 }
 
 func NewYandex(folder, key string) *Yandex {
-	return &Yandex{Folder: folder, Key: key, url: yandexURL, searchURL: yandexSearchURL, client: &http.Client{Timeout: 5 * time.Minute}}
+	return &Yandex{Folder: folder, Key: key, url: yandexURL, searchURL: yandexSearchURL, client: &http.Client{Timeout: 5 * time.Minute}, textSlots: make(chan struct{}, 2), imageSlots: make(chan struct{}, 1), searchSlots: make(chan struct{}, 2)}
 }
 
 func (yandex *Yandex) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
@@ -132,22 +137,22 @@ func (yandex *Yandex) chat(ctx context.Context, model string, content any) (stri
 		return "", err
 	}
 	if len(reply.Choices) == 0 {
-		return "", errProviderEmpty
+		return "", responseIssue("chat", "empty_answer", errProviderEmpty)
 	}
 	choice := reply.Choices[0]
 	if strings.TrimSpace(choice.Message.Refusal) != "" || choice.FinishReason == "content_filter" {
-		return "", errProviderFiltered
+		return "", responseIssue("chat", "content_filter", errProviderFiltered)
 	}
 	switch choice.FinishReason {
 	case "length":
-		return "", errProviderTruncated
+		return "", responseIssue("chat", "length", errProviderTruncated)
 	case "", "stop":
 		// The older compatible API occasionally omitted finish_reason.
 	default:
-		return "", errProviderUnexpectedFinish
+		return "", responseIssue("chat", "unexpected_finish", errProviderUnexpectedFinish)
 	}
 	if strings.TrimSpace(choice.Message.Content) == "" {
-		return "", errProviderEmpty
+		return "", responseIssue("chat", "empty_answer", errProviderEmpty)
 	}
 	return choice.Message.Content, nil
 }
@@ -158,8 +163,9 @@ func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []st
 		"tools": []map[string]string{{"type": "web_search"}},
 	}
 	var reply struct {
-		Status string
-		Output []struct {
+		Status            string
+		IncompleteDetails struct{ Reason string } `json:"incomplete_details"`
+		Output            []struct {
 			Type    string
 			Content []struct {
 				Type, Text  string
@@ -171,7 +177,14 @@ func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []st
 		return "", nil, err
 	}
 	if reply.Status != "completed" {
-		return "", nil, fmt.Errorf("%s: the answer is %q", yandexTextModel, reply.Status)
+		switch reply.IncompleteDetails.Reason {
+		case "content_filter":
+			return "", nil, responseIssue("research", "content_filter", errProviderFiltered)
+		case "max_output_tokens":
+			return "", nil, responseIssue("research", "length", errProviderTruncated)
+		default:
+			return "", nil, responseIssue("research", "unexpected_finish", errProviderUnexpectedFinish)
+		}
 	}
 	var answer strings.Builder
 	var sources []string
@@ -193,6 +206,9 @@ func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []st
 			}
 		}
 	}
+	if strings.TrimSpace(answer.String()) == "" {
+		return "", nil, responseIssue("research", "empty_answer", errProviderEmpty)
+	}
 	return answer.String(), sources, nil
 }
 
@@ -200,6 +216,7 @@ func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []st
 // check is conservative for astral characters in compatible clients.
 func validImagePrompt(prompt string) bool {
 	return strings.TrimSpace(prompt) != "" && utf8.ValidString(prompt) &&
+		!strings.ContainsFunc(prompt, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) &&
 		utf8.RuneCountInString(prompt) <= maxPrompt &&
 		len(utf16.Encode([]rune(prompt))) <= maxPrompt
 }
@@ -221,45 +238,131 @@ func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) 
 		// well as moderation. Never treat every 400 as a content refusal.
 		var status *statusError
 		if errors.As(err, &status) && status.code == http.StatusBadRequest && status.contentFiltered() {
-			return nil, errProviderFiltered
+			return nil, fmt.Errorf("%w: %w", errProviderFiltered, err)
 		}
 		return nil, err
 	}
 	if len(reply.Data) == 0 || reply.Data[0].Base64 == "" {
-		return nil, errProviderEmpty
+		return nil, responseIssue("paint", "empty_answer", errProviderEmpty)
 	}
 	return base64.StdEncoding.DecodeString(reply.Data[0].Base64)
 }
 
-// statusError is an answer that is not OK.
+// statusError retains only safe, machine-readable metadata. The raw provider
+// response and request URL are not retained, logged or exposed.
 type statusError struct {
-	address string
-	code    int
-	answer  string
+	code         int
+	providerCode string
+	operation    string
+	retryAfter   time.Duration
 }
 
-// Inspect only documented, allowlisted structured codes; never guess by
-// substring matching arbitrary message text or expose the provider payload.
+func responseIssue(operation, code string, cause error) error {
+	return fmt.Errorf("%w: %w", cause, &statusError{code: http.StatusOK, operation: operation, providerCode: code})
+}
 func (err *statusError) contentFiltered() bool {
-	var reply struct {
-		Error struct{ Code string } `json:"error"`
-	}
-	if json.Unmarshal([]byte(err.answer), &reply) != nil {
-		return false
-	}
-	switch reply.Error.Code {
+	switch err.providerCode {
 	case "content_filter", "image_content_policy_violation", "content_policy_violation":
 		return true
-	default:
-		return false
 	}
+	return false
+}
+func (err *statusError) Error() string {
+	if err.code == 0 {
+		return "provider " + err.operation
+	}
+	return fmt.Sprintf("provider %s: HTTP %d %s (%s)", err.operation, err.code, http.StatusText(err.code), err.providerCode)
 }
 
-func (err *statusError) Error() string {
-	return fmt.Sprintf("%s: %d %s: %.500s", err.address, err.code, http.StatusText(err.code), err.answer)
+// Yandex publishes gRPC/REST codes and also returns OpenAI-compatible error
+// envelopes. Accept only a fixed vocabulary from these structured fields;
+// never infer from or preserve free-form error.message.
+func safeProviderCode(raw []byte) string {
+	var envelope struct {
+		Code   json.RawMessage
+		Status string
+		Error  struct {
+			Code         json.RawMessage
+			Status, Type string
+		}
+	}
+	if json.Unmarshal(raw, &envelope) != nil {
+		return ""
+	}
+	decode := func(value json.RawMessage) string {
+		var name string
+		if json.Unmarshal(value, &name) == nil {
+			return strings.ToLower(name)
+		}
+		var number int
+		if json.Unmarshal(value, &number) == nil {
+			return map[int]string{1: "cancelled", 2: "unknown", 3: "invalid_argument", 4: "deadline_exceeded", 5: "not_found", 6: "already_exists", 7: "permission_denied", 8: "resource_exhausted", 9: "failed_precondition", 10: "aborted", 11: "out_of_range", 12: "unimplemented", 13: "internal", 14: "unavailable", 15: "data_loss", 16: "unauthenticated"}[number]
+		}
+		return ""
+	}
+	values := []string{decode(envelope.Error.Code), strings.ToLower(envelope.Error.Status), strings.ToLower(envelope.Error.Type), decode(envelope.Code), strings.ToLower(envelope.Status)}
+	// Moderation takes priority even if another structured code is present.
+	for _, code := range values {
+		switch code {
+		case "content_filter", "image_content_policy_violation", "content_policy_violation":
+			return code
+		}
+	}
+	for _, code := range values {
+		switch code {
+		case "cancelled", "unknown", "invalid_argument", "deadline_exceeded", "not_found", "already_exists", "permission_denied", "resource_exhausted", "failed_precondition", "aborted", "out_of_range", "unimplemented", "internal", "unavailable", "data_loss", "unauthenticated",
+			"rate_limit_exceeded", "invalid_request_error", "invalid_prompt", "invalid_image", "invalid_image_format", "invalid_base64_image", "invalid_image_url", "image_too_large", "image_too_small", "image_parse_error", "image_file_too_large", "unsupported_image_media_type", "empty_image_file", "failed_to_download_image", "image_file_not_found", "insufficient_quota", "server_error":
+			return code
+		}
+	}
+	return ""
+}
+func safeRetryAfter(raw string, now time.Time) time.Duration {
+	if seconds, err := strconv.Atoi(raw); err == nil {
+		if seconds >= 1 && seconds <= 15 {
+			return time.Duration(seconds) * time.Second
+		}
+		return 0
+	}
+	if at, err := http.ParseTime(raw); err == nil {
+		wait := at.Sub(now)
+		if wait > 0 && wait <= 15*time.Second {
+			return max(wait, time.Second)
+		}
+	}
+	return 0
+}
+func providerOperation(address string) string {
+	switch {
+	case strings.HasSuffix(address, "/images/generations"):
+		return "paint"
+	case strings.HasSuffix(address, "/chat/completions"):
+		return "chat"
+	case strings.HasSuffix(address, "/responses"):
+		return "research"
+	case strings.HasSuffix(address, "/image/search"):
+		return "photo_search"
+	}
+	return "unknown"
 }
 
 func (yandex *Yandex) post(ctx context.Context, address string, body, reply any) error {
+	operation := providerOperation(address)
+	slots := yandex.textSlots
+	switch operation {
+	case "paint":
+		slots = yandex.imageSlots
+	case "photo_search":
+		slots = yandex.searchSlots
+	}
+	if slots != nil {
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -273,18 +376,27 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 	request.Header.Set("OpenAI-Project", yandex.Folder)
 	response, err := yandex.client.Do(request)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", err, &statusError{operation: operation})
 	}
 	defer response.Body.Close()
-	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
-	if err != nil {
-		return err
-	}
+	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
 	if response.StatusCode != http.StatusOK {
-		return &statusError{address: address, code: response.StatusCode, answer: string(answer)}
+		failure := &statusError{code: response.StatusCode, operation: operation}
+		// If reading failed, the rejection body is not trustworthy: no retry.
+		if err == nil && len(answer) <= maxAnswer {
+			failure.providerCode = safeProviderCode(answer)
+			failure.retryAfter = safeRetryAfter(response.Header.Get("Retry-After"), time.Now())
+		}
+		return failure
+	}
+	if err != nil {
+		return responseIssue(operation, "response_read_error", err)
+	}
+	if len(answer) > maxAnswer {
+		return responseIssue(operation, "response_too_large", errProviderTruncated)
 	}
 	if err := json.Unmarshal(answer, reply); err != nil {
-		return fmt.Errorf("%s: %w", address, err)
+		return responseIssue(operation, "invalid_json", invalidAnswer{err})
 	}
 	return nil
 }

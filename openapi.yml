@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.14.0
+  version: 0.14.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -745,6 +745,9 @@ paths:
                         first_at: {type: string, format: date-time}
                         last_at: {type: string, format: date-time}
                         count: {type: integer}
+                        http_status: {type: integer, description: HTTP статус ответа провайдера, если известен}
+                        provider_code: {type: string, description: Безопасный код из фиксированного списка}
+                        operation: {type: string, enum: [paint, chat, research, photo_search, unknown]}
                   total: {type: integer}
                   next_offset: {type: integer}
         '400':

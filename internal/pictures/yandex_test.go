@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // yandexServer answers every request with reply and keeps the last request body.
@@ -78,7 +79,7 @@ func TestYandexPaint(test *testing.T) {
 func TestYandexError(test *testing.T) {
 	yandex, _ := yandexServer(test, "/images/generations", 400, `{"error":{"message":"bad size"}}`)
 	_, err := yandex.Paint(context.Background(), "дом")
-	if errors.Is(err, ErrRefused) || category(err) != "provider_request" || !strings.Contains(err.Error(), "bad size") || strings.Contains(err.Error(), "Api-Key") {
+	if errors.Is(err, ErrRefused) || category(err) != "provider_request" || strings.Contains(err.Error(), "bad size") || strings.Contains(err.Error(), "Api-Key") {
 		test.Errorf("unexpected error %v", err)
 	}
 }
@@ -162,5 +163,63 @@ func TestYandexImageRefusalAndPromptContracts(t *testing.T) {
 	}
 	if _, err := yandex.Paint(context.Background(), "   "); category(err) != "invalid_prompt" || *body != nil {
 		t.Fatalf("empty prompt reached provider: %v %v", err, *body)
+	}
+}
+
+func TestYandexSafeProviderCodes(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{`{"code":3,"message":"private input"}`, "invalid_argument"},
+		{`{"status":"RESOURCE_EXHAUSTED","message":"secret"}`, "resource_exhausted"},
+		{`{"error":{"code":"invalid_image_format","type":"invalid_request_error"}}`, "invalid_image_format"},
+		{`{"code":3,"error":{"code":"content_filter"}}`, "content_filter"},
+		{`{"error":{"code":"token-secret-123","message":"invalid_argument"}}`, ""},
+		{`{"message":"rate_limit_exceeded"}`, ""},
+	} {
+		if got := safeProviderCode([]byte(tc.body)); got != tc.want {
+			t.Errorf("got %q wanted %q", got, tc.want)
+		}
+	}
+	yandex, _ := yandexServer(t, "/images/generations", 400, `{"code":3,"message":"PRIVATE_PROMPT_TOKEN"}`)
+	_, err := yandex.Paint(context.Background(), "дом")
+	d := diagnose("painting", err)
+	if d.category != "provider_request" || d.httpStatus != 400 || d.providerCode != "invalid_argument" || d.operation != "paint" || strings.Contains(err.Error(), "PRIVATE_PROMPT_TOKEN") {
+		t.Fatalf("bad safe diagnostic %+v %v", d, err)
+	}
+	yandex, _ = yandexServer(t, "/chat/completions", 200, `{"choices":[{"message":{"content":""},"finish_reason":"length"}]}`)
+	_, err = yandex.Study(context.Background(), "дом", [][]byte{[]byte("a")})
+	d = diagnose("studying", err)
+	if d.category != "provider_truncated_answer" || d.httpStatus != 200 || d.providerCode != "length" || d.operation != "chat" {
+		t.Fatalf("bad chat diagnostic %+v", d)
+	}
+}
+
+func TestYandexPaintConcurrencyGate(t *testing.T) {
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{}, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		entered <- struct{}{}
+		<-release
+		w.Write([]byte(`{"data":[{"b64_json":"YQ=="}]}`))
+	}))
+	defer server.Close()
+	defer close(release)
+	y := NewYandex("folder", "key")
+	y.url = server.URL
+	done := make(chan error, 2)
+	go func() { _, err := y.Paint(context.Background(), "дом"); done <- err }()
+	<-entered
+	go func() { _, err := y.Paint(context.Background(), "дом"); done <- err }()
+	select {
+	case <-entered:
+		t.Fatal("two image requests reached provider simultaneously")
+	case <-time.After(30 * time.Millisecond):
+	}
+	release <- struct{}{}
+	<-entered
+	release <- struct{}{}
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
 	}
 }
