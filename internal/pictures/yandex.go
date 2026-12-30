@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const (
@@ -101,10 +103,24 @@ func (yandex *Yandex) Review(ctx context.Context, prompt string) (string, error)
 	return yandex.chat(ctx, yandexTextModel, prompt)
 }
 
+// These errors are deliberately static: diagnostics never need response text,
+// refusal text, or arbitrary provider error codes.
+var (
+	errProviderEmpty            = errors.New("provider returned no answer")
+	errProviderTruncated        = errors.New("provider answer was truncated")
+	errProviderFiltered         = errors.New("provider declined content")
+	errProviderUnexpectedFinish = errors.New("provider did not return a final text answer")
+	errProviderInvalidSchema    = errors.New("provider answer did not match expected schema")
+	errInvalidPrompt            = errors.New("invalid image prompt")
+)
+
 func (yandex *Yandex) chat(ctx context.Context, model string, content any) (string, error) {
 	var reply struct {
 		Choices []struct {
-			Message      struct{ Content string }
+			Message struct {
+				Content string
+				Refusal string
+			}
 			FinishReason string `json:"finish_reason"`
 		}
 	}
@@ -116,11 +132,22 @@ func (yandex *Yandex) chat(ctx context.Context, model string, content any) (stri
 		return "", err
 	}
 	if len(reply.Choices) == 0 {
-		return "", fmt.Errorf("%s gave no answer", model)
+		return "", errProviderEmpty
 	}
 	choice := reply.Choices[0]
-	if choice.Message.Content == "" {
-		return "", fmt.Errorf("%s gave an empty answer, finish reason %q", model, choice.FinishReason)
+	if strings.TrimSpace(choice.Message.Refusal) != "" || choice.FinishReason == "content_filter" {
+		return "", errProviderFiltered
+	}
+	switch choice.FinishReason {
+	case "length":
+		return "", errProviderTruncated
+	case "", "stop":
+		// The older compatible API occasionally omitted finish_reason.
+	default:
+		return "", errProviderUnexpectedFinish
+	}
+	if strings.TrimSpace(choice.Message.Content) == "" {
+		return "", errProviderEmpty
 	}
 	return choice.Message.Content, nil
 }
@@ -169,7 +196,18 @@ func (yandex *Yandex) Research(ctx context.Context, prompt string) (string, []st
 	return answer.String(), sources, nil
 }
 
+// validImagePrompt honors the documented 500 character limit. The UTF-16
+// check is conservative for astral characters in compatible clients.
+func validImagePrompt(prompt string) bool {
+	return strings.TrimSpace(prompt) != "" && utf8.ValidString(prompt) &&
+		utf8.RuneCountInString(prompt) <= maxPrompt &&
+		len(utf16.Encode([]rune(prompt))) <= maxPrompt
+}
+
 func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) {
+	if !validImagePrompt(prompt) {
+		return nil, errInvalidPrompt
+	}
 	var reply struct {
 		Data []struct {
 			Base64 string `json:"b64_json"`
@@ -178,15 +216,17 @@ func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) 
 	err := yandex.post(ctx, yandex.url+"/images/generations", map[string]any{
 		"model": "art://" + yandex.Folder + "/" + yandexImageModel, "prompt": prompt, "size": yandexSize,
 	}, &reply)
-	// The filter of the painter answers in this way too.
-	if status := (*statusError)(nil); errors.As(err, &status) && status.code == http.StatusBadRequest {
-		return nil, fmt.Errorf("%w: %w", ErrRefused, err)
-	}
 	if err != nil {
+		// HTTP 400 INVALID_ARGUMENT can mean an invalid size/model/prompt as
+		// well as moderation. Never treat every 400 as a content refusal.
+		var status *statusError
+		if errors.As(err, &status) && status.code == http.StatusBadRequest && status.contentFiltered() {
+			return nil, errProviderFiltered
+		}
 		return nil, err
 	}
 	if len(reply.Data) == 0 || reply.Data[0].Base64 == "" {
-		return nil, errors.New("no picture in the answer")
+		return nil, errProviderEmpty
 	}
 	return base64.StdEncoding.DecodeString(reply.Data[0].Base64)
 }
@@ -196,6 +236,23 @@ type statusError struct {
 	address string
 	code    int
 	answer  string
+}
+
+// Inspect only documented, allowlisted structured codes; never guess by
+// substring matching arbitrary message text or expose the provider payload.
+func (err *statusError) contentFiltered() bool {
+	var reply struct {
+		Error struct{ Code string } `json:"error"`
+	}
+	if json.Unmarshal([]byte(err.answer), &reply) != nil {
+		return false
+	}
+	switch reply.Error.Code {
+	case "content_filter", "image_content_policy_violation", "content_policy_violation":
+		return true
+	default:
+		return false
+	}
 }
 
 func (err *statusError) Error() string {

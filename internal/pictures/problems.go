@@ -2,8 +2,10 @@ package pictures
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -48,11 +50,33 @@ func category(err error) string {
 	if err == nil {
 		return "unknown"
 	}
+	switch {
+	case errors.Is(err, errProviderEmpty):
+		return "provider_empty_answer"
+	case errors.Is(err, errProviderTruncated):
+		return "provider_truncated_answer"
+	case errors.Is(err, errProviderUnexpectedFinish):
+		return "provider_unexpected_finish"
+	case errors.Is(err, errProviderInvalidSchema):
+		return "invalid_schema"
+	case errors.Is(err, errInvalidPrompt):
+		return "invalid_prompt"
+	case errors.Is(err, ErrRefused), errors.Is(err, errProviderFiltered):
+		return "refused"
+	}
+	var fieldType *json.UnmarshalTypeError
+	if errors.As(err, &fieldType) {
+		return "invalid_schema"
+	}
 	if errors.Is(err, errInvalidAnswer) {
 		return "invalid_response"
 	}
-	if errors.Is(err, ErrRefused) {
-		return "refused"
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return "network"
+	}
+	var encoding base64.CorruptInputError
+	if errors.As(err, &encoding) {
+		return "invalid_response"
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
@@ -63,6 +87,10 @@ func category(err error) string {
 	var status *statusError
 	if errors.As(err, &status) {
 		switch {
+		case status.contentFiltered():
+			return "refused"
+		case status.code == 408:
+			return "timeout"
 		case status.code == 401 || status.code == 403:
 			return "provider_auth"
 		case status.code == 429:

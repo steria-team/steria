@@ -5,6 +5,7 @@ package pictures
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -163,6 +164,12 @@ func photoQuery(house houses.House) string {
 // loadPhotos keeps the first maxPhotos that can be loaded. The error tells why
 // there are none.
 func loadPhotos(ctx context.Context, load photoLoader, found []WebPhoto) ([]WebPhoto, [][]byte, error) {
+	return loadPhotoSet(ctx, load, found, false)
+}
+
+// Distinct variants must be selected before applying the model input limit.
+// Wait for all bounded downloads and preserve search ordering.
+func loadPhotoSet(ctx context.Context, load photoLoader, found []WebPhoto, distinct bool) ([]WebPhoto, [][]byte, error) {
 	found = found[:min(len(found), 3*maxPhotos)]
 	loaded := make([]chan []byte, len(found))
 	problems := make([]error, len(found))
@@ -178,8 +185,16 @@ func loadPhotos(ctx context.Context, load photoLoader, found []WebPhoto) ([]WebP
 	}
 	var photos []WebPhoto
 	var files [][]byte
+	seen := make(map[[32]byte]bool)
 	for i, photo := range found {
-		if file := <-loaded[i]; file != nil && len(files) < maxPhotos {
+		if file := <-loaded[i]; len(file) > 0 && len(files) < maxPhotos {
+			if distinct {
+				sum := sha256.Sum256(file)
+				if seen[sum] {
+					continue
+				}
+				seen[sum] = true
+			}
 			photos, files = append(photos, photo), append(files, file)
 		}
 	}
@@ -188,6 +203,14 @@ func loadPhotos(ctx context.Context, load photoLoader, found []WebPhoto) ([]WebP
 	}
 	if len(found) == 0 {
 		return nil, nil, errors.New("no photos")
+	}
+	if distinct {
+		if err := errors.Join(problems...); err != nil {
+			return nil, nil, err
+		}
+	}
+	if problems[0] == nil {
+		return nil, nil, errors.New("no valid photo data")
 	}
 	return nil, nil, problems[0]
 }

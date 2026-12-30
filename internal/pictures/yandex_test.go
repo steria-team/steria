@@ -78,7 +78,7 @@ func TestYandexPaint(test *testing.T) {
 func TestYandexError(test *testing.T) {
 	yandex, _ := yandexServer(test, "/images/generations", 400, `{"error":{"message":"bad size"}}`)
 	_, err := yandex.Paint(context.Background(), "дом")
-	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "bad size") || strings.Contains(err.Error(), "Api-Key") {
+	if errors.Is(err, ErrRefused) || category(err) != "provider_request" || !strings.Contains(err.Error(), "bad size") || strings.Contains(err.Error(), "Api-Key") {
 		test.Errorf("unexpected error %v", err)
 	}
 }
@@ -121,5 +121,46 @@ func TestYandexStudy(test *testing.T) {
 	}
 	if answer, err := yandex.Review(context.Background(), "проверь"); err != nil || answer != "ответ" || (*body)["model"] != "gpt://folder/aliceai-llm" {
 		test.Errorf("got %q, %v, body %v", answer, err, *body)
+	}
+}
+
+func TestYandexChatFailureContracts(t *testing.T) {
+	for _, test := range []struct{ reply, want string }{
+		{`{"choices":[]}`, "provider_empty_answer"},
+		{`{"choices":[{"message":{"content":"  "},"finish_reason":"stop"}]}`, "provider_empty_answer"},
+		{`{"choices":[{"message":{"content":"{\"matching\":[1]}"},"finish_reason":"length"}]}`, "provider_truncated_answer"},
+		{`{"choices":[{"message":{"content":"partial private text"},"finish_reason":"content_filter"}]}`, "refused"},
+		{`{"choices":[{"message":{"refusal":"private policy explanation"},"finish_reason":"stop"}]}`, "refused"},
+		{`{"choices":[{"message":{},"finish_reason":"tool_calls"}]}`, "provider_unexpected_finish"},
+		{`{"choices":[{"message":{"content":[1]}}]}`, "invalid_schema"},
+		{`{"choices":`, "invalid_response"},
+	} {
+		yandex, _ := yandexServer(t, "/chat/completions", 200, test.reply)
+		answer, err := yandex.Study(context.Background(), "private prompt", [][]byte{[]byte("a")})
+		if answer != "" || category(err) != test.want {
+			t.Errorf("unexpected answer/category: %q %q, wanted %s", answer, category(err), test.want)
+		}
+	}
+}
+
+func TestYandexImageRefusalAndPromptContracts(t *testing.T) {
+	for _, test := range []struct{ reply, want string }{
+		{`{"error":{"code":"INVALID_ARGUMENT","message":"bad size"}}`, "provider_request"},
+		{`{"error":{"code":"content_filter","message":"private moderation details"}}`, "refused"},
+		{`{"error":{"code":"image_content_policy_violation","message":"private moderation details"}}`, "refused"},
+		{`{"error":{"message":"mention content_filter in an arbitrary error message"}}`, "provider_request"},
+	} {
+		yandex, _ := yandexServer(t, "/images/generations", 400, test.reply)
+		_, err := yandex.Paint(context.Background(), "Архитектурная иллюстрация")
+		if category(err) != test.want {
+			t.Errorf("got %q wanted %s", category(err), test.want)
+		}
+	}
+	yandex, body := yandexServer(t, "/images/generations", 200, `{"data":[]}`)
+	if _, err := yandex.Paint(context.Background(), strings.Repeat("😀", 251)); category(err) != "invalid_prompt" || *body != nil {
+		t.Fatalf("overlong UTF-16 prompt reached provider: %v %v", err, *body)
+	}
+	if _, err := yandex.Paint(context.Background(), "   "); category(err) != "invalid_prompt" || *body != nil {
+		t.Fatalf("empty prompt reached provider: %v %v", err, *body)
 	}
 }
