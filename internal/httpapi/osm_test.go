@@ -48,3 +48,32 @@ func TestOSMOptInReadOnlyRoute(t *testing.T) {
 		t.Fatal(r.Code)
 	}
 }
+
+func TestCuratedSiteEvidenceReadOnlyHTTP(t *testing.T) {
+	dir := filepath.Join("..", "..", "map-data")
+	m, err := citymap.Load(dir, nil, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if err = m.EnableOSMEnrichment(dir); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	addOSMEnrichment(mux, m)
+	url := "/v1/feature/samui-osm-way-189845960/osm?city=samui"
+	r := httptest.NewRecorder()
+	mux.ServeHTTP(r, httptest.NewRequest("GET", url, nil))
+	var d citymap.OSMIdentity
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &d) != nil || d.Name != "Samui Beach Resort" ||
+		d.SiteEvidence == nil || d.SiteEvidence.Name != "4U Resort Koh Samui" ||
+		d.SiteEvidence.Relationship != "official_name_at_same_address" ||
+		r.Header().Get("X-Data-Attribution") == "" || r.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	r = httptest.NewRecorder()
+	mux.ServeHTTP(r, httptest.NewRequest("POST", url, nil))
+	if r.Code != 405 {
+		t.Fatal(r.Code)
+	}
+}
