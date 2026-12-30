@@ -100,12 +100,13 @@ type FeatureCollection struct {
 }
 type cell struct{ x, y int }
 type cityIndex struct {
-	features map[string]*Feature
-	grid     map[cell][]*Feature
-	large    []*Feature
-	geometry *os.File
-	spool    *bufio.Writer
-	offset   int64
+	features            map[string]*Feature
+	grid                map[cell][]*Feature
+	large               []*Feature
+	geometry            *os.File
+	spool               *bufio.Writer
+	offset              int64
+	reviewedSamuiSource *samuiReviewedSourceBinding // one exact reviewed contour, not serialized
 }
 type Map struct {
 	sharedFeedMu sync.Mutex
@@ -299,7 +300,19 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 			}
 			for decoder.More() {
 				var f Feature
-				if err := decoder.Decode(&f); err != nil {
+				if c.ID == "samui" {
+					// Keep the existing public Feature schema. The reviewed
+					// contour alone retains its raw immutable source ID/version.
+					var raw samuiReviewedInputFeature
+					if err := decoder.Decode(&raw); err != nil {
+						return err
+					}
+					f = raw.Feature
+					f.Properties = raw.Properties.Properties
+					if f.ID == samuiReviewedPagodaID {
+						idx.reviewedSamuiSource = raw.reviewedSource()
+					}
+				} else if err := decoder.Decode(&f); err != nil {
 					return err
 				}
 				count++

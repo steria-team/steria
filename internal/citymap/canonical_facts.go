@@ -163,6 +163,14 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 		}
 		claims[field] = append(claims[field], values...)
 	}
+	// One independently reviewed exact Samui physical building, not the
+	// separate display-only site observations.
+	for field, values := range m.reviewedSamuiClaims(d) {
+		if claims == nil {
+			claims = map[string][]Fact{}
+		}
+		claims[field] = append(claims[field], values...)
+	}
 	h.BuildingFacts = houses.BuildBuildingFacts(claims)
 	d.BuildingFacts = h.BuildingFacts
 	d.House = h

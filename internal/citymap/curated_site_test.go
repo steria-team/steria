@@ -189,6 +189,14 @@ func TestReviewedOperatorSitesActualSnapshot(t *testing.T) {
 				}
 			}
 			m.osm.footprintsSHA256 = reviewedOperatorFootprintsSHA256
+			f, _ := m.Feature("samui", tc.id)
+			originalType := f.Geometry.Type
+			f.Geometry.Type = "Point"
+			badGeometry, _ := m.OSMDetail("samui", tc.id)
+			f.Geometry.Type = originalType
+			if badGeometry.SiteEvidence != nil {
+				t.Fatal("changed loaded polygon accepted")
+			}
 			for _, q := range []string{tc.address, tc.publisher} {
 				for _, hit := range m.OSMSearch("samui", q, 100) {
 					if hit.FeatureID == tc.id {

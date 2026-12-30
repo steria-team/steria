@@ -48,6 +48,7 @@ These are requirements, not claims that every feature is already implemented. Wh
 ## steria backend implementation notes
 
 - Go server: keep original Saint Petersburg data/legacy API behavior. Samui uses stable OSM feature IDs and city-scoped identities; verify exact matching before storing research. Preserve ODbL map credits and reproducible imports.
+- Independently reviewed immutable overlays require an exact versioned source snapshot, footprint digest/geometry and source way/anchor identity, field-level evidence and attribution, and fail closed on mismatch. Public site evidence is display-only: never promote it to building facts, search aliases, photo or AI generation/research eligibility. A physical building overlay requires separate exact source proof; preserve raw inputs, previous claims and conflicts, and leave unknown dates/architects unknown. Keep frozen benchmarks unchanged and report manual source observations separately from algorithm accuracy; neither synthetic tests nor added coverage establish the 95% acceptance target.
 - Keep cache and journal on the persistent volume, with migration/compatibility tests, atomic writes and deduplicated in-flight work. Explicitly distinguish old text-only data, untried photo, successful photo, no match and failed lookup; don't retry paid work on page open.
 - Contract must expose progress steps, typed safe failure reasons, provenance and photo capability; document changes in OpenAPI and project docs. Run Go tests/vet, race tests and Docker build; update server version for real behavior changes.
 

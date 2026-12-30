@@ -174,6 +174,35 @@ func reviewedSiteEvidence(city, id string, r OSMIdentity, footprintsSHA256 strin
 	return nil
 }
 
+// The two new operator observations additionally verify the exact loaded
+// individual polygon (also when the geometry is spooled). This catches
+// mismatched loaded data rather than relying on the sidecar file hash only.
+// Earlier six source reviews retain their existing behavior.
+func (m *Map) reviewedSiteEvidence(city, id string, r OSMIdentity) *CuratedSiteEvidence {
+	e := reviewedSiteEvidence(city, id, r, m.osm.footprintsSHA256)
+	if e == nil || e.Relationship != "reviewed_operator_site" {
+		return e
+	}
+	var want string
+	switch id {
+	case "samui-osm-way-528060872":
+		want = "828a5346dfdc91dbd9af98aed20d5fe2048d802bfb0474478e5f02c3f18315d8"
+	case "samui-osm-way-532746570":
+		want = "b43b2f395ad1fea43397721d8650be02b47417ba63f6962b5ac2dd77490ee509"
+	default:
+		return nil
+	}
+	idx := m.indexes[city]
+	if idx == nil {
+		return nil
+	}
+	f := idx.features[id]
+	if f == nil || samuiReviewedGeometryHash(idx, f) != want {
+		return nil
+	}
+	return e
+}
+
 // These explicitly reviewed anchors cannot safely authorize a new paid
 // lookup using their outdated or non-distinctive source label. Never replace
 // that label with curated site evidence as building/retrieval identity.

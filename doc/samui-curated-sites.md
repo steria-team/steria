@@ -78,7 +78,10 @@ Resort, #16 Wat Kiri Wongkaram; новых независимых свидете
 Две дополнительные записи, relationship `reviewed_operator_site`, на точном
 замороженном снимке контуров SHA256
 `4452a5371bfffea15ec6fa7dc4c4dcdf2cf1497e3d41d43bafb1b702b10e27f2`.
-Проверяется хэш распакованного файла при загрузке sidecar. Независимый
+Проверяется хэш распакованного файла при загрузке sidecar, а при чтении —
+точный хэш JSON Geometry загруженного контура (Crystal Bay
+`828a5346dfdc91dbd9af98aed20d5fe2048d802bfb0474478e5f02c3f18315d8`,
+Phensiri `b43b2f395ad1fea43397721d8650be02b47417ba63f6962b5ac2dd77490ee509`). Независимый
 публичный источник и издатель передаются как `corroborating_source_url`
 и `corroborating_publisher`. UI не обозначает их государственным реестром.
 

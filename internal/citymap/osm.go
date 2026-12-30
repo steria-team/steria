@@ -448,7 +448,7 @@ func (m *Map) OSMDetail(city, id string) (OSMIdentity, bool) {
 			return OSMIdentity{Snapshot: result.Snapshot, Provenance: "osm", Scope: "site", Decision: "rejected", BuildingType: result.BuildingType, Reason: "anonymous_building_label"}, true
 		}
 		result.Aliases = append([]string(nil), result.Aliases...)
-		result.SiteEvidence = reviewedSiteEvidence(city, id, result, m.osm.footprintsSHA256)
+		result.SiteEvidence = m.reviewedSiteEvidence(city, id, result)
 		return result, true
 	}
 	return OSMIdentity{Decision: "rejected", Scope: "site", Snapshot: m.osm.snapshot, Provenance: "osm", Reason: "no_unique_public_poi"}, true
@@ -504,7 +504,7 @@ func (m *Map) OSMSearch(city, q string, limit int) []OSMSearchResult {
 			continue
 		}
 		x.Aliases = append([]string(nil), x.Aliases...)
-		x.SiteEvidence = reviewedSiteEvidence(city, id, x, m.osm.footprintsSHA256) // display only; no new aliases
+		x.SiteEvidence = m.reviewedSiteEvidence(city, id, x) // display only; no new aliases
 		candidates = append(candidates, ranked{OSMSearchResult{id, x, f.center[1], f.center[0]}, rank})
 	}
 	slices.SortFunc(candidates, func(a, b ranked) int {
