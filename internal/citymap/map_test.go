@@ -430,3 +430,88 @@ func TestLegacyPartialEnrichmentKeepsVerifiedFacts(t *testing.T) {
 		t.Fatal(feed, total)
 	}
 }
+
+func TestManagedOwnerSelectionPrecisionAndCache(t *testing.T) {
+	m := loadFixture(t)
+	dir := t.TempDir()
+	id := "samui-osm-way-123"
+	var calls atomic.Int32
+	gate := make(chan struct{})
+	fn := func(_ context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		calls.Add(1)
+		if !req.Managed || req.Accuracy != "strict" || !req.Refresh {
+			t.Errorf("wrong request: %+v", req)
+		}
+		stage("searching_web")
+		<-gate
+		stage("reading_sources")
+		req.Trace.Retrieval(TraceRetrieval{Language: "en", Query: "Test Building Koh Samui", Status: "completed", DurationMS: 10, Results: []TraceRetrievalResult{{URL: "https://example.org/?secret=hidden", Decision: "selected", Reason: "source_evidence_selected"}}})
+		stage("extracting")
+		return ResearchResult{Facts: map[string]Fact{"purpose": (Fact{Value: "Hotel", Source: Source{URL: "https://example.org"}}).WithProvenance(true)}}, nil
+	}
+	if err := m.EnableFullResearch(dir, 2, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	m.research.db.Records[key("samui", id)] = record{Status: "partial", Stage: "done", AlgorithmVersion: researchAlgorithmVersion, PhotoCheckedAt: time.Now(), Info: map[string]Fact{"years": (Fact{Value: "1990", Source: Source{URL: "https://example.org"}}).WithProvenance(true)}, At: time.Now()}
+	if e := m.research.save(); e != nil {
+		t.Fatal(e)
+	}
+	if m.Quota("owner", true).ManagedRetrievalAvailable {
+		t.Fatal("default enabled")
+	}
+	if d, c, _ := m.StartAlgorithmAccuracy(context.Background(), "samui", id, "owner", true, "managed", "strict"); c != 503 || d.Reason != "managed_retrieval_disabled" {
+		t.Fatal(d, c)
+	}
+	m.EnableManagedRetrieval(true)
+	if !m.Quota("owner", true).ManagedRetrievalAvailable || m.Quota("visitor", false).ManagedRetrievalAvailable {
+		t.Fatal("quota flag")
+	}
+	if d, c, _ := m.StartAlgorithmAccuracy(context.Background(), "samui", id, "visitor", false, "managed", "strict"); c != 403 || d.Reason != "managed_retrieval_owner_only" {
+		t.Fatal(d, c)
+	}
+	if d, c, _ := m.StartAlgorithmAccuracy(context.Background(), "samui", id, "owner", true, "managed", "loose"); c != 400 || d.Reason != "unsupported_research_accuracy" {
+		t.Fatal(d, c)
+	}
+	if _, c, _ := m.Start(context.Background(), "samui", id, "visitor"); c != 200 || calls.Load() != 0 {
+		t.Fatal(c, calls.Load())
+	}
+	d, c, _ := m.StartAlgorithmAccuracy(context.Background(), "samui", id, "owner", true, "managed", "strict")
+	if c != 202 || d.ResearchAlgorithm != "managed" || d.ResearchAccuracy != "strict" {
+		t.Fatal(d, c)
+	}
+	if d, c, _ := m.StartAlgorithmAccuracy(context.Background(), "samui", id, "owner", true, "managed", "expanded"); c != 202 || d.ResearchAccuracy != "strict" {
+		t.Fatal(d, c)
+	}
+	close(gate)
+	deadline := time.Now().Add(time.Second)
+	for {
+		d, _ = m.Detail("samui", id)
+		if d.Status == "partial" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if d.Info["years"].Value != "1990" || d.Info["purpose"].Value != "Hotel" || d.ManagedRefreshAvailable || calls.Load() != 1 {
+		t.Fatal(d, calls.Load())
+	}
+	p, _ := m.TraceList("samui", id, 0, 10)
+	trace, _ := m.TraceDetail("samui", id, p.Runs[0].RunID)
+	if trace.ResearchAccuracy != "strict" || trace.ResearchAlgorithm != "managed" || len(trace.Retrieval) != 1 || trace.Retrieval[0].Results[0].URL != "https://example.org/" {
+		t.Fatal(trace)
+	}
+	restarted := loadFixture(t)
+	if err := restarted.EnableFullResearch(dir, 2, 1, fn); err != nil {
+		t.Fatal(err)
+	}
+	restarted.EnableManagedRetrieval(true)
+	if d, c, _ := restarted.StartAlgorithmAccuracy(context.Background(), "samui", id, "owner", true, "managed", "expanded"); c != 200 || d.ResearchAccuracy != "strict" || calls.Load() != 1 {
+		t.Fatal(d, c)
+	}
+	q := restarted.Quota("visitor", false)
+	if *q.GlobalRemaining != 2 || *q.PersonalRemaining != 1 {
+		t.Fatal(q)
+	}
+}

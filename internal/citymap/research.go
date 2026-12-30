@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type Source = houses.ResearchSource
@@ -34,11 +36,29 @@ type Detail struct {
 	Sources                  []Source        `json:"sources"`
 	Info                     map[string]Fact `json:"info,omitempty"`
 	Reason                   string          `json:"reason,omitempty"`
+	BuildingStatus           string          `json:"building_status,omitempty"`
+	BuildingStage            string          `json:"building_stage,omitempty"`
+	BuildingReason           string          `json:"building_reason,omitempty"`
+	ResearchScope            string          `json:"research_scope,omitempty"`
+	SiteSourceID             string          `json:"site_source_id,omitempty"`
+	SiteStatus               string          `json:"site_status,omitempty"`
+	SiteStage                string          `json:"site_stage,omitempty"`
+	SiteReason               string          `json:"site_reason,omitempty"`
+	SiteInfo                 map[string]Fact `json:"site_info,omitempty"`
+	ManagedSiteAvailable     bool            `json:"managed_site_available,omitempty"`
+	ResearchAccuracy         string          `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm        string          `json:"research_algorithm,omitempty"`
+	ManagedRefreshAvailable  bool            `json:"managed_refresh_available,omitempty"`
 	Quota                    *ResearchQuota  `json:"quota,omitempty"`
 }
 type Researcher func(context.Context, string, string, string) (map[string]Fact, error)
 
 // ResearchRequest derives only from the selected map feature, not client input.
+// Optional enriched map identity, populated only from accepted OSM evidence.
+type RetrievalIdentity struct {
+	Name, Address, Locality, Scope string
+	Aliases                        []string
+}
 type ResearchRequest struct {
 	City, ID, Name, Address string
 	Lat, Lon                float64
@@ -46,6 +66,11 @@ type ResearchRequest struct {
 	Refresh                 bool
 	SkipPhoto               bool
 	Trace                   *TraceRecorder
+	RetrievalIdentity       *RetrievalIdentity
+	Managed                 bool
+	Scope                   string
+	AnchorID                string
+	Accuracy                string
 }
 type LicensedPhoto struct {
 	Source     string  `json:"source"`
@@ -65,28 +90,34 @@ type ResearchResult struct {
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
 type record struct {
-	Status           string          `json:"status"`
-	Stage            string          `json:"stage,omitempty"`
-	Photo            *LicensedPhoto  `json:"photo,omitempty"`
-	PhotoCheckedAt   time.Time       `json:"photo_checked_at,omitzero"`
-	PhotoOnly        bool            `json:"photo_only,omitempty"`
-	Refresh          bool            `json:"refresh,omitempty"`
-	AlgorithmVersion int             `json:"research_algorithm_version,omitempty"`
-	Info             map[string]Fact `json:"info,omitempty"`
-	At               time.Time       `json:"at"`
-	Reason           string          `json:"reason,omitempty"`
-	TraceRunID       string          `json:"trace_run_id,omitempty"`
-	TraceCommitted   bool            `json:"trace_committed,omitempty"`
-	TraceFinishedAt  time.Time       `json:"trace_finished_at,omitzero"`
-	TraceErrorStage  string          `json:"trace_error_stage,omitempty"`
+	Status            string          `json:"status"`
+	Stage             string          `json:"stage,omitempty"`
+	Photo             *LicensedPhoto  `json:"photo,omitempty"`
+	PhotoCheckedAt    time.Time       `json:"photo_checked_at,omitzero"`
+	PhotoOnly         bool            `json:"photo_only,omitempty"`
+	Refresh           bool            `json:"refresh,omitempty"`
+	AlgorithmVersion  int             `json:"research_algorithm_version,omitempty"`
+	Info              map[string]Fact `json:"info,omitempty"`
+	At                time.Time       `json:"at"`
+	Reason            string          `json:"reason,omitempty"`
+	AnchorVersion     int             `json:"anchor_version,omitempty"`
+	AnchorID          string          `json:"anchor_id,omitempty"`
+	ManagedAttempted  bool            `json:"managed_attempted,omitempty"`
+	ResearchAccuracy  string          `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm string          `json:"research_algorithm,omitempty"`
+	TraceRunID        string          `json:"trace_run_id,omitempty"`
+	TraceCommitted    bool            `json:"trace_committed,omitempty"`
+	TraceFinishedAt   time.Time       `json:"trace_finished_at,omitzero"`
+	TraceErrorStage   string          `json:"trace_error_stage,omitempty"`
 }
 type journal struct {
-	Version    int               `json:"version"`
-	Day        string            `json:"day"`
-	Total      int               `json:"total"`
-	OwnerTotal int               `json:"owner_total,omitempty"`
-	Users      map[string]int    `json:"users"`
-	Records    map[string]record `json:"records"`
+	Version           int               `json:"version"`
+	Day               string            `json:"day"`
+	Total             int               `json:"total"`
+	OwnerTotal        int               `json:"owner_total,omitempty"`
+	Users             map[string]int    `json:"users"`
+	Records           map[string]record `json:"records"`
+	PilotReservations map[string]bool   `json:"managed_pilot_reservations,omitempty"`
 }
 type Research struct {
 	mu             sync.Mutex
@@ -97,13 +128,16 @@ type Research struct {
 	slots          chan struct{}
 	now            func() time.Time
 	photoBackfill  bool
+	managedEnabled bool
+	pilotLimit     int
 	policyVersion  int
 	traces         *traceStore
 }
 
 const researchAlgorithmVersion = 3
 
-func key(city, id string) string { return CityID(city) + "/" + id }
+func key(city, id string) string     { return CityID(city) + "/" + id }
+func siteKey(city, id string) string { return "site/" + key(city, id) }
 func (m *Map) EnableResearch(dir string, limit, perUser int, fn Researcher) error {
 	if fn == nil {
 		return nil
@@ -137,6 +171,9 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	}
 	if r.db.Version != 1 || r.db.Users == nil || r.db.Records == nil {
 		return errors.New("invalid research journal")
+	}
+	if r.db.PilotReservations == nil {
+		r.db.PilotReservations = map[string]bool{}
 	}
 	// A model call could have been charged before the crash. Do not replay it
 	// automatically; keep its reserved quota and require a later deliberate retry.
@@ -222,7 +259,118 @@ func (r *Research) read(city, id string) record {
 	defer r.mu.Unlock()
 	return r.db.Records[key(city, id)]
 }
-func (m *Map) Detail(city, id string) (Detail, bool) {
+func (r *Research) readKey(k string) record { r.mu.Lock(); defer r.mu.Unlock(); return r.db.Records[k] }
+func genericManagedName(name string) bool {
+	s := searchKey(name)
+	if s == "" {
+		return true
+	}
+	switch s {
+	case "hotel", "resort", "cafe", "coffee", "restaurant", "bar", "market", "shop", "school", "temple", "clinic", "pharmacy", "hospital", "supermarket", "building", "guesthouse", "hostel", "villa", "apartments":
+		return true
+	}
+	// Short real Thai names may be meaningful; single-character or bare
+	// Latin labels are never distinctive identity without a full address.
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Thai, r) }) {
+		return utf8.RuneCountInString(s) < 2
+	}
+	return utf8.RuneCountInString(s) < 3
+}
+func distinctiveManagedAddress(a, local string) bool {
+	return strings.ContainsAny(a, "0123456789") && len(strings.Fields(a)) >= 3 && (strings.TrimSpace(local) != "" || strings.Contains(strings.ToLower(a), "samui") || strings.Contains(a, "สมุย"))
+}
+func (m *Map) managedAnchor(city, id string) (*OSMIdentity, bool) {
+	x, ok := m.OSMIdentity(city, id)
+	if !ok || x.Name == "" && x.Address == "" {
+		return nil, false
+	}
+	if genericManagedName(x.Name) && !distinctiveManagedAddress(x.Address, x.Locality) {
+		return nil, false
+	}
+	// A same-name site at another footprint is not safely disambiguated by
+	// containment alone. Require distinct known addresses for duplicates.
+	for other, y := range m.osm.results {
+		if other == id || y.Decision != "accepted" || searchKey(x.Name) == "" || searchKey(x.Name) != searchKey(y.Name) {
+			continue
+		}
+		if x.Address == "" || y.Address == "" || searchKey(x.Address) == searchKey(y.Address) {
+			return nil, false
+		}
+	}
+	return x, true
+}
+func (m *Map) validBuildingAnchor(city, id, sourceID string, version int) bool {
+	x, ok := m.managedAnchor(city, id)
+	return ok && x.Scope == "building" && x.SourceID == sourceID && x.SourceVersion == version
+}
+func (m *Map) Detail(city, id string) (Detail, bool)         { return m.detailWithSite(city, id, false) }
+func (m *Map) EnrichedDetail(city, id string) (Detail, bool) { return m.detailWithSite(city, id, true) }
+func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
+	d, ok := m.detailBuilding(city, id)
+	if !ok {
+		return d, false
+	}
+	anchor, accepted := m.managedAnchor(city, id)
+	if !accepted {
+		return d, true
+	}
+	if anchor.Scope == "building" {
+		if m.research != nil && m.research.pilotAvailable(city, id) && d.Status == "metadata_only" {
+			d.ManagedRefreshAvailable = true
+		}
+		return d, true
+	}
+	if anchor.Scope != "site" {
+		return d, true
+	}
+	d.BuildingStatus, d.BuildingStage, d.BuildingReason = d.Status, d.Stage, d.Reason
+	d.ManagedRefreshAvailable = false
+	d.SiteSourceID = anchor.SourceID
+	d.SiteStatus = "metadata_only"
+	if m.research == nil {
+		return d, true
+	}
+	r := m.research
+	site := r.readKey(siteKey(city, id))
+	building := r.read(city, id)
+	if site.AnchorID != anchor.SourceID || site.AnchorVersion != anchor.SourceVersion {
+		site = record{}
+	}
+	d.ManagedSiteAvailable = r.pilotAvailable(city, id) && (site.Status == "" || site.Status == "failed" && r.now().Sub(site.At) >= 10*time.Minute || site.Status == "not_found" && r.now().Sub(site.At) >= 30*24*time.Hour)
+	if site.Status == "" {
+		return d, true
+	}
+	d.SiteStatus, d.SiteStage, d.SiteReason = site.Status, site.Stage, site.Reason
+	d.SiteInfo = normalizeSiteFacts(site.Info)
+	// Top-level progress mirrors the currently active/latest site job, without
+	// ever adding its facts or photo to the building payload.
+	siteTime := site.TraceFinishedAt
+	if siteTime.IsZero() {
+		siteTime = site.At
+	}
+	buildingTime := building.TraceFinishedAt
+	if buildingTime.IsZero() {
+		buildingTime = building.At
+	}
+	if overlay && (site.Status == "researching" || building.Status != "researching" && !siteTime.Before(buildingTime)) {
+		d.Status, d.Stage, d.Reason = site.Status, site.Stage, site.Reason
+		d.ResearchScope, d.ResearchAlgorithm, d.ResearchAccuracy = "site", "managed", site.ResearchAccuracy
+	}
+	return d, true
+}
+func normalizeSiteFacts(facts map[string]Fact) map[string]Fact {
+	out := map[string]Fact{}
+	for _, field := range []string{"name", "purpose"} {
+		if f, ok := facts[field]; ok && f.Value != "" && f.Source.URL != "" {
+			out[field] = f.WithProvenance(f.IsVerified())
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+func (m *Map) detailBuilding(city, id string) (Detail, bool) {
 	f, ok := m.Feature(city, id)
 	if !ok {
 		return Detail{}, false
@@ -241,11 +389,20 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		d.House = samuiHouse(d, nil)
 		d.PhotoStatus = "not_tried"
 	}
-	if strings.TrimSpace(d.Name) == "" && strings.TrimSpace(d.Address) == "" {
+	anchored := false
+	if m.research != nil {
+		rec := m.research.read(city, id)
+		if rec.AnchorID != "" {
+			if x, ok := m.managedAnchor(city, id); ok && x.Scope == "building" && x.SourceID == rec.AnchorID && x.SourceVersion == rec.AnchorVersion {
+				anchored = true
+			}
+		}
+	}
+	if strings.TrimSpace(d.Name) == "" && strings.TrimSpace(d.Address) == "" && !anchored {
 		d.Reason = "unidentified_building"
 		return d, true
 	}
-	if d.City == "samui" && !m.uniqueFeature(f) {
+	if d.City == "samui" && !m.uniqueFeature(f) && !anchored {
 		d.Reason = "ambiguous_building"
 		return d, true
 	}
@@ -256,6 +413,13 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		d.Reason = rec.Reason
 		if d.City == "samui" {
 			d.ResearchAlgorithmVersion = rec.AlgorithmVersion
+			d.ResearchScope = "building"
+			d.ResearchAlgorithm = rec.ResearchAlgorithm
+			d.ResearchAccuracy = rec.ResearchAccuracy
+			if d.ResearchAlgorithm == "" && rec.Status != "" {
+				d.ResearchAlgorithm = "classic"
+			}
+			d.ManagedRefreshAvailable = m.research.pilotAvailable(city, id) && !rec.ManagedAttempted && (rec.Status == "not_found" || rec.Status == "partial")
 			refresh := refreshAvailable(d.City, rec, m.research.policyVersion)
 			d.ResearchRefreshAvailable = &refresh
 			switch {
@@ -361,12 +525,14 @@ func mergeResearchFacts(old, found map[string]Fact) map[string]Fact {
 // ResearchQuota is a read-only snapshot of the paid text-research allowance.
 // Owner allowances are not charged to the visitor pool.
 type ResearchQuota struct {
-	Enabled           bool      `json:"enabled"`
-	Unlimited         bool      `json:"unlimited"`
-	PersonalRemaining *int      `json:"personal_remaining,omitempty"`
-	GlobalRemaining   *int      `json:"global_remaining,omitempty"`
-	ResetAt           time.Time `json:"reset_at"`
-	Busy              bool      `json:"busy"`
+	Enabled                   bool      `json:"enabled"`
+	PilotRemaining            *int      `json:"pilot_remaining,omitempty"`
+	ManagedRetrievalAvailable bool      `json:"managed_retrieval_available"`
+	Unlimited                 bool      `json:"unlimited"`
+	PersonalRemaining         *int      `json:"personal_remaining,omitempty"`
+	GlobalRemaining           *int      `json:"global_remaining,omitempty"`
+	ResetAt                   time.Time `json:"reset_at"`
+	Busy                      bool      `json:"busy"`
 }
 
 func nextUTCReset(now time.Time) time.Time {
@@ -381,7 +547,11 @@ func (m *Map) Quota(user string, owner bool) ResearchQuota {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now().UTC()
-	q := ResearchQuota{Enabled: true, Unlimited: owner, ResetAt: nextUTCReset(now), Busy: len(r.slots) == cap(r.slots)}
+	q := ResearchQuota{Enabled: true, Unlimited: owner, ManagedRetrievalAvailable: owner && r.managedEnabled, ResetAt: nextUTCReset(now), Busy: len(r.slots) == cap(r.slots)}
+	if q.ManagedRetrievalAvailable {
+		remaining := max(0, r.pilotLimit-len(r.db.PilotReservations))
+		q.PilotRemaining = &remaining
+	}
 	if !owner {
 		personal, total := r.perUser, r.limit
 		if r.db.Day == now.Format(time.DateOnly) {
@@ -398,18 +568,86 @@ func (m *Map) Start(ctx context.Context, city, id, user string) (Detail, int, er
 
 // StartAuthenticated receives owner only from the verified server auth service,
 // never from a client-supplied username, role, or request body.
-func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner bool) (Detail, int, error) {
-	d, ok := m.Detail(city, id)
+func (m *Map) EnableManagedRetrieval(enabled bool) { m.ConfigureManagedRetrievalPilot(enabled, 10) }
+func (m *Map) ConfigureManagedRetrievalPilot(enabled bool, limit int) {
+	if m.research != nil {
+		m.research.managedEnabled = enabled && limit > 0 && limit <= 10
+		if m.research.managedEnabled {
+			m.research.pilotLimit = limit
+		}
+	}
+}
+func (r *Research) pilotAvailable(city, id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.managedEnabled && !r.db.PilotReservations[key(city, id)] && len(r.db.PilotReservations) < r.pilotLimit
+}
+func (m *Map) StartAuthenticated(ctx context.Context, city, id, user string, owner bool) (Detail, int, error) {
+	return m.StartAlgorithm(ctx, city, id, user, owner, "classic")
+}
+func (m *Map) StartAlgorithm(ctx context.Context, city, id, user string, owner bool, algorithm string) (Detail, int, error) {
+	return m.StartAlgorithmAccuracy(ctx, city, id, user, owner, algorithm, "")
+}
+func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, owner bool, algorithm, accuracy string) (Detail, int, error) {
+	d, ok := m.detailBuilding(city, id)
 	if !ok {
 		return d, 404, nil
 	}
 	if user == "" {
 		return d, 401, nil
 	}
-	if d.Reason == "ambiguous_building" || (d.City != "samui" && (d.Status == "known" || d.Status == "partial")) {
+	if algorithm == "" {
+		algorithm = "classic"
+	}
+	if algorithm != "managed" && algorithm != "classic" {
+		d.Reason = "unsupported_research_algorithm"
+		return d, 400, nil
+	}
+	managed := algorithm == "managed"
+	responseDetail := m.Detail
+	if managed {
+		responseDetail = m.EnrichedDetail
+	}
+	if accuracy == "" && managed {
+		accuracy = "balanced"
+	}
+	if managed && accuracy != "strict" && accuracy != "balanced" && accuracy != "expanded" || !managed && accuracy != "" {
+		d.Reason = "unsupported_research_accuracy"
+		return d, 400, nil
+	}
+	if managed && (!owner || d.City != "samui") {
+		d.Reason = "managed_retrieval_owner_only"
+		return d, 403, nil
+	}
+	if managed && (m.research == nil || !m.research.managedEnabled) {
+		d.Reason = "managed_retrieval_disabled"
+		return d, 503, nil
+	}
+	var anchor *OSMIdentity
+	if managed {
+		anchor, _ = m.managedAnchor(city, id)
+	}
+	site := anchor != nil && anchor.Scope == "site"
+	reqName, reqAddress := d.Name, d.Address
+	if anchor != nil {
+		if site || reqName == "" {
+			reqName = anchor.Name
+		}
+		if site || reqAddress == "" {
+			reqAddress = anchor.Address
+		}
+		if genericManagedName(reqName) && distinctiveManagedAddress(reqAddress, anchor.Locality) {
+			reqName = ""
+		}
+	}
+	if managed && anchor == nil && genericManagedName(reqName) && !distinctiveManagedAddress(reqAddress, "") {
+		d.Reason = "unidentified_building"
 		return d, 200, nil
 	}
-	if strings.TrimSpace(d.Name) == "" && strings.TrimSpace(d.Address) == "" {
+	if d.Reason == "ambiguous_building" && anchor == nil || (d.City != "samui" && (d.Status == "known" || d.Status == "partial")) {
+		return d, 200, nil
+	}
+	if strings.TrimSpace(reqName) == "" && strings.TrimSpace(reqAddress) == "" {
 		d.Reason = "unidentified_building"
 		return d, 200, nil
 	}
@@ -422,34 +660,61 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 		return d, 503, nil
 	}
 	idKey := key(city, id)
+	otherKey := siteKey(city, id)
+	if site {
+		idKey, otherKey = otherKey, idKey
+	}
 	r.mu.Lock()
-	rec := r.db.Records[idKey]
+	if r.db.Records[otherKey].Status == "researching" {
+		r.mu.Unlock()
+		d, _ = responseDetail(city, id)
+		d.Reason = "busy"
+		return d, 429, nil
+	}
+	priorRec := r.db.Records[idKey]
+	rec := priorRec
+	if site && (rec.AnchorID != anchor.SourceID || rec.AnchorVersion != anchor.SourceVersion) {
+		rec = record{}
+	}
 	now := r.now().UTC()
 	photoOnly := false
-	refresh := refreshAvailable(d.City, rec, r.policyVersion)
+	refresh := refreshAvailable(d.City, rec, r.policyVersion) || managed && !rec.ManagedAttempted && (rec.Status == "not_found" || rec.Status == "partial" || rec.Status == "known")
 	switch rec.Status {
 	case "researching":
 		r.mu.Unlock()
-		d, _ = m.Detail(city, id)
+		d, _ = responseDetail(city, id)
 		return d, 202, nil
 	case "partial", "known":
-		photoOnly = d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero()
+		photoOnly = !managed && d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero()
 		if !photoOnly && !refresh {
 			r.mu.Unlock()
-			d, _ = m.Detail(city, id)
+			d, _ = responseDetail(city, id)
 			return d, 200, nil
 		}
 	case "not_found":
 		if !refresh && now.Sub(rec.At) < 30*24*time.Hour {
 			r.mu.Unlock()
-			d, _ = m.Detail(city, id)
+			d, _ = responseDetail(city, id)
 			return d, 200, nil
 		}
 	case "failed":
 		if now.Sub(rec.At) < 10*time.Minute {
 			r.mu.Unlock()
-			d, _ = m.Detail(city, id)
+			d, _ = responseDetail(city, id)
 			return d, 200, nil
+		}
+	}
+	pilotKey := key(city, id)
+	if managed && !photoOnly {
+		if r.db.PilotReservations[pilotKey] {
+			r.mu.Unlock()
+			d.Reason = "managed_pilot_already_used"
+			return d, 429, nil
+		}
+		if len(r.db.PilotReservations) >= r.pilotLimit {
+			r.mu.Unlock()
+			d.Reason = "managed_pilot_limit"
+			return d, 429, nil
 		}
 	}
 	if r.db.Day != now.Format(time.DateOnly) {
@@ -488,6 +753,16 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 		pending.Status, pending.Stage, pending.Reason = "researching", "identification", ""
 		pending.Refresh = refresh
 		pending.PhotoOnly = false
+		pending.ResearchAlgorithm = algorithm
+		pending.ResearchAccuracy = accuracy
+		if anchor != nil {
+			pending.AnchorID = anchor.SourceID
+			pending.AnchorVersion = anchor.SourceVersion
+		}
+		if managed {
+			pending.ManagedAttempted = true
+			r.db.PilotReservations[pilotKey] = true
+		}
 		// Reserve the policy upgrade before any paid work. A crash cannot
 		// consume the same one-time refresh again automatically.
 		if d.City == "samui" {
@@ -505,7 +780,20 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 		}
 	}
 
-	req := ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero())}
+	req := ResearchRequest{City: d.City, ID: d.ID, Name: reqName, Address: reqAddress, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, Managed: managed && !photoOnly, Accuracy: accuracy, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero() && !(managed && !rec.ManagedAttempted))}
+	req.Scope = "building"
+	if anchor != nil {
+		req.AnchorID = anchor.SourceID
+		req.RetrievalIdentity = &RetrievalIdentity{Name: anchor.Name, Address: anchor.Address, Locality: anchor.Locality, Scope: anchor.Scope, Aliases: append([]string(nil), anchor.Aliases...)}
+		if genericManagedName(anchor.Name) {
+			req.RetrievalIdentity.Name = ""
+			req.RetrievalIdentity.Aliases = nil
+		}
+	}
+	if site {
+		req.Scope = "site"
+		req.SkipPhoto = true
+	}
 	req.Trace = r.traces.begin(req, r.db.Records[idKey].AlgorithmVersion, rec.Info, photoStatusFor(rec))
 	pending := r.db.Records[idKey]
 	pending.TraceRunID = req.Trace.ID()
@@ -514,6 +802,9 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 	pending.TraceErrorStage = ""
 	r.db.Records[idKey] = pending
 	if err := r.save(); err != nil {
+		if managed && !photoOnly {
+			delete(r.db.PilotReservations, pilotKey)
+		}
 		if !photoOnly {
 			if owner {
 				r.db.OwnerTotal--
@@ -522,10 +813,10 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 				r.db.Users[user]--
 			}
 		}
-		if rec.Status == "" {
+		if priorRec.Status == "" {
 			delete(r.db.Records, idKey)
 		} else {
-			r.db.Records[idKey] = rec
+			r.db.Records[idKey] = priorRec
 		}
 		req.Trace.Error("queued", "storage_failed")
 		req.Trace.Finish("failed", rec.Info, photoStatusFor(rec))
@@ -536,14 +827,14 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 	r.mu.Unlock()
 	// Independent of request context: the worker owns its own bounded timeout.
 	go r.run(idKey, req)
-	d, _ = m.Detail(city, id)
+	d, _ = responseDetail(city, id)
 	return d, 202, nil
 }
 
 // setStage records actual work transitions; no external message is accepted as a stage.
 func (r *Research) setStage(id, stage string) {
 	switch stage {
-	case "identification", "research", "checking_sources", "photos", "saving":
+	case "identification", "research", "searching_web", "reading_sources", "extracting", "checking_sources", "photos", "saving":
 	default:
 		return
 	}
@@ -571,18 +862,23 @@ func (r *Research) run(id string, req ResearchRequest) {
 		req.Trace.Stage("identification")
 	}
 	result, err := r.researcher(ctx, req, func(stage string) { r.setStage(id, stage); req.Trace.Stage(stage) })
-	actualStage := r.read(req.City, req.ID).Stage
+	actualStage := r.readKey(id).Stage
 	r.setStage(id, "saving")
 	req.Trace.Stage("saving")
 	now := r.now().UTC()
 	if result.Photo != nil && (!validLicensedPhoto(result.Photo) || !photoNear(req.Lat, req.Lon, result.Photo)) {
 		result.Photo = nil
 	}
-	old := r.read(req.City, req.ID)
-	rec := record{Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt}
+	old := r.readKey(id)
+	if req.Scope == "site" {
+		result.Facts = normalizeSiteFacts(result.Facts)
+		result.Photo = nil
+		result.PhotoAttempted = false
+	}
+	rec := record{AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, Status: "partial", Stage: "done", Info: normalizedFacts(result.Facts), Photo: result.Photo, At: now, AlgorithmVersion: old.AlgorithmVersion, PhotoCheckedAt: old.PhotoCheckedAt, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
 	// A later text refresh cannot invalidate or replace an already checked
 	// licensed photo, nor repeat a completed no-match photo lookup.
-	if old.Photo != nil {
+	if old.Photo != nil && req.Scope != "site" {
 		rec.Photo = old.Photo
 	}
 	if req.City == "samui" && (result.PhotoAttempted || result.Photo != nil || req.PhotoOnly) {
@@ -640,7 +936,7 @@ func (r *Research) run(id string, req ResearchRequest) {
 			rec.Photo = old.Photo
 			r.db.Records[id] = rec
 		} else {
-			r.db.Records[id] = record{Status: "failed", Stage: "failed", At: r.now().UTC(), Reason: "storage_failed"}
+			r.db.Records[id] = record{Status: "failed", Stage: "failed", At: r.now().UTC(), Reason: "storage_failed", AnchorID: old.AnchorID, AnchorVersion: old.AnchorVersion, ManagedAttempted: old.ManagedAttempted, ResearchAlgorithm: old.ResearchAlgorithm, ResearchAccuracy: old.ResearchAccuracy}
 		}
 		fmt.Fprintln(os.Stderr, "could not save research")
 		req.Trace.Error("saving", "storage_failed")
@@ -769,7 +1065,7 @@ func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *i
 	for key, rec := range r.db.Records {
 		id, ok := strings.CutPrefix(key, "samui/")
 		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly || rec.Refresh) && (len(rec.Info) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
-			if f, exists := m.Feature(city, id); exists && m.uniqueFeature(f) && (len(rec.Info) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
+			if f, exists := m.Feature(city, id); exists && (m.uniqueFeature(f) || rec.AnchorID != "" && m.validBuildingAnchor(city, id, rec.AnchorID, rec.AnchorVersion)) && (len(rec.Info) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
 				candidates = append(candidates, candidate{id, rec.At})
 			}
 		}

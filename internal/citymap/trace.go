@@ -22,17 +22,20 @@ const maxTracesPerFeature = 20
 const maxTraceBytes = 96 << 10
 
 type TraceSummary struct {
-	RunID            string     `json:"run_id"`
-	FeatureID        string     `json:"feature_id"`
-	City             string     `json:"city"`
-	Status           string     `json:"status"`
-	Stage            string     `json:"stage"`
-	AlgorithmVersion int        `json:"algorithm_version"`
-	StartedAt        time.Time  `json:"started_at"`
-	FinishedAt       *time.Time `json:"finished_at,omitempty"`
-	DurationMS       *int64     `json:"duration_ms,omitempty"`
-	PhotoOnly        bool       `json:"photo_only,omitempty"`
-	Refresh          bool       `json:"refresh,omitempty"`
+	ResearchScope     string     `json:"research_scope,omitempty"`
+	ResearchAccuracy  string     `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm string     `json:"research_algorithm,omitempty"`
+	RunID             string     `json:"run_id"`
+	FeatureID         string     `json:"feature_id"`
+	City              string     `json:"city"`
+	Status            string     `json:"status"`
+	Stage             string     `json:"stage"`
+	AlgorithmVersion  int        `json:"algorithm_version"`
+	StartedAt         time.Time  `json:"started_at"`
+	FinishedAt        *time.Time `json:"finished_at,omitempty"`
+	DurationMS        *int64     `json:"duration_ms,omitempty"`
+	PhotoOnly         bool       `json:"photo_only,omitempty"`
+	Refresh           bool       `json:"refresh,omitempty"`
 }
 type TraceEvent struct {
 	Stage     string    `json:"stage"`
@@ -61,17 +64,34 @@ type TraceError struct {
 	Code  string    `json:"code"`
 	At    time.Time `json:"at"`
 }
+type TraceRetrievalResult struct {
+	URL        string `json:"url,omitempty"`
+	Decision   string `json:"decision"`
+	Reason     string `json:"reason"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+}
+type TraceRetrieval struct {
+	Language   string                 `json:"language"`
+	Query      string                 `json:"query"`
+	DurationMS int64                  `json:"duration_ms"`
+	Status     string                 `json:"status"`
+	Reason     string                 `json:"reason,omitempty"`
+	Results    []TraceRetrievalResult `json:"results"`
+}
 type TraceRun struct {
+	ExtractionModel string `json:"extraction_model,omitempty"`
 	TraceSummary
-	Events       []TraceEvent    `json:"events"`
-	RawAIAnswer  string          `json:"raw_ai_answer,omitempty"`
-	RawTruncated bool            `json:"raw_truncated,omitempty"`
-	RawStatus    string          `json:"raw_status,omitempty"`
-	Facts        []TraceFact     `json:"facts"`
-	Photos       []TracePhoto    `json:"photos"`
-	Errors       []TraceError    `json:"errors"`
-	SavedFacts   map[string]Fact `json:"saved_facts"`
-	PhotoStatus  string          `json:"photo_status"`
+	Events         []TraceEvent     `json:"events"`
+	RawAIAnswer    string           `json:"raw_ai_answer,omitempty"`
+	RawTruncated   bool             `json:"raw_truncated,omitempty"`
+	RawStatus      string           `json:"raw_status,omitempty"`
+	Facts          []TraceFact      `json:"facts"`
+	Photos         []TracePhoto     `json:"photos"`
+	Errors         []TraceError     `json:"errors"`
+	SavedSiteFacts map[string]Fact  `json:"saved_site_facts,omitempty"`
+	SavedFacts     map[string]Fact  `json:"saved_facts"`
+	PhotoStatus    string           `json:"photo_status"`
+	Retrieval      []TraceRetrieval `json:"retrieval,omitempty"`
 }
 type TracePage struct {
 	Runs       []TraceSummary `json:"runs"`
@@ -128,6 +148,12 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 			run.RawAIAnswer, run.RawStatus = rawText, status
 			run.RawTruncated = run.RawTruncated || redacted
 		}
+		if run.ResearchAccuracy != "strict" && run.ResearchAccuracy != "balanced" && run.ResearchAccuracy != "expanded" {
+			run.ResearchAccuracy = ""
+		}
+		if run.ResearchAlgorithm != "managed" && run.ResearchAlgorithm != "classic" {
+			run.ResearchAlgorithm = ""
+		}
 		run.Events = run.Events[:min(24, len(run.Events))]
 		for i, e := range run.Events {
 			if !validTraceStage(e.Stage) {
@@ -160,7 +186,18 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 			e.Code = safeTraceReason(e.Code)
 			run.Errors[i] = e
 		}
+		if run.ExtractionModel != "aliceai-llm-flash" {
+			run.ExtractionModel = ""
+		}
 		run.SavedFacts = safeSavedFacts(run.SavedFacts)
+		run.SavedSiteFacts = safeSavedFacts(normalizeSiteFacts(run.SavedSiteFacts))
+		if run.ResearchScope != "site" && run.ResearchScope != "building" {
+			run.ResearchScope = ""
+		}
+		run.Retrieval = run.Retrieval[:min(3, len(run.Retrieval))]
+		for i, q := range run.Retrieval {
+			run.Retrieval[i] = sanitizeRetrieval(q)
+		}
 		s.runs[id] = run
 	}
 	// An interrupted request may already have consumed paid work. Mark it
@@ -168,7 +205,11 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 	for id, run := range s.runs {
 		if run.Status == "queued" || run.Status == "researching" {
 			now := s.now().UTC()
-			rec := records[key(run.City, run.FeatureID)]
+			k := key(run.City, run.FeatureID)
+			if run.ResearchScope == "site" {
+				k = siteKey(run.City, run.FeatureID)
+			}
+			rec := records[k]
 			// Only this exact run's terminal card commit is evidence of its result.
 			// An older run or a reservation is never inferred from newer card facts.
 			if rec.TraceRunID == id && rec.TraceCommitted && !rec.TraceFinishedAt.IsZero() &&
@@ -197,7 +238,11 @@ func openTraceStore(dir string, now func() time.Time, records map[string]record)
 				if len(run.Errors) < 16 {
 					run.Errors = append(run.Errors, TraceError{Stage: run.Stage, Code: "interrupted_unknown", At: now})
 				}
-				finishTrace(&run, now, "failed", run.SavedFacts, run.PhotoStatus)
+				saved := run.SavedFacts
+				if run.ResearchScope == "site" {
+					saved = run.SavedSiteFacts
+				}
+				finishTrace(&run, now, "failed", saved, run.PhotoStatus)
 			}
 			if err := s.save(run); err == nil {
 				s.runs[id] = run
@@ -282,8 +327,16 @@ func (s *traceStore) begin(req ResearchRequest, version int, initialFacts map[st
 	}
 	id := hex.EncodeToString(raw[:])
 	now := s.now().UTC()
-	run := TraceRun{TraceSummary: TraceSummary{RunID: id, FeatureID: req.ID, City: req.City, Status: "queued", Stage: "queued", AlgorithmVersion: version, StartedAt: now, PhotoOnly: req.PhotoOnly, Refresh: req.Refresh},
+	algorithm := "classic"
+	if req.Managed {
+		algorithm = "managed"
+	}
+	run := TraceRun{TraceSummary: TraceSummary{ResearchScope: req.Scope, ResearchAccuracy: req.Accuracy, ResearchAlgorithm: algorithm, RunID: id, FeatureID: req.ID, City: req.City, Status: "queued", Stage: "queued", AlgorithmVersion: version, StartedAt: now, PhotoOnly: req.PhotoOnly, Refresh: req.Refresh},
 		Events: []TraceEvent{{Stage: "queued", Status: "started", At: now}}, Facts: []TraceFact{}, Photos: []TracePhoto{}, Errors: []TraceError{}, SavedFacts: safeSavedFacts(initialFacts), PhotoStatus: initialPhotoStatus}
+	if req.Scope == "site" {
+		run.SavedSiteFacts = safeSavedFacts(normalizeSiteFacts(initialFacts))
+		run.SavedFacts = nil
+	}
 	if err := s.save(run); err != nil {
 		return nil
 	}
@@ -327,7 +380,7 @@ func validTraceStatus(status string) bool {
 }
 func validTraceStage(stage string) bool {
 	switch stage {
-	case "queued", "identification", "research", "checking_sources", "photos", "saving", "done", "failed":
+	case "queued", "identification", "research", "searching_web", "reading_sources", "extracting", "checking_sources", "photos", "saving", "done", "failed":
 		return true
 	}
 	return false
@@ -361,6 +414,42 @@ func (r *TraceRecorder) Skip(stage string) {
 			run.Events = append(run.Events, TraceEvent{Stage: stage, Status: "skipped", At: now, ElapsedMS: max(0, now.Sub(run.StartedAt).Milliseconds())})
 		}
 	})
+}
+func sanitizeRetrieval(q TraceRetrieval) TraceRetrieval {
+	if q.Language != "en" && q.Language != "th" {
+		q.Language = "unknown"
+	}
+	q.Query = safeTraceText(q.Query, 400)
+	q.DurationMS = max(0, min(q.DurationMS, 120000))
+	if q.Status != "completed" && q.Status != "failed" {
+		q.Status = "failed"
+	}
+	if q.Reason != "" {
+		q.Reason = safeTraceReason(q.Reason)
+	}
+	q.Results = q.Results[:min(5, len(q.Results))]
+	for i, result := range q.Results {
+		result.URL = safeTraceURL(result.URL)
+		switch result.Decision {
+		case "selected", "discovery_only", "rejected":
+		default:
+			result.Decision = "rejected"
+		}
+		result.Reason = safeTraceReason(result.Reason)
+		result.DurationMS = max(0, min(result.DurationMS, 120000))
+		q.Results[i] = result
+	}
+	return q
+}
+func (r *TraceRecorder) Retrieval(q TraceRetrieval) {
+	r.update(func(run *TraceRun) {
+		if len(run.Retrieval) < 3 {
+			run.Retrieval = append(run.Retrieval, sanitizeRetrieval(q))
+		}
+	})
+}
+func (r *TraceRecorder) ExtractionStarted() {
+	r.update(func(run *TraceRun) { run.ExtractionModel = "aliceai-llm-flash" })
 }
 func (r *TraceRecorder) RawAnswer(answer string) {
 	// The only input is the provider's output text. Never pass request
@@ -418,8 +507,14 @@ func finishTrace(run *TraceRun, now time.Time, status string, saved map[string]F
 	run.FinishedAt = &now
 	run.DurationMS = &duration
 	run.Events = append(run.Events, TraceEvent{Stage: run.Stage, Status: eventStatus, At: now, ElapsedMS: duration})
-	run.SavedFacts = safeSavedFacts(saved)
-	run.PhotoStatus = photoStatus
+	if run.ResearchScope == "site" {
+		run.SavedSiteFacts = safeSavedFacts(normalizeSiteFacts(saved))
+		run.SavedFacts = nil
+		run.PhotoStatus = "not_tried"
+	} else {
+		run.SavedFacts = safeSavedFacts(saved)
+		run.PhotoStatus = photoStatus
+	}
 }
 func (r *TraceRecorder) Finish(status string, saved map[string]Fact, photoStatus string) {
 	if r == nil {
@@ -467,6 +562,11 @@ func (s *traceStore) get(city, id, runID string) (TraceRun, bool) {
 	run.Photos = slices.Clone(run.Photos)
 	run.Errors = slices.Clone(run.Errors)
 	run.SavedFacts = maps.Clone(run.SavedFacts)
+	run.SavedSiteFacts = maps.Clone(run.SavedSiteFacts)
+	run.Retrieval = slices.Clone(run.Retrieval)
+	for i := range run.Retrieval {
+		run.Retrieval[i].Results = slices.Clone(run.Retrieval[i].Results)
+	}
 	return run, true
 }
 func (m *Map) TraceAvailable() bool { return m.research != nil && m.research.traces != nil }

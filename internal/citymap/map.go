@@ -94,6 +94,7 @@ type Map struct {
 	research    *Research
 	samuiSearch *searchIndex
 	samuiHouses map[string]string
+	osm         *osmEnrichment
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)

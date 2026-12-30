@@ -21,18 +21,22 @@ const problemRetention = 90 * 24 * time.Hour
 // Problem groups repeated occurrences by house, algorithm revision, stage,
 // category and outcome; its fields never contain provider payloads or prompts.
 type Problem struct {
-	HouseID      string    `json:"house_id"`
-	Algorithm    string    `json:"algorithm"`
-	Edition      string    `json:"edition"`
-	Stage        string    `json:"stage"`
-	Category     string    `json:"category"`
-	Status       string    `json:"status"`
-	FirstAt      time.Time `json:"first_at"`
-	LastAt       time.Time `json:"last_at"`
-	Count        int       `json:"count"`
-	HTTPStatus   int       `json:"http_status,omitempty"`
-	ProviderCode string    `json:"provider_code,omitempty"`
-	Operation    string    `json:"operation,omitempty"`
+	HouseID           string    `json:"house_id"`
+	Algorithm         string    `json:"algorithm"`
+	Edition           string    `json:"edition"`
+	Stage             string    `json:"stage"`
+	Category          string    `json:"category"`
+	Status            string    `json:"status"`
+	FirstAt           time.Time `json:"first_at"`
+	LastAt            time.Time `json:"last_at"`
+	Count             int       `json:"count"`
+	HTTPStatus        int       `json:"http_status,omitempty"`
+	ProviderCode      string    `json:"provider_code,omitempty"`
+	Operation         string    `json:"operation,omitempty"`
+	ProviderParameter string    `json:"provider_parameter,omitempty"`
+	PromptRunes       int       `json:"prompt_runes,omitempty"`
+	PromptUTF8Bytes   int       `json:"prompt_utf8_bytes,omitempty"`
+	PromptUTF16Units  int       `json:"prompt_utf16_units,omitempty"`
 }
 
 type ProblemFilter struct {
@@ -48,16 +52,18 @@ type ProblemPage struct {
 }
 
 type diagnostic struct {
-	stage, category         string
-	httpStatus              int
-	providerCode, operation string
+	stage, category                                string
+	httpStatus                                     int
+	providerCode, operation                        string
+	providerParameter                              string
+	promptRunes, promptUTF8Bytes, promptUTF16Units int
 }
 
 func diagnose(stage string, err error) diagnostic {
 	d := diagnostic{stage: stage, category: category(err)}
 	var status *statusError
 	if errors.As(err, &status) {
-		d.httpStatus, d.providerCode, d.operation = status.code, status.providerCode, status.operation
+		d.httpStatus, d.providerCode, d.operation, d.providerParameter = status.code, status.providerCode, status.operation, status.parameter
 	}
 	return d
 }
@@ -207,13 +213,14 @@ func (service *Service) recordProblems(id string, diagnostics []diagnostic, stat
 	houseID := strings.TrimSuffix(id, betaSuffix)
 	for _, item := range diagnostics {
 		pos := slices.IndexFunc(data, func(p Problem) bool {
-			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status && p.HTTPStatus == item.httpStatus && p.ProviderCode == item.providerCode && p.Operation == item.operation
+			return p.HouseID == houseID && p.Algorithm == algorithm && p.Edition == edition && p.Stage == item.stage && p.Category == item.category && p.Status == status && p.HTTPStatus == item.httpStatus && p.ProviderCode == item.providerCode && p.Operation == item.operation && p.ProviderParameter == item.providerParameter
 		})
 		if pos >= 0 {
 			data[pos].Count++
 			data[pos].LastAt = now
+			data[pos].PromptRunes, data[pos].PromptUTF8Bytes, data[pos].PromptUTF16Units = item.promptRunes, item.promptUTF8Bytes, item.promptUTF16Units
 		} else {
-			data = append(data, Problem{HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, HTTPStatus: item.httpStatus, ProviderCode: item.providerCode, Operation: item.operation, FirstAt: now, LastAt: now, Count: 1})
+			data = append(data, Problem{HouseID: houseID, Algorithm: algorithm, Edition: edition, Stage: item.stage, Category: item.category, Status: status, HTTPStatus: item.httpStatus, ProviderCode: item.providerCode, Operation: item.operation, ProviderParameter: item.providerParameter, PromptRunes: item.promptRunes, PromptUTF8Bytes: item.promptUTF8Bytes, PromptUTF16Units: item.promptUTF16Units, FirstAt: now, LastAt: now, Count: 1})
 		}
 	}
 	data = trimProblems(data, now)

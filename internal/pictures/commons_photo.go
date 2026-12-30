@@ -9,8 +9,12 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/steria-team/steria/internal/citymap"
 )
@@ -50,6 +54,14 @@ func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *
 		"prop": {"coordinates|imageinfo"}, "iiprop": {"url|size|mime|mediatype|extmetadata"},
 		"iiurlwidth": {"960"}, "iiextmetadatafilter": {"Artist|LicenseShortName|LicenseUrl|ImageDescription|Restrictions"},
 	}
+	pages, err := queryCommonsPhotos(ctx, client, params)
+	if err != nil {
+		return nil, err
+	}
+	return chooseCommonsPhoto(req, pages), nil
+}
+
+func queryCommonsPhotos(ctx context.Context, client *http.Client, params url.Values) ([]commonsPage, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://commons.wikimedia.org/w/api.php?"+params.Encode(), nil)
 	if err != nil {
 		return nil, err
@@ -80,7 +92,7 @@ func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *
 	if len(payload.Error) > 0 && string(payload.Error) != "null" {
 		return nil, fmt.Errorf("Commons metadata error")
 	}
-	return chooseCommonsPhoto(req, payload.Query.Pages), nil
+	return payload.Query.Pages, nil
 }
 
 func distanceMeters(lat1, lon1, lat2, lon2 float64) float64 {
@@ -117,7 +129,7 @@ func exactPhotoIdentity(req citymap.ResearchRequest, text string) bool {
 
 func permittedCommonsLicense(name, link string) bool {
 	u, err := url.Parse(link)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() != "creativecommons.org" || u.User != nil {
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() != "creativecommons.org" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
 		return false
 	}
 	prefix := strings.TrimSuffix(u.Path, "/")
@@ -144,6 +156,14 @@ func safeCommonsPhotoURLs(source, page string) bool {
 }
 
 func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citymap.LicensedPhoto {
+	chosen, decisions := selectCommonsPhoto(req, pages, func(p commonsPage) bool {
+		return exactPhotoIdentity(req, p.Title+" "+p.ImageInfo[0].ExtMetadata["ImageDescription"].Value)
+	}, false)
+	req.Trace.Photos(decisions)
+	return chosen
+}
+
+func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identity func(commonsPage) bool, strictCoords bool) (*citymap.LicensedPhoto, []citymap.TracePhoto) {
 	var chosen *citymap.LicensedPhoto
 	chosenIndex := -1
 	closest := 40.0
@@ -161,7 +181,7 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 			reject("unsupported_media")
 			continue
 		}
-		if !safeCommonsPhotoURLs(i.ThumbURL, i.DescriptionURL) {
+		if !safeCommonsPhotoURLs(i.ThumbURL, i.DescriptionURL) || strictCoords && !sameCommonsFile(p.Title, i.ThumbURL, i.DescriptionURL) {
 			reject("invalid_photo_url")
 			continue
 		}
@@ -181,7 +201,7 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 			reject("restricted_photo")
 			continue
 		}
-		if !exactPhotoIdentity(req, p.Title+" "+m["ImageDescription"].Value) {
+		if !identity(p) {
 			reject("photo_identity_mismatch")
 			continue
 		}
@@ -189,7 +209,11 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 		// threshold and tie ordering. Never accept a nearby mismatched photo.
 		nearest := math.Inf(1)
 		var point commonsCoord
+		conflictingCoordinates := false
 		for _, coord := range p.Coordinates {
+			if strictCoords && (math.IsNaN(coord.Lat) || math.IsNaN(coord.Lon) || math.Abs(coord.Lat) > 90 || math.Abs(coord.Lon) > 180 || distanceMeters(req.Lat, req.Lon, coord.Lat, coord.Lon) > 40) {
+				conflictingCoordinates = true
+			}
 			distance := distanceMeters(req.Lat, req.Lon, coord.Lat, coord.Lon)
 			if !math.IsNaN(distance) && distance <= nearest {
 				nearest = distance
@@ -202,7 +226,7 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 		}
 		rounded := int(math.Round(nearest))
 		d.DistanceM = &rounded
-		if nearest > 40 {
+		if nearest > 40 || conflictingCoordinates {
 			reject("photo_too_far")
 			continue
 		}
@@ -222,6 +246,248 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 	if len(decisions) == 0 {
 		decisions = append(decisions, citymap.TracePhoto{Decision: "rejected", Reason: "no_candidates"})
 	}
+	return chosen, decisions
+}
+
+// CommonsPhotoHints must originate from a verified, exact footprint identity,
+// not from a nearby POI, model proposal or a guessed translation/QID.
+type CommonsPhotoHints struct {
+	Aliases       []string
+	WikidataID    string
+	WikidataImage string // exact P18 filename from verified item
+	Category      string // exact Commons category from verified item
+	Scope         string // building or site, empty means canonical imported label only
+}
+
+var commonsQID = regexp.MustCompile(`^Q[1-9][0-9]{0,15}$`)
+
+// The managed pipeline starts with the geographical API, then tries an exact
+// named search and at most one trusted alternative (depicts ID or alias).
+// All three are metadata-only, and every candidate passes the same guards.
+// The old pipeline remains on its original single geosearch.
+func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, client *http.Client, hints CommonsPhotoHints) (*citymap.LicensedPhoto, error) {
+	names := managedCommonsNames(req, hints)
+	if req.City != "samui" || req.Lat == 0 || req.Lon == 0 || math.IsNaN(req.Lat) || math.IsNaN(req.Lon) || math.Abs(req.Lat) > 90 || math.Abs(req.Lon) > 180 || len(names) == 0 || hints.Scope == "site" {
+		reason := "photo_identity_mismatch"
+		if req.Lat == 0 || req.Lon == 0 {
+			reason = "missing_coordinates"
+		}
+		req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: reason}})
+		return nil, nil
+	}
+	base := func() url.Values {
+		return url.Values{"action": {"query"}, "format": {"json"}, "formatversion": {"2"}, "maxlag": {"5"},
+			"prop": {"coordinates|imageinfo"}, "iiprop": {"url|size|mime|mediatype|extmetadata"},
+			"iiurlwidth": {"960"}, "iiextmetadatafilter": {"Artist|LicenseShortName|LicenseUrl|ImageDescription|Restrictions"}}
+	}
+	geosearch := base()
+	geosearch.Set("generator", "geosearch")
+	geosearch.Set("ggscoord", fmt.Sprintf("%.6f|%.6f", req.Lat, req.Lon))
+	geosearch.Set("ggsradius", "100")
+	geosearch.Set("ggsnamespace", "6")
+	geosearch.Set("ggslimit", "8")
+	queries := []url.Values{geosearch}
+	addSearch := func(text string) {
+		params := base()
+		params.Set("generator", "search")
+		params.Set("gsrnamespace", "6")
+		params.Set("gsrlimit", "4")
+		params.Set("gsrsearch", text)
+		queries = append(queries, params)
+	}
+	// Normalized literal text is quoted; provider-specific search syntax
+	// cannot be injected through a map name or alias.
+	addSearch(`"` + names[0] + `" Samui`)
+	if hints.Scope == "building" && commonsQID.MatchString(hints.WikidataID) {
+		if image := safeCommonsHint(hints.WikidataImage, "File:"); image != "" {
+			params := base()
+			params.Set("titles", "File:"+image)
+			queries = append(queries, params)
+		} else {
+			addSearch("haswbstatement:P180=" + hints.WikidataID)
+		}
+	} else if len(names) > 1 {
+		addSearch(`"` + names[1] + `" เกาะสมุย`)
+	} else if hints.Scope == "building" {
+		if category := safeCommonsHint(hints.Category, "Category:"); category != "" {
+			addSearch(`incategory:"` + category + `"`)
+		}
+	}
+	var decisions []citymap.TracePhoto
+	seen := map[string]bool{}
+	for _, query := range queries {
+		if ctx.Err() != nil {
+			req.Trace.Photos(decisions)
+			return nil, ctx.Err()
+		}
+		pages, err := queryCommonsPhotos(ctx, client, query)
+		if err != nil {
+			// Network, HTTP, maxlag and permission errors are not "no
+			// candidates". Respect the provider and do not fallback/retry.
+			req.Trace.Photos(decisions)
+			return nil, err
+		}
+		limit := 4
+		if query.Get("generator") == "geosearch" {
+			limit = 8
+		}
+		var fresh []commonsPage
+		for _, p := range pages[:min(limit, len(pages))] {
+			if seen[p.Title] {
+				continue
+			}
+			seen[p.Title] = true
+			fresh = append(fresh, p)
+		}
+		chosen, items := selectCommonsPhoto(req, fresh, func(p commonsPage) bool { return managedPhotoIdentity(req, p, names) }, true)
+		decisions = append(decisions, items...)
+		if chosen != nil {
+			// Keep accepted item within the trace cap even after earlier
+			// misses (the per-request budgets total no more than sixteen).
+			req.Trace.Photos(decisions)
+			return chosen, nil
+		}
+	}
 	req.Trace.Photos(decisions)
-	return chosen
+	return nil, nil
+}
+
+func managedCommonsNames(req citymap.ResearchRequest, h CommonsPhotoHints) []string {
+	var names []string
+	add := func(raw string) {
+		name := normalizeEvidence(raw)
+		if utf8.RuneCountInString(name) < 5 || utf8.RuneCountInString(name) > 100 || genericIdentity(name) || slices.Contains(names, name) {
+			return
+		}
+		names = append(names, name)
+	}
+	add(req.Name)
+	if h.Scope == "building" {
+		for _, alias := range h.Aliases[:min(2, len(h.Aliases))] {
+			add(alias)
+		}
+	}
+	return names
+}
+
+var commonsTitleFiller = map[string]bool{
+	"facade": true, "façade": true, "exterior": true, "front": true, "building": true, "main": true, "side": true, "view": true,
+	"a": true, "of": true, "the": true, "north": true, "south": true, "east": true, "west": true,
+	"koh": true, "ko": true, "samui": true, "surat": true, "thani": true, "thailand": true,
+	"lamai": true, "maret": true, "bophut": true, "chaweng": true,
+	"อาคาร": true, "ด้านหน้า": true, "ภายนอก": true, "ด้านนอก": true, "เกาะสมุย": true, "สมุย": true, "ประเทศไทย": true,
+	"фасад": true, "вид": true, "здание": true, "самуи": true, "таиланд": true,
+}
+
+func commonsTitleNoise(text string) bool {
+	for _, word := range strings.Fields(text) {
+		if commonsTitleFiller[word] {
+			continue
+		}
+		if strings.IndexFunc(word, func(r rune) bool { return !unicode.IsDigit(r) }) == -1 && len(word) <= 8 {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func managedPhotoIdentity(req citymap.ResearchRequest, p commonsPage, names []string) bool {
+	title := strings.TrimPrefix(p.Title, "File:")
+	for _, ext := range []string{".jpg", ".jpeg", ".png"} {
+		if strings.HasSuffix(strings.ToLower(title), ext) {
+			title = title[:len(title)-len(ext)]
+			break
+		}
+	}
+	title = normalizeEvidence(title)
+	desc := normalizeEvidence(p.ImageInfo[0].ExtMetadata["ImageDescription"].Value)
+	// A full subject in the filename is necessary. "Near <hotel>", annex,
+	// room and similar names are not the selected object. The description
+	// must independently mention the same canonical/verified name.
+	identity := false
+	for _, name := range names {
+		if !phraseContains(title, name) {
+			continue
+		}
+		before, after, ok := strings.Cut(title, name)
+		if !ok || !commonsTitleNoise(before) || !commonsTitleNoise(after) {
+			continue
+		}
+		for _, alias := range names {
+			if phraseContains(desc, alias) {
+				identity = true
+				break
+			}
+		}
+		if identity {
+			break
+		}
+	}
+	if !identity {
+		return false
+	}
+	// A positive name match is not enough. Require an explicit exterior
+	// description and reject metadata about another object/part or view
+	// taken from the named site. A resort/campus name never licenses its
+	// unknown pool, a different wing or an adjacent temple pavilion.
+	remaining := title + " " + desc
+	for _, name := range names {
+		remaining = strings.ReplaceAll(remaining, name, " ")
+	}
+	remaining = strings.Join(strings.Fields(remaining), " ")
+	for _, bad := range []string{"near", "nearby", "opposite", "adjacent", "next to", "behind", "beside", "view from", "looking from", "from the", "annex", "branch", "wing", "pavilion", "villa", "interior", "room", "rooms", "pool", "spa", "garden", "beach", "lobby", "restaurant", "campus", "grounds", "complex", "sign", "signboard", "logo", "map", "aerial", "inside", "внутри", "рядом", "павильон", "бассейн", "пляж", "สวน", "สระว่ายน้ำ", "ภายใน", "ห้องพัก", "ใกล้"} {
+		if phraseContains(remaining, bad) {
+			return false
+		}
+	}
+	exterior := false
+	for _, cue := range []string{"facade", "façade", "exterior", "front", "ด้านหน้า", "ภายนอก", "ด้านนอก", "фасад", "внешний вид"} {
+		if phraseContains(remaining, cue) {
+			exterior = true
+			break
+		}
+	}
+	if !exterior {
+		return false
+	}
+	// Preserve the original address constraint, including house number and
+	// fraction when present: a similar nearby name is not sufficient.
+	if req.Address != "" && !addressAppears(req.Address, desc) {
+		return false
+	}
+	return true
+}
+
+// Exact Commons media identifiers are caller-supplied public evidence. They
+// are not instructions and cannot contain API list/search separators.
+func safeCommonsHint(raw, prefix string) string {
+	s := strings.TrimSpace(strings.TrimPrefix(raw, prefix))
+	if s == "" || utf8.RuneCountInString(s) > 160 || strings.ContainsAny(s, `|"<>{}[]:/\`) ||
+		strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) {
+		return ""
+	}
+	return s
+}
+
+func sameCommonsFile(title, source, page string) bool {
+	p, pe := url.Parse(page)
+	u, ue := url.Parse(source)
+	if pe != nil || ue != nil || p.RawQuery != "" || u.RawQuery != "" || p.Fragment != "" || u.Fragment != "" {
+		return false
+	}
+	canonical := func(s string) string { return strings.ReplaceAll(s, "_", " ") }
+	filename := canonical(strings.TrimPrefix(title, "File:"))
+	if filename == "" || canonical(strings.TrimPrefix(p.Path, "/wiki/File:")) != filename {
+		return false
+	}
+	parts := strings.Split(u.Path, "/")
+	if len(parts) < 2 {
+		return false
+	}
+	actual := parts[len(parts)-1]
+	if strings.HasPrefix(u.Path, "/wikipedia/commons/thumb/") {
+		actual = parts[len(parts)-2]
+	}
+	return canonical(actual) == filename
 }

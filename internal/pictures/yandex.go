@@ -123,6 +123,14 @@ var (
 )
 
 func (yandex *Yandex) chat(ctx context.Context, model string, content any) (string, error) {
+	return yandex.chatWithLimit(ctx, model, content, 0)
+}
+
+func (yandex *Yandex) ExtractBuilding(ctx context.Context, prompt string) (string, error) {
+	return yandex.chatWithLimit(ctx, "aliceai-llm-flash", prompt, 1500)
+}
+
+func (yandex *Yandex) chatWithLimit(ctx context.Context, model string, content any, limit int) (string, error) {
 	var reply struct {
 		Choices []struct {
 			Message struct {
@@ -135,6 +143,9 @@ func (yandex *Yandex) chat(ctx context.Context, model string, content any) (stri
 	body := map[string]any{
 		"model": "gpt://" + yandex.Folder + "/" + model, "temperature": 0.2,
 		"messages": []map[string]any{{"role": "user", "content": content}},
+	}
+	if limit > 0 {
+		body["max_completion_tokens"] = limit
 	}
 	if model == yandexEyeModel {
 		// Qwen enables reasoning by default. For this bounded extraction task
@@ -265,6 +276,7 @@ func (yandex *Yandex) Paint(ctx context.Context, prompt string) ([]byte, error) 
 type statusError struct {
 	code         int
 	providerCode string
+	parameter    string
 	operation    string
 	retryAfter   time.Duration
 }
@@ -326,6 +338,20 @@ func safeProviderCode(raw []byte) string {
 			"rate_limit_exceeded", "invalid_request_error", "invalid_prompt", "invalid_image", "invalid_image_format", "invalid_base64_image", "invalid_image_url", "image_too_large", "image_too_small", "image_parse_error", "image_file_too_large", "unsupported_image_media_type", "empty_image_file", "failed_to_download_image", "image_file_not_found", "insufficient_quota", "server_error":
 			return code
 		}
+	}
+	return ""
+}
+
+// Retain only known parameter names from structured provider errors. Do not
+// parse or store arbitrary free-form provider messages (may contain prompts).
+func safeProviderParameter(raw []byte) string {
+	var response struct{ Error struct{ Param string } }
+	if json.Unmarshal(raw, &response) != nil {
+		return ""
+	}
+	switch response.Error.Param {
+	case "prompt", "size", "model":
+		return response.Error.Param
 	}
 	return ""
 }
@@ -397,6 +423,9 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 		// If reading failed, the rejection body is not trustworthy: no retry.
 		if err == nil && len(answer) <= maxAnswer {
 			failure.providerCode = safeProviderCode(answer)
+			if operation == "paint" {
+				failure.parameter = safeProviderParameter(answer)
+			}
 			failure.retryAfter = safeRetryAfter(response.Header.Get("Retry-After"), time.Now())
 		}
 		return failure

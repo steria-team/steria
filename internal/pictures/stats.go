@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // What the steps of a drawing cost, in US dollars. The searches and the
@@ -141,15 +143,17 @@ func (service *Service) settle(address string, job *job, drawn bool, failure err
 // wrong. Failed requests are not billed.
 type job struct {
 	Studio
-	spent         float64
-	problems      []string
-	diagnostics   []diagnostic
-	terminalStage string
-	safeNotes     bool
-	licensedOnly  bool
-	retryQuota    bool
-	retried       bool
-	currentStage  Stage
+	spent                                          float64
+	problems                                       []string
+	diagnostics                                    []diagnostic
+	terminalStage                                  string
+	insufficientReason                             string
+	promptRunes, promptUTF8Bytes, promptUTF16Units int
+	safeNotes                                      bool
+	licensedOnly                                   bool
+	retryQuota                                     bool
+	retried                                        bool
+	currentStage                                   Stage
 }
 
 func (job *job) note(what string, err error) {
@@ -234,6 +238,9 @@ func (job *job) Review(ctx context.Context, prompt string) (string, error) {
 	return answer, err
 }
 func (job *job) Paint(ctx context.Context, prompt string) ([]byte, error) {
+	job.promptRunes = utf8.RuneCountInString(prompt)
+	job.promptUTF8Bytes = len(prompt)
+	job.promptUTF16Units = len(utf16.Encode([]rune(prompt)))
 	picture, err := retryRejected(ctx, job, func() ([]byte, error) { return job.Studio.Paint(ctx, prompt) })
 	job.pay(paintCost, err)
 	return picture, err
