@@ -419,7 +419,7 @@ func (r *TraceRecorder) Skip(stage string) {
 	})
 }
 func sanitizeRetrieval(q TraceRetrieval) TraceRetrieval {
-	if q.Language != "en" && q.Language != "th" {
+	if q.Language != "en" && q.Language != "th" && q.Language != "ru" {
 		q.Language = "unknown"
 	}
 	q.Query = safeTraceText(q.Query, 400)

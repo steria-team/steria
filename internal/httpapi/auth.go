@@ -76,6 +76,10 @@ func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.
 	if illustrator == nil || visitors == nil {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if h, ok := index.ByID(r.PathValue("id")); ok && h.RequiresLicensedPhoto() {
+				if h.Photo.DisplayOnly() {
+					writeDisplayOnlyError(w)
+					return
+				}
 				writeError(w, http.StatusUnauthorized, "Sign in to draw the house")
 				return
 			}
@@ -88,6 +92,10 @@ func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.
 		house, ok := index.ByID(request.PathValue("id"))
 		if !ok {
 			illustration(index, illustrator)(writer, request)
+			return
+		}
+		if house.Photo.DisplayOnly() {
+			writeDisplayOnlyError(writer)
 			return
 		}
 		one.Lock()

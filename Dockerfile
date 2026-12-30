@@ -42,6 +42,11 @@ ENV MAP_METROPOLISES_ENABLED=true
 ENV MAP_MANAGED_RETRIEVAL_ENABLED=true
 ENV MAP_MANAGED_RETRIEVAL_PILOT_LIMIT=10
 ENV MAP_MANAGED_RETRIEVAL_SOURCE_HOSTS=en.wikipedia.org,th.wikipedia.org
+# Owner-approved Moscow pilot only: fixed ten building IDs, shared 40 RUB
+# durable reservations, explicit owner actions; standalone defaults off.
+ENV MAP_MOSCOW_RESEARCH_ENABLED=true
+ENV MAP_MOSCOW_RESEARCH_PILOT_LIMIT=10
+ENV MAP_YANDEX_PHOTO_DISCOVERY_ENABLED=true
 ENV PICTURES_DIR=/pictures
 USER 65532:65532
 EXPOSE 5000

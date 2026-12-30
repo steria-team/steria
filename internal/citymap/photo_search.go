@@ -81,6 +81,11 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 			req.PhotoSourceURL, req.PhotoSnapshot = f.Properties.SourceURL, pack.manifest.Snapshot
 		}
 	}
+	if d.City == "msk" {
+		if pack := m.metro[d.City]; pack != nil {
+			req.PhotoCandidateTitle = matchedMskPhotoCandidate(f, pack.photoCandidates[d.ID])
+		}
+	}
 	if accepted && anchor.Scope == "building" {
 		req.RetrievalIdentity = &RetrievalIdentity{Name: anchor.Name, Address: anchor.Address, Locality: anchor.Locality, Scope: "building", Aliases: anchor.Aliases}
 	}
@@ -120,6 +125,8 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	d.PhotoSearchAvailable = &available
 	autoAvailable := false
 	d.AutoPhotoAvailable = &autoAvailable
+	yandexAvailable := false
+	d.YandexPhotoSearchAvailable = &yandexAvailable
 	if m.research == nil || !m.research.photoBackfill {
 		return d
 	}
@@ -137,7 +144,7 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	}
 	if reason == "" && rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo) {
 		p := rec.Photo
-		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: p.CoordinateKind, IdentityBasis: p.IdentityBasis, SubjectID: p.SubjectID, SourceSHA1: p.SourceSHA1}
+		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: p.CoordinateKind, IdentityBasis: p.IdentityBasis, SubjectID: p.SubjectID, SourceSHA1: p.SourceSHA1, Usage: p.Usage, GenerationEligible: photoGenerationEligible(p)}
 		d.PhotoStatus = "ready"
 		d.Sources = append(d.Sources, Source{URL: p.Page, Title: "Wikimedia Commons · " + p.License})
 		h.ResearchSources = d.Sources
@@ -179,21 +186,33 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	if rec.Status == "" || delay > 0 && r.now().Sub(rec.At) >= delay {
 		available = true
 	}
+	definitiveFreeMiss := rec.Status == "not_found" && rec.Reason == "no_matching_licensed_photo" && rec.PhotoIdentity == photoIdentityFingerprint(req) && !rec.YandexPhotoAttempted
+	if (available || definitiveFreeMiss) && d.City == "msk" && moscowPilotAllowed(d.ID) && moscowPhotoPilotEnabled() && !rec.YandexPhotoAttempted {
+		r.mu.Lock()
+		yandexAvailable = !r.db.MoscowPhotoReservations[photoKey(d.City, d.ID)] && len(r.db.MoscowPhotoReservations) < 10 && r.moscowReservedMilliRub()+moscowPhotoReserveMilliRub <= moscowTotalReserveMilliRub
+		r.mu.Unlock()
+	}
 	return d
 }
 
 // StartPhoto is explicit, authenticated, globally and personally limited for
 // visitors, single-flight per building across text and photo research.
 func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error) {
-	return m.startPhoto(city, id, user, owner, false)
+	return m.startPhoto(city, id, user, owner, false, false)
+}
+
+// StartYandexPhoto is an explicit paid-discovery opt-in; ordinary manual
+// and automatic photo search never authorize this separate pilot.
+func (m *Map) StartYandexPhoto(city, id, user string, owner bool) (Detail, int, error) {
+	return m.startPhoto(city, id, user, owner, false, true)
 }
 
 // AutomaticPhoto is explicit opt-in at the actual signed-in card open. It
 // reserves a separate free-source budget, never the paid text/drawing quota.
 func (m *Map) StartAutomaticPhoto(city, id, user string) (Detail, int, error) {
-	return m.startPhoto(city, id, user, false, true)
+	return m.startPhoto(city, id, user, false, true, false)
 }
-func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, int, error) {
+func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (Detail, int, error) {
 	d, ok := m.Detail(city, id)
 	if !ok {
 		return d, 404, nil
@@ -205,6 +224,10 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, 
 		d.PhotoReason = "photo_search_disabled"
 		return d, 503, nil
 	}
+	if yandex && (!owner || d.YandexPhotoSearchAvailable == nil || !*d.YandexPhotoSearchAvailable) {
+		d.PhotoReason = "yandex_photo_pilot_unavailable"
+		return d, 403, nil
+	}
 	if d.PhotoStatus == "ready" || d.PhotoStatus == "searching" {
 		if d.PhotoStatus == "searching" {
 			return d, 202, nil
@@ -214,7 +237,7 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, 
 	if automatic && (!autoPhotoEnabled() || d.AutoPhotoAvailable == nil || !*d.AutoPhotoAvailable) {
 		return d, 200, nil
 	}
-	if d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable {
+	if !yandex && (d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable) {
 		return d, 200, nil
 	}
 	req, reason := m.photoIdentity(d)
@@ -226,9 +249,15 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, 
 	k := photoKey(city, id)
 	r.mu.Lock()
 	prior := r.db.Records[k]
+	if yandex && (prior.YandexPhotoAttempted || r.db.MoscowPhotoReservations[k] || len(r.db.MoscowPhotoReservations) >= 10 || r.moscowReservedMilliRub()+moscowPhotoReserveMilliRub > moscowTotalReserveMilliRub) {
+		r.mu.Unlock()
+		d.PhotoReason = "yandex_photo_pilot_unavailable"
+		return d, 403, nil
+	}
 	fingerprint := photoIdentityFingerprint(req)
 	stale := prior.PhotoIdentity != "" && prior.PhotoIdentity != fingerprint ||
 		prior.Photo != nil && !reviewedPhotoCurrent(req, prior.Photo, r.now().UTC())
+	definitiveFreeMiss := yandex && !stale && prior.Status == "not_found" && prior.Reason == "no_matching_licensed_photo" && prior.PhotoIdentity == fingerprint && !prior.YandexPhotoAttempted
 	if prior.Status == "researching" {
 		r.mu.Unlock()
 		d, _ = m.Detail(city, id)
@@ -244,7 +273,7 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, 
 			return d, 200, nil
 		}
 	}
-	if !stale && (prior.Photo != nil || photoRetryDelay(prior) > 0 && now.Sub(prior.At) < photoRetryDelay(prior)) {
+	if !stale && !definitiveFreeMiss && (prior.Photo != nil || photoRetryDelay(prior) > 0 && now.Sub(prior.At) < photoRetryDelay(prior)) {
 		r.mu.Unlock()
 		d, _ = m.Detail(city, id)
 		return d, 200, nil
@@ -293,7 +322,16 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, 
 		d.PhotoReason = "busy"
 		return d, 429, nil
 	}
-	r.db.Records[k] = record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic}
+	// Reserve at most one paid discovery attempt per exact object, only
+	// through explicit owner authorization plus opt-in server flag. Reserve
+	// durably before work; even unknown outcomes cannot replay paid search.
+	req.AllowYandexPhotoDiscovery = yandex && !automatic && owner && d.City == "msk" && moscowPilotAllowed(d.ID) && moscowPhotoPilotEnabled() && !prior.YandexPhotoAttempted && !r.db.MoscowPhotoReservations[k] && len(r.db.MoscowPhotoReservations) < 10 && r.moscowReservedMilliRub()+moscowPhotoReserveMilliRub <= moscowTotalReserveMilliRub
+	if req.AllowYandexPhotoDiscovery {
+		r.db.MoscowPhotoReservations[k] = true
+	}
+	req.YandexPhotoReserved = prior.YandexPhotoAttempted || r.db.MoscowPhotoReservations[k]
+	req.YandexPhotoSkipFree = req.AllowYandexPhotoDiscovery && definitiveFreeMiss
+	r.db.Records[k] = record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
 	lastAuto := r.db.AutoPhotoLastAt
 	if automatic {
 		r.db.AutoPhotoTotal++
@@ -306,6 +344,9 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic bool) (Detail, 
 		r.db.Users[user]++
 	}
 	if err := r.save(); err != nil {
+		if req.AllowYandexPhotoDiscovery {
+			delete(r.db.MoscowPhotoReservations, k)
+		}
 		if prior.Status == "" {
 			delete(r.db.Records, k)
 		} else {
@@ -342,7 +383,7 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 	})
 	r.setStage(k, "saving")
 	now := r.now().UTC()
-	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic}
+	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
 	if err != nil {
 		rec.Status = "failed"
 		rec.Stage = "failed"
@@ -374,7 +415,14 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 // 30-day validity window for fresh file/license metadata; the next explicit
 // request rechecks source, hash, authorship and license without any paid AI.
 func reviewedPhotoCurrent(req ResearchRequest, p *LicensedPhoto, now time.Time) bool {
-	if p == nil || p.IdentityBasis != "reviewed_exact_subject" {
+	if p == nil {
+		return true
+	}
+	if p.Usage == houses.PhotoDisplayOnly {
+		checked, e := time.Parse(time.RFC3339, p.CheckedAt)
+		return e == nil && !checked.After(now.Add(time.Minute)) && now.Sub(checked) <= 30*24*time.Hour
+	}
+	if p.IdentityBasis != "reviewed_exact_subject" {
 		return true
 	}
 	checked, err := time.Parse(time.RFC3339, p.CheckedAt)

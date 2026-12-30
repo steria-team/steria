@@ -38,6 +38,12 @@ func (m *Map) EnableMetropolises(dir string) error {
 		if e != nil && !os.IsNotExist(e) {
 			log.Print(architectIndexNotice(id, e))
 		}
+		if id == "msk" {
+			d.photoCandidates, e = loadMskPhotoCandidates(dir, d.manifest)
+			if e != nil && !os.IsNotExist(e) {
+				log.Print("Moscow photo candidate index unavailable; ordinary photo search retained")
+			}
+		}
 		c := metroCities[id]
 		c.Footprints = true
 		c.Snapshot = d.manifest.Snapshot
@@ -158,7 +164,7 @@ func (m *Map) metroFeed(city string, offset, limit int) ([]houses.House, int, *i
 			continue
 		}
 		if f, ok := d.feature(int(binary.BigEndian.Uint32(buf[:]))); ok {
-			if h, ok := m.canonicalDetail(m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)))).House.(houses.House); ok {
+			if h, ok := m.canonicalDetail(m.attachPurpose(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, d.manifest.Snapshot))))).House.(houses.House); ok {
 				out = append(out, h)
 			}
 		}

@@ -187,6 +187,9 @@ func betaFacts(observation betaObservation, count int) []betaFact {
 // no experimental image is published: guessing a typical facade would not test
 // whether a more precise prompt improves fidelity.
 func lookBeta(ctx context.Context, studio *job, load photoLoader, city City, house houses.House, stage func(Stage)) (Facts, error) {
+	if house.Photo.DisplayOnly() {
+		return Facts{Confidence: None}, nil
+	}
 	stage(Searching)
 	found, searchErr := studio.FindPhotos(ctx, photoQuery(house))
 	if house.Photo != nil {

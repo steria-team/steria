@@ -129,7 +129,18 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			writeError(w, 401, "sign in to search photos")
 			return
 		}
-		d, status, err := m.StartPhoto(city, id, user, visitors.Owner(token))
+		var d citymap.Detail
+		var status int
+		var err error
+		switch r.URL.Query().Get("discovery") {
+		case "":
+			d, status, err = m.StartPhoto(city, id, user, visitors.Owner(token))
+		case "yandex":
+			d, status, err = m.StartYandexPhoto(city, id, user, visitors.Owner(token))
+		default:
+			writeError(w, 400, "unsupported photo discovery")
+			return
+		}
 		if err != nil {
 			writeError(w, 500, "photo search unavailable")
 			return

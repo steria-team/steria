@@ -116,7 +116,7 @@ func (m *Map) Lookup(city, text string) (Detail, bool) {
 		if !ok {
 			return Detail{}, false
 		}
-		return m.canonicalDetail(m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)))), true
+		return m.canonicalDetail(m.attachPurpose(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, d.manifest.Snapshot))))), true
 	}
 	if city != "samui" || m.samuiSearch == nil || utf8.RuneCountInString(text) > 600 {
 		return Detail{}, false

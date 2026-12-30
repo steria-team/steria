@@ -84,6 +84,9 @@ func (proxy *photoProxy) ServeHTTP(writer http.ResponseWriter, request *http.Req
 	header.Set("Content-Length", strconv.Itoa(len(file.body)))
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Link", "<"+photo.Page+`>; rel="license"`)
+	if photo.DisplayOnly() && photo.LicenseURL != "" {
+		header.Set("Link", "<"+photo.LicenseURL+`>; rel="license", <`+photo.Page+`>; rel="describedby"`)
+	}
 	// The ID changes together with the photo.
 	if houses.MapHouseID(photo.ID) {
 		header.Set("Cache-Control", "no-cache")
