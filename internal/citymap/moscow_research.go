@@ -179,7 +179,10 @@ func (m *Map) attachMoscowResearch(d Detail) Detail {
 		d.BuildingStatus = d.Status
 		d.Status, d.Stage, d.Reason = rec.Status, rec.Stage, rec.Reason
 		d.ResearchAlgorithm = "managed"
-		d.ResearchAccuracy = "strict"
+		d.ResearchAccuracy = rec.ResearchAccuracy
+		if d.ResearchAccuracy == "" {
+			d.ResearchAccuracy = "strict"
+		}
 		d.ResearchScope = "building"
 		d.ResearchAlgorithmVersion = rec.AlgorithmVersion
 	} else {

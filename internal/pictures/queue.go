@@ -38,14 +38,18 @@ type queue struct {
 }
 
 type order struct {
-	House string    `json:"house"`
-	At    time.Time `json:"at"`
+	House     string    `json:"house"`
+	At        time.Time `json:"at"`
+	Variant   string    `json:"variant,omitempty"`
+	City      string    `json:"city,omitempty"`
+	FeatureID string    `json:"feature_id,omitempty"`
 }
 
 // Order is a drawing that a user has asked for, with what became of it.
 type Order struct {
-	House string
-	At    time.Time
+	House                    string
+	At                       time.Time
+	Variant, City, FeatureID string
 	// Status is Ready, Drawing, Unknown or Failed.
 	Status Status
 	// Stage is set while it is being drawn.
@@ -114,6 +118,19 @@ func (service *Service) put(user, id string) {
 	service.queue.Orders[user] = orders[:min(len(orders), maxOrders)]
 }
 
+// Approximate rows remain linked to their exact map contour even without a
+// photograph/reverse photo index; one row per house and no default pairing.
+func (service *Service) putApproximate(user string, h houses.House) {
+	service.put(user, h.ID())
+	orders := service.queue.Orders[user]
+	if len(orders) > 0 && orders[0].House == h.ID() {
+		orders[0].Variant = "approximate"
+		orders[0].City = h.CityID
+		orders[0].FeatureID = h.FeatureID
+		service.queue.Orders[user] = orders
+	}
+}
+
 // Follow adds a house that somebody else is having drawn to the list of the
 // user. It costs nothing.
 func (service *Service) Follow(house houses.House, user string) error {
@@ -139,7 +156,19 @@ func (service *Service) Orders(user string) ([]Order, error) {
 	defer service.mutex.Unlock()
 	var orders []Order
 	for _, one := range service.queue.Orders[user] {
-		found := Order{House: one.House, At: one.At}
+		found := Order{House: one.House, At: one.At, Variant: one.Variant, City: one.City, FeatureID: one.FeatureID}
+		if one.Variant == "approximate" {
+			if !service.ApproximateEnabled() {
+				continue
+			}
+			status, stage, err := service.orderStatus(one.House + approximateSuffix)
+			if err != nil {
+				return nil, err
+			}
+			found.Status, found.Stage = status, stage
+			orders = append(orders, found)
+			continue
+		}
 		status, stage, err := service.orderStatus(one.House)
 		if err != nil {
 			return nil, err
@@ -185,6 +214,12 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	for id, tries := range service.queue.Tries {
+		if strings.HasSuffix(id, approximateSuffix) {
+			if _, running := service.drawing[id]; !running {
+				service.resumeApproximate(id, tries)
+			}
+			continue
+		}
 		if strings.HasSuffix(id, betaSuffix) && !service.BetaEnabled() {
 			continue
 		}
@@ -254,7 +289,8 @@ func (service *Service) forget() error {
 		orders = slices.DeleteFunc(orders, func(order order) bool {
 			_, ok := service.drawing[order.House]
 			_, beta := service.drawing[order.House+betaSuffix]
-			return !ok && !beta
+			_, approximate := service.drawing[order.House+approximateSuffix]
+			return !ok && !beta && !approximate
 		})
 		if len(orders) == 0 {
 			delete(service.queue.Orders, user)

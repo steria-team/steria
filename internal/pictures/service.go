@@ -51,17 +51,21 @@ const (
 
 // Service draws each house once and keeps the picture in a folder.
 type Service struct {
-	dir           string
-	city          City
-	studio        Studio
-	load          photoLoader
-	perDay        int
-	betaDisabled  bool
-	managed       *managedRetrieval
-	moscow        *managedRetrieval
-	purposeReader *managedRetrieval
-	slots         chan struct{}
-	now           func() time.Time
+	dir                 string
+	city                City
+	studio              Studio
+	load                photoLoader
+	perDay              int
+	betaDisabled        bool
+	approximateEnabled  bool
+	approximateReserve  func(city, id, kind string) error
+	approximateFinish   func(city, id, kind string, success bool)
+	approximateDeadline time.Time
+	managed             *managedRetrieval
+	moscow              *managedRetrieval
+	purposeReader       *managedRetrieval
+	slots               chan struct{}
+	now                 func() time.Time
 
 	mutex    sync.Mutex
 	drawing  map[string]Stage
@@ -75,11 +79,17 @@ type Service struct {
 
 // record is kept next to the picture and tells what it is based on.
 type record struct {
-	Address              string    `json:"address"`
-	Facts                Facts     `json:"facts"`
-	Prompt               string    `json:"prompt,omitempty"`
-	CheckedAt            time.Time `json:"checked_at,omitzero"`
-	BetaEvidenceRevision int       `json:"beta_evidence_revision,omitempty"`
+	Address              string                         `json:"address"`
+	Facts                Facts                          `json:"facts"`
+	Prompt               string                         `json:"prompt,omitempty"`
+	CheckedAt            time.Time                      `json:"checked_at,omitzero"`
+	BetaEvidenceRevision int                            `json:"beta_evidence_revision,omitempty"`
+	Approximate          bool                           `json:"approximate,omitempty"`
+	ApproximateCity      string                         `json:"approximate_city,omitempty"`
+	ApproximateFeature   string                         `json:"approximate_feature,omitempty"`
+	SourceFacts          map[string]houses.ResearchFact `json:"source_facts,omitempty"`
+	NightReserved        bool                           `json:"night_reserved,omitempty"`
+	NightDeadline        time.Time                      `json:"night_deadline,omitzero"`
 }
 
 // Picture is a drawing, or what is known about it so far.
@@ -96,9 +106,11 @@ type Story struct {
 	Prompt string `json:"prompt"`
 	Unique string `json:"unique"`
 	// Photos is how many photos of the building were studied.
-	Photos  int           `json:"photos"`
-	Photo   *houses.Photo `json:"photo,omitempty"`
-	Sources []string      `json:"sources,omitempty"`
+	Photos      int                            `json:"photos"`
+	Photo       *houses.Photo                  `json:"photo,omitempty"`
+	Sources     []string                       `json:"sources,omitempty"`
+	Approximate bool                           `json:"approximate,omitempty"`
+	SourceFacts map[string]houses.ResearchFact `json:"source_facts,omitempty"`
 }
 
 // Edition changes when the drawings are made in a new way, so that each house
@@ -160,6 +172,9 @@ func (service *Service) today() string {
 func (service *Service) path(id, extension string) string {
 	if strings.HasSuffix(id, betaSuffix) {
 		return filepath.Join(service.dir, id+".v"+BetaEdition+extension)
+	}
+	if strings.HasSuffix(id, approximateSuffix) {
+		return filepath.Join(service.dir, id+".v"+ApproximateEdition+extension)
 	}
 	return filepath.Join(service.dir, id+".v"+Edition+extension)
 }
@@ -366,12 +381,25 @@ func (service *Service) story(id string) (*Story, error) {
 	if known == nil {
 		return nil, err
 	}
-	return &Story{Prompt: known.Prompt, Unique: known.Facts.Unique, Photos: known.Facts.Photos}, nil
+	return &Story{Prompt: known.Prompt, Unique: known.Facts.Unique, Photos: known.Facts.Photos, Approximate: known.Approximate, SourceFacts: known.SourceFacts, Sources: func() []string {
+		if known.Approximate {
+			return known.Facts.Sources
+		}
+		return nil
+	}()}, nil
 }
 
 func (service *Service) run(id string, house houses.House, known *record) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), drawTimeout)
+	if known != nil && known.NightReserved && !known.NightDeadline.IsZero() {
+		cancel()
+		deadline := known.NightDeadline
+		if normal := time.Now().Add(drawTimeout); normal.Before(deadline) {
+			deadline = normal
+		}
+		ctx, cancel = context.WithDeadline(context.Background(), deadline)
+	}
 	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.RequiresLicensedPhoto(), retryQuota: true, currentStage: Queued}
 	// Persist the marker before any operation that may incur cost. If it
 	// cannot be made durable, do not start external work.
@@ -380,6 +408,11 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	checkpointErr := service.saveQueue()
 	service.mutex.Unlock()
 	var drawn bool
+	if known != nil && known.NightReserved && service.approximateFinish != nil {
+		defer func() {
+			service.approximateFinish(known.ApproximateCity, known.ApproximateFeature, "approximate", drawn)
+		}()
+	}
 	err := checkpointErr
 	if err == nil {
 		drawn, err = service.draw(ctx, job, id, house, known)
@@ -444,6 +477,18 @@ func (service *Service) run(id string, house houses.House, known *record) {
 
 // draw returns false without an error when too little is known about the house.
 func (service *Service) draw(ctx context.Context, job *job, id string, house houses.House, known *record) (bool, error) {
+	if strings.HasSuffix(id, approximateSuffix) {
+		return service.drawApproximate(ctx, job, id, known, func(stage Stage) {
+			service.mutex.Lock()
+			defer service.mutex.Unlock()
+			service.drawing[id] = stage
+			job.currentStage = stage
+			service.queue.InFlight[id] = stage
+			if e := service.saveQueue(); e != nil {
+				log.Print("queue stage could not be saved")
+			}
+		})
+	}
 	if !house.CanGenerateIllustration() {
 		return false, nil
 	}

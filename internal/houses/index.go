@@ -77,8 +77,14 @@ type House struct {
 	// Left out when no free photo of the house is known.
 	Photo *Photo `json:"photo,omitempty"`
 	// Path of a drawing by an AI, set by the server when it can draw.
-	Illustration     string `json:"illustration,omitempty"`
-	IllustrationBeta string `json:"illustration_beta,omitempty"`
+	Illustration                     string `json:"illustration,omitempty"`
+	IllustrationBeta                 string `json:"illustration_beta,omitempty"`
+	IllustrationApproximate          string `json:"illustration_approximate,omitempty"`
+	IllustrationApproximateStory     string `json:"illustration_approximate_story,omitempty"`
+	IllustrationApproximateAvailable *bool  `json:"illustration_approximate_available,omitempty"`
+	IllustrationApproximateReason    string `json:"illustration_approximate_reason,omitempty"`
+	ApproximateIdentity              bool   `json:"-"`
+	ApproximateBlockReason           string `json:"-"`
 	// Left out when unknown.
 	Purpose *Purpose `json:"purpose,omitempty"`
 	// Path to ask an AI for the present purpose, set by the server when it is

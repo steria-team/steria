@@ -72,7 +72,7 @@ func redirect(writer http.ResponseWriter, page string) {
 
 // startIllustration lets only signed-in visitors start a drawing, a few a day
 // each. The owner has no limits. What is already drawn or being drawn is open to everyone.
-func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.Service) http.HandlerFunc {
+func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.Service, locks ...*sync.Mutex) http.HandlerFunc {
 	if illustrator == nil || visitors == nil {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if h, ok := index.ByID(r.PathValue("id")); ok && h.RequiresLicensedPhoto() {
@@ -87,7 +87,10 @@ func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.
 		}
 	}
 	// Two requests at once must not get past the limit of a visitor.
-	var one sync.Mutex
+	one := &sync.Mutex{}
+	if len(locks) > 0 && locks[0] != nil {
+		one = locks[0]
+	}
 	return func(writer http.ResponseWriter, request *http.Request) {
 		house, ok := index.ByID(request.PathValue("id"))
 		if !ok {

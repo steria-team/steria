@@ -47,6 +47,10 @@ ENV MAP_MANAGED_RETRIEVAL_SOURCE_HOSTS=en.wikipedia.org,th.wikipedia.org
 ENV MAP_MOSCOW_RESEARCH_ENABLED=true
 ENV MAP_MOSCOW_RESEARCH_PILOT_LIMIT=10
 ENV MAP_YANDEX_PHOTO_DISCOVERY_ENABLED=true
+# Explicitly approved fixed night cohort; server refuses after UTC21:10 30 Dec.
+ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
+# Separate ordinary signed-in mode, no automatic AI action.
+ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
 ENV PICTURES_DIR=/pictures
 USER 65532:65532
 EXPOSE 5000

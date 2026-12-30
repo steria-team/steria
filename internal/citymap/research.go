@@ -79,6 +79,7 @@ type RetrievalIdentity struct {
 	Aliases                        []string
 }
 type ResearchRequest struct {
+	NightExperiment         bool               `json:"-"`
 	AcceptedClaims          *map[string][]Fact `json:"-"`
 	City, ID, Name, Address string
 	Lat, Lon                float64
@@ -157,19 +158,22 @@ type record struct {
 	YandexPhotoAttempted bool `json:"yandex_photo_attempted,omitempty"`
 }
 type journal struct {
-	MoscowPhotoReservations map[string]bool   `json:"moscow_photo_reservations,omitempty"`
-	MoscowReservations      map[string]bool   `json:"moscow_research_reservations,omitempty"`
-	AutoPhotoDay            string            `json:"auto_photo_day,omitempty"`
-	AutoPhotoTotal          int               `json:"auto_photo_total,omitempty"`
-	AutoPhotoUsers          map[string]int    `json:"auto_photo_users,omitempty"`
-	AutoPhotoLastAt         time.Time         `json:"auto_photo_last_at,omitzero"`
-	Version                 int               `json:"version"`
-	Day                     string            `json:"day"`
-	Total                   int               `json:"total"`
-	OwnerTotal              int               `json:"owner_total,omitempty"`
-	Users                   map[string]int    `json:"users"`
-	Records                 map[string]record `json:"records"`
-	PilotReservations       map[string]bool   `json:"managed_pilot_reservations,omitempty"`
+	NightBatch              *NightBatch             `json:"night_batch,omitempty"`
+	NightAttempts           map[string]NightAttempt `json:"night_attempts,omitempty"`
+	NightStoppedReason      string                  `json:"night_stopped_reason,omitempty"`
+	MoscowPhotoReservations map[string]bool         `json:"moscow_photo_reservations,omitempty"`
+	MoscowReservations      map[string]bool         `json:"moscow_research_reservations,omitempty"`
+	AutoPhotoDay            string                  `json:"auto_photo_day,omitempty"`
+	AutoPhotoTotal          int                     `json:"auto_photo_total,omitempty"`
+	AutoPhotoUsers          map[string]int          `json:"auto_photo_users,omitempty"`
+	AutoPhotoLastAt         time.Time               `json:"auto_photo_last_at,omitzero"`
+	Version                 int                     `json:"version"`
+	Day                     string                  `json:"day"`
+	Total                   int                     `json:"total"`
+	OwnerTotal              int                     `json:"owner_total,omitempty"`
+	Users                   map[string]int          `json:"users"`
+	Records                 map[string]record       `json:"records"`
+	PilotReservations       map[string]bool         `json:"managed_pilot_reservations,omitempty"`
 }
 type Research struct {
 	moscowEnabled  bool
@@ -238,6 +242,7 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	if r.db.PilotReservations == nil {
 		r.db.PilotReservations = map[string]bool{}
 	}
+	r.recoverNightLocked()
 	// A model call could have been charged before the crash. Do not replay it
 	// automatically; keep its reserved quota and require a later deliberate retry.
 	for id, rec := range r.db.Records {
@@ -730,6 +735,14 @@ func (m *Map) StartAlgorithm(ctx context.Context, city, id, user string, owner b
 	return m.StartAlgorithmAccuracy(ctx, city, id, user, owner, algorithm, "")
 }
 func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, owner bool, algorithm, accuracy string) (Detail, int, error) {
+	if owner && nightConfigured() && algorithm == "managed" {
+		d, ok := m.Detail(city, id)
+		if !ok {
+			return d, 404, nil
+		}
+		d.Reason = "night_explicit_required"
+		return d, 403, nil
+	}
 	if city == "msk" {
 		return m.startMoscowResearch(city, id, user, owner, algorithm, accuracy)
 	}
@@ -1023,7 +1036,7 @@ func (r *Research) setStage(id, stage string) {
 }
 func (r *Research) run(id string, req ResearchRequest) {
 	defer func() { <-r.slots }()
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := nightWorkerContext(req, 120*time.Second)
 	defer cancel()
 	if req.PhotoOnly {
 		req.Trace.Skip("research")
@@ -1118,7 +1131,17 @@ func (r *Research) run(id string, req ResearchRequest) {
 		rec.TraceErrorStage = actualStage
 	}
 	r.db.Records[id] = rec
+	if req.NightExperiment {
+		status := rec.Status
+		if rec.Stage == "failed" {
+			status = "failed"
+		}
+		r.nightFinishLocked(req.City, req.ID, req.Accuracy, status, err != nil || rec.Stage == "failed" || result.PhotoFailure.Code != "")
+	}
 	if err := r.save(); err != nil {
+		if req.NightExperiment {
+			r.db.NightStoppedReason = "storage_failure"
+		}
 		rec.TraceCommitted = false
 		if req.PhotoOnly || req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
 			rec.Status = "partial"
