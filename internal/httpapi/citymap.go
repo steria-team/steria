@@ -148,6 +148,42 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		writeJSON(w, status, d)
 	})
 	mux.HandleFunc("OPTIONS /v1/feature/{id}/photo", preflight("POST, OPTIONS"))
+	mux.HandleFunc("POST /v1/feature/{id}/purpose", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		city, id := r.URL.Query().Get("city"), r.PathValue("id")
+		if !citymap.ValidCity(city) {
+			writeError(w, 400, "unsupported city")
+			return
+		}
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer || visitors == nil {
+			writeError(w, 401, "sign in to research purpose")
+			return
+		}
+		user, ok := visitors.User(token)
+		if !ok {
+			writeError(w, 401, "sign in to research purpose")
+			return
+		}
+		d, status, err := m.StartPurpose(city, id, user, visitors.Owner(token))
+		if err != nil {
+			writeError(w, 500, "purpose search unavailable")
+			return
+		}
+		if status == 404 {
+			writeError(w, 404, "feature not found")
+			return
+		}
+		if h, ok := d.House.(houses.House); ok {
+			d.House = describe(illustrator, purposes, h)
+		}
+		if status == 202 {
+			w.Header().Set("Retry-After", "3")
+		}
+		mapCityAttribution(w, city)
+		writeJSON(w, status, d)
+	})
+	mux.HandleFunc("OPTIONS /v1/feature/{id}/purpose", preflight("POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/research/quota", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

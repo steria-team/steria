@@ -31,9 +31,13 @@ type commonsImage struct {
 	MediaType      string `json:"mediatype"`
 	Width, Height  int
 	ExtMetadata    map[string]commonsMeta `json:"extmetadata"`
+	SHA1           string                 `json:"sha1"`
 }
+type commonsCategory struct{ Title string }
 type commonsPage struct {
 	Title       string
+	PageID      int `json:"pageid"`
+	Categories  []commonsCategory
 	Coordinates []commonsCoord
 	ImageInfo   []commonsImage
 }
@@ -303,6 +307,9 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 
 // findCommonsBuildingPhoto is explicit building-only, metadata-only discovery.
 func findCommonsBuildingPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client) (*citymap.LicensedPhoto, error) {
+	if photo, handled, err := findCuratedBuildingPhoto(ctx, req, client); handled {
+		return photo, err
+	}
 	hints := CommonsPhotoHints{}
 	if req.RetrievalIdentity != nil {
 		hints.Scope = req.RetrievalIdentity.Scope

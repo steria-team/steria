@@ -93,6 +93,7 @@ type diskCity struct {
 	dataSizes                                         []int64
 	slots                                             chan struct{}
 	gzipReaders                                       sync.Pool
+	architects                                        map[string][]string
 }
 
 func fileDigest(p string) (packFile, error) {

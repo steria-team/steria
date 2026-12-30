@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "city": "bangkok",
+  "manifest_sha256": "6b686ab0edec2d605c408069674f6feae54a4493a37ebdcb4ed6b8ee6b5d680e",
+  "labels": {
+    "joachim grassi": [
+      "bangkok-osm-way-231405193"
+    ]
+  }
+}

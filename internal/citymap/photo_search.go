@@ -72,6 +72,14 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 		}
 	}
 	req := ResearchRequest{City: d.City, ID: d.ID, Name: name, Address: address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: true, ExplicitPhoto: true, Scope: "building"}
+	// Pin the exact immutable source pack for the independently reviewed
+	// landmark photo crosswalk. Other existing photo cache fingerprints
+	// must not change merely because this new route exists.
+	if d.ID == "msk-osm-relation-3062892" || d.ID == "bangkok-osm-way-231293478" {
+		if pack := m.metro[d.City]; pack != nil {
+			req.PhotoSourceURL, req.PhotoSnapshot = f.Properties.SourceURL, pack.manifest.Snapshot
+		}
+	}
 	if accepted && anchor.Scope == "building" {
 		req.RetrievalIdentity = &RetrievalIdentity{Name: anchor.Name, Address: anchor.Address, Locality: anchor.Locality, Scope: "building", Aliases: anchor.Aliases}
 	}
@@ -102,9 +110,14 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	if rec.Status != "researching" && rec.PhotoIdentity != "" && (reason != "" || rec.PhotoIdentity != photoIdentityFingerprint(req)) {
 		rec = record{}
 	}
+	if rec.Photo != nil && !reviewedPhotoCurrent(req, rec.Photo, r.now().UTC()) {
+		// Stale reviewed file/license must be checked again only on an
+		// explicit photo request, never on page load or GET.
+		rec = record{}
+	}
 	if reason == "" && rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo) {
 		p := rec.Photo
-		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt}
+		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: p.CoordinateKind, IdentityBasis: p.IdentityBasis, SubjectID: p.SubjectID, SourceSHA1: p.SourceSHA1}
 		d.PhotoStatus = "ready"
 		d.Sources = append(d.Sources, Source{URL: p.Page, Title: "Wikimedia Commons · " + p.License})
 		h.ResearchSources = d.Sources
@@ -174,7 +187,8 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 	r.mu.Lock()
 	prior := r.db.Records[k]
 	fingerprint := photoIdentityFingerprint(req)
-	stale := prior.PhotoIdentity != "" && prior.PhotoIdentity != fingerprint
+	stale := prior.PhotoIdentity != "" && prior.PhotoIdentity != fingerprint ||
+		prior.Photo != nil && !reviewedPhotoCurrent(req, prior.Photo, r.now().UTC())
 	if prior.Status == "researching" {
 		r.mu.Unlock()
 		d, _ = m.Detail(city, id)
@@ -186,7 +200,7 @@ func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error)
 		d, _ = m.Detail(city, id)
 		return d, 200, nil
 	}
-	if r.db.Records[key(city, id)].Status == "researching" || r.db.Records[siteKey(city, id)].Status == "researching" {
+	if r.db.Records[key(city, id)].Status == "researching" || r.db.Records[siteKey(city, id)].Status == "researching" || r.db.Records[purposeKey(city, id)].Status == "researching" {
 		r.mu.Unlock()
 		d.PhotoReason = "busy"
 		return d, 429, nil
@@ -260,7 +274,7 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest) {
 		rec.Stage = "failed"
 		rec.Reason = "photo_search_failed"
 	}
-	if err == nil && res.Photo != nil && validLicensedPhoto(res.Photo) && photoNear(req.Lat, req.Lon, res.Photo) {
+	if err == nil && res.Photo != nil && validLicensedPhoto(res.Photo) && reviewedPhotoCurrent(req, res.Photo, now) && photoNear(req.Lat, req.Lon, res.Photo) {
 		rec.Status = "known"
 		rec.Reason = ""
 		rec.Photo = res.Photo
@@ -280,4 +294,31 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest) {
 			r.photoIDs[id] = key(req.City, req.ID)
 		}
 	}
+}
+
+// Reviewed subject identity is distinct from camera position. Keep a bounded
+// 30-day validity window for fresh file/license metadata; the next explicit
+// request rechecks source, hash, authorship and license without any paid AI.
+func reviewedPhotoCurrent(req ResearchRequest, p *LicensedPhoto, now time.Time) bool {
+	if p == nil || p.IdentityBasis != "reviewed_exact_subject" {
+		return true
+	}
+	checked, err := time.Parse(time.RFC3339, p.CheckedAt)
+	if err != nil || checked.After(now.Add(time.Minute)) || now.Sub(checked) > 30*24*time.Hour ||
+		p.SubjectID != req.ID || req.Scope != "building" || p.CoordinateKind != "building_subject" || p.License != "CC BY 4.0" {
+		return false
+	}
+	// Check the persisted subject/file pin against the exact current pack.
+	// Keep in sync with pictures.reviewedExteriors; no generalized relaxation.
+	switch req.ID {
+	case "msk-osm-relation-3062892":
+		return req.City == "msk" && req.PhotoSourceURL == "https://www.openstreetmap.org/relation/3062892" && req.PhotoSnapshot == "2026-12-29T00:11:00Z" &&
+			p.SourceSHA1 == "9eae542c8d58e828a7233a77f257536c3ca3a27c" && p.Page == "https://commons.wikimedia.org/wiki/File:Moscow_Manege_-_2024.jpg" &&
+			p.Source == "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Moscow_Manege_-_2024.jpg/960px-Moscow_Manege_-_2024.jpg" && p.Author == "Юрий Д.К."
+	case "bangkok-osm-way-231293478":
+		return req.City == "bangkok" && req.PhotoSourceURL == "https://www.openstreetmap.org/way/231293478" && req.PhotoSnapshot == "2026-12-26T00:00:00Z" &&
+			p.SourceSHA1 == "f3b64ac19e5d6ee25498d59de8bc52943c9d7c17" && p.Page == "https://commons.wikimedia.org/wiki/File:Bangkok_General_Post_Office_07.23.jpg" &&
+			p.Source == "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Bangkok_General_Post_Office_07.23.jpg/960px-Bangkok_General_Post_Office_07.23.jpg" && p.Author == "Supanut Arunoprayote"
+	}
+	return false
 }

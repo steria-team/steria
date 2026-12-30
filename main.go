@@ -97,6 +97,10 @@ func run(ctx context.Context) error {
 				pilot = 0
 			}
 			maps.ConfigureManagedRetrievalPilot(drawings.ManagedRetrievalEnabled(), pilot)
+			if os.Getenv("MAP_CITY_PURPOSE_ENABLED") == "true" {
+				drawings.EnableCityPurposeResearch()
+				maps.EnablePurposeSearch()
+			}
 		}
 	}
 	if drawings != nil {

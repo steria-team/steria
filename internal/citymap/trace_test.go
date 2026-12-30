@@ -273,3 +273,14 @@ func TestTraceCardCommitCrashWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestRetrievalTraceTypedProviderCodeSanitization(t *testing.T) {
+	q := sanitizeRetrieval(TraceRetrieval{Language: "th", Status: "failed", Reason: "provider_auth", HTTPStatus: 200, SearchXMLCode: 42, ProviderCode: "permission_denied"})
+	if q.HTTPStatus != 200 || q.SearchXMLCode != 42 || q.ProviderCode != "permission_denied" {
+		t.Fatal(q)
+	}
+	q = sanitizeRetrieval(TraceRetrieval{Language: "th", Status: "failed", HTTPStatus: 99999, SearchXMLCode: 9999999, ProviderCode: "raw token secret"})
+	if q.HTTPStatus != 0 || q.SearchXMLCode != 0 || q.ProviderCode != "" {
+		t.Fatal(q)
+	}
+}

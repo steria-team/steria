@@ -94,7 +94,7 @@ func (m *Map) Nearby(city, id string, point *houses.Point) (NearbyResult, error)
 			var f *Feature
 			f, ok = disk.feature(candidate.ordinal)
 			if ok {
-				detail = m.attachPhoto(metroDetail(city, f, disk.manifest.Snapshot))
+				detail = m.attachPurpose(m.attachPhoto(metroDetail(city, f, disk.manifest.Snapshot)))
 			}
 		} else {
 			detail, ok = m.Detail(city, candidate.id)

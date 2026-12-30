@@ -140,3 +140,26 @@ reviewed crosswalk with exact public identity, matching location/address,
 source URL and check date can establish the current **site** name,
 without renaming individual footprints. Do not perform new paid
 research automatically when the source name may be stale.
+
+### City-scoped architect credits
+
+`msk-architects.json` and `bangkok-architects.json` are compact read-only indexes
+of exact building-level source credits from the already validated metropolis
+packs, bound to the SHA-256 of the corresponding pack manifest. Regenerate
+after replacing either pack:
+
+```sh
+go run ./cmd/architectindex -city msk -packs /path/to/packs -out map-data/msk-architects.json
+go run ./cmd/architectindex -city bangkok -packs /path/to/packs -out map-data/bangkok-architects.json
+```
+
+The source reports 249 Moscow building credits (213 normalized full labels)
+and one Bangkok building credit. Raw full labels may contain joint credits,
+reconstruction qualifications, abbreviations or source identifiers. Matching
+uses case and whitespace only; identical labels do not establish a person's
+identity, and distinct spellings are not automatically joined. Site or
+organization-only facts are not used. The original facts and attribution are
+retained in the returned House. Samui uses eligible saved building facts
+only. No biography or research is requested by these read-only lookups.
+An absent or stale index disables only architect lookup for that city; the
+map, search and building cards remain available.

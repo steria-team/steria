@@ -36,7 +36,7 @@ func TestCityMapAPI(t *testing.T) {
 	for _, tc := range []struct {
 		method, path string
 		code         int
-	}{{"GET", "/v1/cities", 200}, {"GET", "/v1/map/features?city=samui&bbox=99.99,9.49,100.01,9.51&zoom=17", 200}, {"GET", "/v1/map/features?city=samui&bbox=NaN,9.49,100.01,9.51&zoom=17", 400}, {"GET", "/v1/feature/samui-osm-way-123?city=samui", 200}, {"GET", "/v1/feature/samui-osm-way-123", 404}, {"POST", "/v1/feature/samui-osm-way-123/research?city=samui", 401}, {"POST", "/v1/feature/samui-osm-way-123/photo?city=samui", 401}, {"GET", "/v1/house?city=samui&address=anything", 404}, {"GET", "/v1/suggest?city=samui&q=anything", 200}, {"GET", "/v1/suggest?city=foo&q=anything", 400}} {
+	}{{"GET", "/v1/cities", 200}, {"GET", "/v1/map/features?city=samui&bbox=99.99,9.49,100.01,9.51&zoom=17", 200}, {"GET", "/v1/map/features?city=samui&bbox=NaN,9.49,100.01,9.51&zoom=17", 400}, {"GET", "/v1/feature/samui-osm-way-123?city=samui", 200}, {"GET", "/v1/feature/samui-osm-way-123", 404}, {"POST", "/v1/feature/samui-osm-way-123/research?city=samui", 401}, {"POST", "/v1/feature/samui-osm-way-123/photo?city=samui", 401}, {"POST", "/v1/feature/samui-osm-way-123/purpose?city=samui", 401}, {"GET", "/v1/house?city=samui&address=anything", 404}, {"GET", "/v1/suggest?city=samui&q=anything", 200}, {"GET", "/v1/suggest?city=foo&q=anything", 400}} {
 		if r := request(h, tc.method, tc.path, ""); r.Code != tc.code {
 			t.Errorf("%s: got %d want %d, %s", tc.path, r.Code, tc.code, r.Body)
 		}

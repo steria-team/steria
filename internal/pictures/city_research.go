@@ -39,6 +39,9 @@ func (service *Service) ResearchFeature(ctx context.Context, city, name, address
 // ResearchMapFeature attempts independent, licensed photo evidence even when
 // text facts are unavailable. All paid work remains inside the map quota.
 func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+	if req.PurposeOnly {
+		return service.researchCityPurpose(ctx, req, stage)
+	}
 	var facts map[string]citymap.Fact
 	var err error
 	if !req.PhotoOnly {
