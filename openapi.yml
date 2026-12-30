@@ -73,6 +73,54 @@ paths:
                         type: string
                         example: 'Could not get information at this address: Большой проспект 10'
 
+  /v1/house/nearby:
+    get:
+      summary: Найти здание и до пяти ближайших к нему
+      parameters:
+        - name: address
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Невский 28
+        - name: lat
+          in: query
+          description: Уточняет, какое из зданий с этим адресом нужно; передаётся вместе с lon
+          schema:
+            type: number
+        - name: lon
+          in: query
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Здание и его соседи, от ближнего к дальнему
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [house, nearby]
+                properties:
+                  house:
+                    $ref: '#/components/schemas/House'
+                  nearby:
+                    type: array
+                    maxItems: 5
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/House'
+                        - type: object
+                          required: [distance_m]
+                          properties:
+                            distance_m:
+                              type: integer
+                              description: Расстояние между центрами зданий в метрах
+                              example: 28
+        '400':
+          description: Нет address, либо lat и lon заданы не вместе или не числами
+        '404':
+          description: Здание не найдено или адрес неоднозначный
+
   /v1/suggest:
     get:
       summary: Подсказать улицы и здания по началу ввода
@@ -164,7 +212,7 @@ components:
   schemas:
     House:
       type: object
-      required: [r_adress, r_name, r_architect, r_style, r_years_string]
+      required: [r_adress, r_name, r_architect, r_style, r_years_string, lat, lon]
       properties:
         r_adress:
           type: string
@@ -184,6 +232,16 @@ components:
           type: string
           nullable: true
           example: '1908'
+        lat:
+          type: number
+          nullable: true
+          description: Широта центра здания
+          example: 59.935859
+        lon:
+          type: number
+          nullable: true
+          description: Долгота центра здания
+          example: 30.32587
     Suggestion:
       type: object
       required: [type, title, subtitle, query]

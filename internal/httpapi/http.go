@@ -32,22 +32,22 @@ func New(index *houses.Index) http.Handler {
 			})
 			return
 		}
-		writer.Header().Set("X-Data-Attribution", "(c) how-old-is-this.house, 2024; ODbL 1.0")
-		writer.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+		attribute(writer)
 		writeJSON(writer, http.StatusOK, house)
 	})
 	mux.HandleFunc("GET /v1/suggest", func(writer http.ResponseWriter, request *http.Request) {
-		writer.Header().Set("X-Data-Attribution", "(c) how-old-is-this.house, 2024; ODbL 1.0")
-		writer.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+		attribute(writer)
 		// The dataset only changes with a new version of the server.
 		writer.Header().Set("Cache-Control", "public, max-age=3600")
 		writeJSON(writer, http.StatusOK, map[string]any{
 			"suggestions": index.Suggest(request.URL.Query().Get("q")),
 		})
 	})
+	mux.HandleFunc("GET /v1/house/nearby", nearby(index))
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("OPTIONS /v1/house/nearby", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/suggest", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /{$}", preflight("POST, OPTIONS"))
 
@@ -55,6 +55,11 @@ func New(index *houses.Index) http.Handler {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")
 		mux.ServeHTTP(writer, request)
 	})
+}
+
+func attribute(writer http.ResponseWriter) {
+	writer.Header().Set("X-Data-Attribution", "(c) how-old-is-this.house, 2024; ODbL 1.0")
+	writer.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
 }
 
 func preflight(methods string) http.HandlerFunc {
