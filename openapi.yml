@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.0.3
+  version: 0.1.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -154,6 +154,27 @@ paths:
                     items:
                       $ref: '#/components/schemas/Suggestion'
 
+  /v1/version:
+    get:
+      summary: Узнать версию сервера и время его последнего обновления
+      responses:
+        '200':
+          description: Версия
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version:
+                    type: string
+                    example: 0.1.0
+                  updated_at:
+                    type: string
+                    format: date-time
+                    description: Время сборки образа. При локальном запуске поля нет.
+                    example: '2026-12-30T08:00:00Z'
+
   /:
     post:
       summary: Обработать запрос Dialogflow
@@ -202,7 +223,7 @@ paths:
               example:
                 fulfillmentMessages:
                   - text:
-                      text: ['0.0.3']
+                      text: ['0.1.0']
         '400':
           description: Некорректный JSON или отсутствуют и intent, и session
         '413':

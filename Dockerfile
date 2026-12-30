@@ -2,7 +2,10 @@ FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod main.go ./
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /steria .
+# The build time is what GET /v1/version reports as the last update.
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/steria-team/steria/internal/httpapi.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -o /steria .
 
 FROM scratch
 COPY --from=build /steria /steria

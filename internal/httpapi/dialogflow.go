@@ -48,7 +48,7 @@ func dialogflow(writer http.ResponseWriter, request *http.Request) {
 	}
 	switch input.QueryResult.Intent.DisplayName {
 	case "Version":
-		writeJSON(writer, http.StatusOK, textResponse("0.0.3"))
+		writeJSON(writer, http.StatusOK, textResponse(Version))
 	case "ErrorHelp":
 		writeJSON(writer, http.StatusOK, map[string]any{
 			"fulfillmentMessages": input.QueryResult.Messages,
