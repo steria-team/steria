@@ -75,6 +75,10 @@ type record struct {
 	Info             map[string]Fact `json:"info,omitempty"`
 	At               time.Time       `json:"at"`
 	Reason           string          `json:"reason,omitempty"`
+	TraceRunID       string          `json:"trace_run_id,omitempty"`
+	TraceCommitted   bool            `json:"trace_committed,omitempty"`
+	TraceFinishedAt  time.Time       `json:"trace_finished_at,omitzero"`
+	TraceErrorStage  string          `json:"trace_error_stage,omitempty"`
 }
 type journal struct {
 	Version    int               `json:"version"`
@@ -138,6 +142,7 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	// automatically; keep its reserved quota and require a later deliberate retry.
 	for id, rec := range r.db.Records {
 		if rec.Status == "researching" {
+			rec.TraceCommitted = false
 			if rec.PhotoOnly {
 				rec.Status = "partial"
 				rec.Stage = "failed"
@@ -166,7 +171,7 @@ func (m *Map) EnableFullResearch(dir string, limit, perUser int, fn FullResearch
 	if err := r.save(); err != nil {
 		return err
 	}
-	traces, traceErr := openTraceStore(dir, r.now)
+	traces, traceErr := openTraceStore(dir, r.now, r.db.Records)
 	if traceErr != nil {
 		fmt.Fprintln(os.Stderr, "research trace storage unavailable")
 	} else {
@@ -502,6 +507,12 @@ func (m *Map) StartAuthenticated(_ context.Context, city, id, user string, owner
 
 	req := ResearchRequest{City: d.City, ID: d.ID, Name: d.Name, Address: d.Address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, SkipPhoto: !photoOnly && (rec.Photo != nil || !rec.PhotoCheckedAt.IsZero())}
 	req.Trace = r.traces.begin(req, r.db.Records[idKey].AlgorithmVersion, rec.Info, photoStatusFor(rec))
+	pending := r.db.Records[idKey]
+	pending.TraceRunID = req.Trace.ID()
+	pending.TraceCommitted = false
+	pending.TraceFinishedAt = time.Time{}
+	pending.TraceErrorStage = ""
+	r.db.Records[idKey] = pending
 	if err := r.save(); err != nil {
 		if !photoOnly {
 			if owner {
@@ -611,8 +622,16 @@ func (r *Research) run(id string, req ResearchRequest) {
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// The card and its exact trace commit marker share one atomic file.
+	rec.TraceRunID = req.Trace.ID()
+	rec.TraceCommitted = rec.TraceRunID != ""
+	rec.TraceFinishedAt = now
+	if rec.Stage == "failed" {
+		rec.TraceErrorStage = actualStage
+	}
 	r.db.Records[id] = rec
 	if err := r.save(); err != nil {
+		rec.TraceCommitted = false
 		if req.PhotoOnly || req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
 			rec.Status = "partial"
 			rec.Info = old.Info

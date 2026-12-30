@@ -2,8 +2,10 @@ package citymap
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -131,5 +133,143 @@ func TestTraceRawMalformedAndBounds(t *testing.T) {
 	raw, _, status := sanitizeRawAnswer(`{"facts":[{"field":"description","value":"PRIVATE RESIDENT NAME"},{"field":"years","value":"2010-2012"},{"field":"purpose","value":"Hotel","excerpt":"Contact test@example.org; access_token:PRIVATE"}]}`)
 	if status != "sanitized_projection" || strings.Contains(raw, "PRIVATE") || strings.Contains(raw, "test@example.org") || !strings.Contains(raw, "2010-2012") {
 		t.Fatal(raw, status)
+	}
+}
+
+// Capture the real durable files at both sides of the card commit, then
+// restore the still-active trace as if the process crashed between writes.
+func TestTraceCardCommitCrashWindows(t *testing.T) {
+	for _, mode := range []string{"initial", "photo", "refresh", "refresh_failed"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			m := loadFixture(t)
+			id := "samui-osm-way-123"
+			old := map[string]Fact{"purpose": (Fact{Value: "Hotel", Source: Source{URL: "https://example.org"}, CheckedAt: "2026-12-30T10:00:00Z"}).WithProvenance(true)}
+			var calls atomic.Int32
+			gate := make(chan struct{})
+			started := make(chan struct{})
+			fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+				calls.Add(1)
+				stage("research")
+				if req.PhotoOnly != (mode == "photo") || req.Refresh != (mode == "refresh" || mode == "refresh_failed") {
+					t.Errorf("wrong mode: %+v", req)
+				}
+				close(started)
+				<-gate
+				if mode == "photo" {
+					return ResearchResult{PhotoAttempted: true, Photo: &LicensedPhoto{Source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/F.jpg/960px-F.jpg", Page: "https://commons.wikimedia.org/wiki/File:F.jpg", License: "CC BY 4.0", LicenseURL: "https://creativecommons.org/licenses/by/4.0/", CheckedAt: "2026-12-30T10:00:00Z", Author: "Public Photographer", Lat: req.Lat, Lon: req.Lon}}, nil
+				}
+				if mode == "refresh_failed" {
+					return ResearchResult{}, context.DeadlineExceeded
+				}
+				return ResearchResult{Facts: map[string]Fact{"years": (Fact{Value: "2010", Source: Source{URL: "https://example.org/construction"}, CheckedAt: "2026-12-30T10:00:00Z"}).WithProvenance(true)}, PhotoAttempted: true}, nil
+			}
+			if err := m.EnableFullResearch(dir, 5, 5, fn); err != nil {
+				t.Fatal(err)
+			}
+			r := m.research
+			if mode != "initial" {
+				rec := record{Status: "partial", Stage: "done", Info: old, At: time.Now().Add(-time.Hour), AlgorithmVersion: 0}
+				if mode != "photo" {
+					rec.PhotoCheckedAt = time.Now()
+				}
+				r.db.Records[key("samui", id)] = rec
+				if err := r.save(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, code, err := m.Start(context.Background(), "samui", id, "visitor"); code != 202 || err != nil {
+				t.Fatal(code, err)
+			}
+			<-started
+			page, _ := m.TraceList("samui", id, 0, 10)
+			runID := page.Runs[0].RunID
+			traceFile := filepath.Join(dir, "research-traces", runID+".json")
+			read := func(path string) []byte {
+				t.Helper()
+				b, e := os.ReadFile(path)
+				if e != nil {
+					t.Fatal(e)
+				}
+				return b
+			}
+			cardBefore, traceBefore := read(r.filename), read(traceFile)
+			close(gate)
+			deadline := time.Now().Add(2 * time.Second)
+			var expected TraceRun
+			for {
+				expected, _ = m.TraceDetail("samui", id, runID)
+				if expected.FinishedAt != nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal(expected)
+				}
+				time.Sleep(time.Millisecond)
+			}
+			cardAfter := read(r.filename)
+			// The last durable trace before finalizing is active; stage saving itself is
+			// not authority that the card committed.
+			var active TraceRun
+			if err := json.Unmarshal(traceBefore, &active); err != nil {
+				t.Fatal(err)
+			}
+			active.Stage = "saving"
+			traceBefore, _ = json.Marshal(active)
+			for _, after := range []bool{false, true} {
+				dest := t.TempDir()
+				if err := os.MkdirAll(filepath.Join(dest, "research-traces"), 0700); err != nil {
+					t.Fatal(err)
+				}
+				card := cardBefore
+				if after {
+					card = cardAfter
+				}
+				if err := os.WriteFile(filepath.Join(dest, "research.json"), card, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dest, "research-traces", runID+".json"), traceBefore, 0600); err != nil {
+					t.Fatal(err)
+				}
+				// A stale run from the same building must not borrow a newer committed result.
+				stale := active
+				stale.RunID = "0123456789abcdef0123456789abcdef"
+				stale.SavedFacts = nil
+				staleRaw, _ := json.Marshal(stale)
+				if err := os.WriteFile(filepath.Join(dest, "research-traces", stale.RunID+".json"), staleRaw, 0600); err != nil {
+					t.Fatal(err)
+				}
+				reopened := loadFixture(t)
+				if err := reopened.EnableFullResearch(dest, 5, 5, fn); err != nil {
+					t.Fatal(err)
+				}
+				got, ok := reopened.TraceDetail("samui", id, runID)
+				if !ok || got.FinishedAt == nil {
+					t.Fatal(got)
+				}
+				if after {
+					if got.Status != expected.Status || got.PhotoStatus != expected.PhotoStatus || !reflect.DeepEqual(got.SavedFacts, expected.SavedFacts) {
+						t.Fatalf("wrong committed trace: got %+v want %+v", got, expected)
+					}
+					if mode == "refresh_failed" && (len(got.Errors) == 0 || got.Errors[len(got.Errors)-1].Code != "research_refresh_failed") {
+						t.Fatal(got.Errors)
+					}
+				} else if got.Status != "failed" || len(got.Errors) == 0 || got.Errors[len(got.Errors)-1].Code != "interrupted_unknown" || got.SavedFacts["years"].Value != "" {
+					t.Fatal(got)
+				}
+				previous, _ := reopened.TraceDetail("samui", id, stale.RunID)
+				if previous.Status != "failed" || previous.Errors[len(previous.Errors)-1].Code != "interrupted_unknown" || len(previous.SavedFacts) != 0 {
+					t.Fatal(previous)
+				}
+				q := reopened.Quota("visitor", false)
+				want := 4
+				if mode == "photo" {
+					want = 5
+				}
+				if *q.PersonalRemaining != want || *q.GlobalRemaining != want || calls.Load() != 1 {
+					t.Fatal(q, calls.Load())
+				}
+			}
+		})
 	}
 }

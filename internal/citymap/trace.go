@@ -96,7 +96,7 @@ func validRunID(id string) bool {
 	b, e := hex.DecodeString(id)
 	return e == nil && len(b) == 16 && strings.ToLower(id) == id
 }
-func openTraceStore(dir string, now func() time.Time) (*traceStore, error) {
+func openTraceStore(dir string, now func() time.Time, records map[string]record) (*traceStore, error) {
 	directory := filepath.Join(dir, "research-traces")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return nil, err
@@ -168,8 +168,37 @@ func openTraceStore(dir string, now func() time.Time) (*traceStore, error) {
 	for id, run := range s.runs {
 		if run.Status == "queued" || run.Status == "researching" {
 			now := s.now().UTC()
-			run.Errors = append(run.Errors, TraceError{Stage: run.Stage, Code: "interrupted_unknown", At: now})
-			finishTrace(&run, now, "failed", run.SavedFacts, run.PhotoStatus)
+			rec := records[key(run.City, run.FeatureID)]
+			// Only this exact run's terminal card commit is evidence of its result.
+			// An older run or a reservation is never inferred from newer card facts.
+			if rec.TraceRunID == id && rec.TraceCommitted && !rec.TraceFinishedAt.IsZero() &&
+				(rec.Stage == "done" || rec.Stage == "failed") {
+				status := rec.Status
+				if rec.Stage == "failed" {
+					status = "failed"
+					stage := rec.TraceErrorStage
+					if !validTraceStage(stage) {
+						stage = run.Stage
+					}
+					code := safeTraceReason(rec.Reason)
+					already := false
+					for _, e := range run.Errors {
+						if e.Code == code && e.Stage == stage {
+							already = true
+							break
+						}
+					}
+					if !already && len(run.Errors) < 16 {
+						run.Errors = append(run.Errors, TraceError{Stage: stage, Code: code, At: rec.TraceFinishedAt})
+					}
+				}
+				finishTrace(&run, rec.TraceFinishedAt, status, rec.Info, photoStatusFor(rec))
+			} else {
+				if len(run.Errors) < 16 {
+					run.Errors = append(run.Errors, TraceError{Stage: run.Stage, Code: "interrupted_unknown", At: now})
+				}
+				finishTrace(&run, now, "failed", run.SavedFacts, run.PhotoStatus)
+			}
 			if err := s.save(run); err == nil {
 				s.runs[id] = run
 			} else {
