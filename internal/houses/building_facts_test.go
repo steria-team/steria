@@ -1,0 +1,59 @@
+package houses
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestCanonicalFactPrecedenceConflictAndSafety(t *testing.T) {
+	source := func(v, c, url string) ResearchFact {
+		return ResearchFact{Value: v, Confidence: c, Source: ResearchSource{URL: url}, CheckedAt: "2026-12-30T00:00:00Z"}
+	}
+	claims := map[string][]ResearchFact{
+		"name":      {source("B", "map_derived", "https://www.openstreetmap.org/way/1"), source("Real Landmark", "verified", "https://example.org/a")},
+		"purpose":   {source("Museum", "verified", "https://example.org/a"), source("Hotel", "ai_found", "https://example.org/b")},
+		"years":     {source("1900", "source_reported", "https://example.org/a"), source("1920", "source_reported", "https://example.org/b")},
+		"style":     {source("secret@example.com", "verified", "https://example.org/a"), source("bad", "verified", "https://example.org/a?token=secret")},
+		"architect": {source("Public Architect", "source_reported", "https://example.org/a")},
+		"site_info": {source("Tenant shop", "verified", "https://example.org/a")},
+	}
+	f := BuildBuildingFacts(claims)
+	if f["name"].Value != "Real Landmark" || f["name"].Conflict || f["purpose"].Value != "Museum" || !f["purpose"].Conflict || f["purpose"].Confidence != "verified" || len(f["purpose"].Sources) != 2 {
+		t.Fatal(f)
+	}
+	if f["years"].Value != "" || f["years"].Confidence != "conflict" || !f["years"].Conflict || f["style"].Confidence != "unknown" || f["original_purpose"].Confidence != "unknown" {
+		t.Fatal(f)
+	}
+	b, _ := json.Marshal(f)
+	if strings.Contains(string(b), "secret") || strings.Contains(string(b), "Tenant shop") {
+		t.Fatal(string(b))
+	}
+	// Repeated corroboration cannot crowd out a distinct contradictory value.
+	for i := 0; i < 20; i++ {
+		claims["purpose"] = append(claims["purpose"], source("Museum", "verified", "https://example.org/"+strings.Repeat("a", i+2)))
+	}
+	f = BuildBuildingFacts(claims)
+	if !f["purpose"].Conflict || len(f["purpose"].Sources) > maxClaimsPerField {
+		t.Fatal(f)
+	}
+}
+func TestLegacyCanonicalNeverClaimsIndependentVerification(t *testing.T) {
+	h := House{Name: "Особняк", Address: "Street 1", Purpose: &Purpose{Now: "Museum", AI: true, Sources: []string{"https://example.org/museum"}}}
+	f := LegacyBuildingFacts(h)
+	if f["name"].Confidence != "source_reported" || f["purpose"].Confidence != "ai_found" || f["purpose"].CheckedAt != "" || f["years"].Confidence != "unknown" {
+		t.Fatal(f)
+	}
+	h.Purpose.AI = false
+	f = LegacyBuildingFacts(h)
+	if f["purpose"].Confidence != "map_derived" {
+		t.Fatal(f)
+	}
+}
+
+func TestCanonicalExactPurposeTranslationsNotConflict(t *testing.T) {
+	f := BuildBuildingFacts(map[string][]ResearchFact{"purpose": {{Value: "Museum", Confidence: "ai_found", Source: ResearchSource{URL: "https://example.org/a"}}, {Value: "Музей", Confidence: "verified", Source: ResearchSource{URL: "https://example.org/b"}}}})["purpose"]
+	if f.Value != "Музей" || f.Conflict || f.Confidence != "verified" {
+		t.Fatal(f)
+	}
+}

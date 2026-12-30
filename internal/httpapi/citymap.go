@@ -224,6 +224,22 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				return
 			}
 			status := 200
+			if r.Method == http.MethodGet && r.URL.Query().Get("auto_photo") == "1" && visitors != nil {
+				if token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); bearer {
+					if user, authenticated := visitors.User(token); authenticated {
+						// Even a free job is allowed only from a real opted-in card request.
+						// Polls, feeds, guests, HEAD and ordinary GET remain side-effect free.
+						if started, code, err := m.StartAutomaticPhoto(city, id, user); err == nil && code == 202 {
+							if r.URL.Query().Get("enrichment") == "1" {
+								detail, _ = m.EnrichedDetail(city, id)
+							} else {
+								detail = started
+							}
+							w.Header().Set("Retry-After", "3")
+						}
+					}
+				}
+			}
 			if r.Method == http.MethodPost {
 				token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 				if !bearer || visitors == nil {
@@ -246,7 +262,9 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				detail.Quota = &quota
 			}
 			if h, ok := detail.House.(houses.House); ok {
-				detail.House = describe(illustrator, purposes, h)
+				described := describe(illustrator, purposes, h)
+				detail.House = described
+				detail.BuildingFacts = described.BuildingFacts
 			}
 			if status == 202 {
 				w.Header().Set("Retry-After", "3")

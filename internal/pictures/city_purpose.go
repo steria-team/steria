@@ -44,8 +44,9 @@ Use only English/Russian/Thai Wikipedia article citations. Do not infer names, t
 		return citymap.ResearchResult{}, err
 	}
 	stage("checking_sources")
-	facts, err := verifyCityPurpose(ctx, req, answer, citations, service.purposeReader.read)
-	return citymap.ResearchResult{Facts: facts}, err
+	claims := map[string][]citymap.Fact{}
+	facts, err := verifyCityPurpose(ctx, req, answer, citations, service.purposeReader.read, &claims)
+	return citymap.ResearchResult{Facts: facts, Claims: claims}, err
 }
 
 var cityPurposeCategories = map[string]string{
@@ -109,7 +110,7 @@ func purposeCityMention(city, text string) bool {
 	return false
 }
 
-func verifyCityPurpose(ctx context.Context, req citymap.ResearchRequest, answer string, citations []string, read func(context.Context, string) (string, error)) (map[string]citymap.Fact, error) {
+func verifyCityPurpose(ctx context.Context, req citymap.ResearchRequest, answer string, citations []string, read func(context.Context, string) (string, error), claims ...*map[string][]citymap.Fact) (map[string]citymap.Fact, error) {
 	var response struct {
 		Facts []proposedFact `json:"facts"`
 	}
@@ -127,7 +128,7 @@ func verifyCityPurpose(ctx context.Context, req citymap.ResearchRequest, answer 
 		cited[u] = true
 	}
 	for _, f := range response.Facts[:min(8, len(response.Facts))] {
-		if conflict[f.Field] || (f.Field != "purpose" && f.Field != "original_purpose") || !cited[f.URL] {
+		if (f.Field != "purpose" && f.Field != "original_purpose") || !cited[f.URL] {
 			continue
 		}
 		u, ok := safeRetrievalURL(f.URL)
@@ -193,6 +194,13 @@ func verifyCityPurpose(ctx context.Context, req citymap.ResearchRequest, answer 
 			continue
 		}
 		fact := citymap.Fact{Value: category, Source: citymap.Source{URL: f.URL, Title: "Wikipedia", License: "CC BY-SA 4.0", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/"}, CheckedAt: time.Now().UTC().Format(time.RFC3339)}.WithProvenance(true)
+		if len(claims) > 0 && claims[0] != nil {
+			out := *claims[0]
+			out[f.Field] = append(out[f.Field], fact)
+		}
+		if conflict[f.Field] {
+			continue
+		}
 		if prev, has := result[f.Field]; has && prev.Value != fact.Value {
 			delete(result, f.Field)
 			conflict[f.Field] = true

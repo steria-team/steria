@@ -140,16 +140,25 @@ func (m *Map) metroFeed(city string, offset, limit int) ([]houses.House, int, *i
 	if d == nil {
 		return out, 0, nil
 	}
-	total := d.manifest.KnownCount
+	additional := m.additionalFeed(city)
+	total := d.manifest.KnownCount + len(additional)
 	offset = min(max(0, offset), total)
 	end := min(offset+min(max(1, limit), 100), total)
 	var buf [4]byte
 	for i := offset; i < end; i++ {
-		if _, e := d.known.ReadAt(buf[:], int64(i)*4); e != nil {
+		if i < len(additional) {
+			if card, ok := m.Detail(city, additional[i].id); ok {
+				if h, ok := card.House.(houses.House); ok {
+					out = append(out, h)
+				}
+			}
+			continue
+		}
+		if _, e := d.known.ReadAt(buf[:], int64(i-len(additional))*4); e != nil {
 			continue
 		}
 		if f, ok := d.feature(int(binary.BigEndian.Uint32(buf[:]))); ok {
-			if h, ok := m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot))).House.(houses.House); ok {
+			if h, ok := m.canonicalDetail(m.attachPurpose(m.attachPhoto(metroDetail(city, f, d.manifest.Snapshot)))).House.(houses.House); ok {
 				out = append(out, h)
 			}
 		}

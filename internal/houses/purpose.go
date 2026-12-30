@@ -9,14 +9,16 @@ import (
 
 // Purpose is what a building is used for.
 type Purpose struct {
+	InferredOriginal bool `json:"-"`
 	// Now is the present use, or the latest known one.
 	Now string `json:"now,omitempty"`
 	// Was is what it was built for, when that is something else.
 	Was string `json:"was,omitempty"`
 	// AI: an AI found it on the pages in Sources. Otherwise it follows from the
 	// name of the building.
-	AI      bool     `json:"ai,omitempty"`
-	Sources []string `json:"sources,omitempty"`
+	AI        bool     `json:"ai,omitempty"`
+	Sources   []string `json:"sources,omitempty"`
+	CheckedAt string   `json:"checked_at,omitempty"`
 }
 
 // purposes are recognized by the beginnings of words. In a name that fits
