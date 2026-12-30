@@ -54,7 +54,7 @@ func TestService(test *testing.T) {
 		test.Errorf("a look: status %d, %v, calls %v", picture.Status, err, studio.calls)
 	}
 
-	// A failure is not repeated at once, and the photos are studied once.
+	// A failure is not repeated at once, and the photos are studied and reviewed once.
 	if picture := wait(test, service, house("a")); picture.Status != Failed || studio.calls["paint"] != 1 {
 		test.Fatalf("status %d, calls %v", picture.Status, studio.calls)
 	}
@@ -64,7 +64,7 @@ func TestService(test *testing.T) {
 	studio.paintErr = nil
 	clock = clock.Add(retryAfter)
 	picture := wait(test, service, house("a"))
-	if picture.Status != Ready || !bytes.HasPrefix(picture.File, []byte("\xff\xd8\xff")) || studio.calls["study"] != 1 {
+	if picture.Status != Ready || !bytes.HasPrefix(picture.File, []byte("\xff\xd8\xff")) || studio.calls["study"] != 2 {
 		test.Fatalf("status %d, calls %v", picture.Status, studio.calls)
 	}
 	if picture, err := service.Look(house("a")); picture.Status != Ready || err != nil {
@@ -72,7 +72,7 @@ func TestService(test *testing.T) {
 	}
 	story, err := service.Story(house("a"))
 	if err != nil || story == nil || story.Unique != "Круглый эркер" || story.Photos != 1 ||
-		story.Prompt != paintPrompt(Cities["spb"], Facts{Scene: "Эркер на пять этажей"}) {
+		story.Prompt != paintPrompt(Cities["spb"], building, "Эркер на пять этажей") {
 		test.Errorf("unexpected story %+v, %v", story, err)
 	}
 
@@ -169,7 +169,7 @@ func TestServiceWhenThePainterRefuses(test *testing.T) {
 				test.Fatalf("status %d after %d attempts", picture.Status, len(studio.painted))
 			}
 			story, err := service.Story(house)
-			if err != nil || story.Unique != item.unique || story.Prompt != paintPrompt(Cities["spb"], Facts{Scene: item.scene}) {
+			if err != nil || story.Unique != item.unique || story.Prompt != paintPrompt(Cities["spb"], building, item.scene) {
 				test.Errorf("unexpected story %+v, %v", story, err)
 			}
 			if notes := service.Stats(true).Costs.Notes; len(notes) != 1 || !strings.Contains(strings.Join(notes[0].Problems, "\n"), "Крест на башне") {
