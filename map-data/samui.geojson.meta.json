@@ -1,0 +1,40 @@
+{
+  "region": "samui",
+  "snapshot_date": "2026-12-29",
+  "download_url": "https://download.geofabrik.de/asia/thailand-261229.osm.pbf",
+  "source_bytes": 332352127,
+  "attribution": "© OpenStreetMap contributors; source extract processed by Geofabrik",
+  "license": "ODbL-1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "mask_id": "osm:relation:16507025",
+  "mask_retrieved_at": "2026-12-30T12:53:14.936439+00:00",
+  "mask_bbox_wgs84": [
+    99.9121122,
+    9.4086697,
+    100.0906824,
+    9.5936027
+  ],
+  "filter": "point on source footprint within exact mask; full source shape retained",
+  "generated_at": "2026-12-30T12:55:45.407305+00:00",
+  "counts": {
+    "country_building_areas_seen": 1823858,
+    "bbox_candidates": 9501,
+    "outside_mask": 38,
+    "partly_outside_mask": 2,
+    "features": 9463,
+    "named": 283,
+    "addressed": 145,
+    "housenumber": 125,
+    "wikidata": 2,
+    "architect": 0,
+    "start_date": 1
+  },
+  "output_bytes": 4132019,
+  "replication": {
+    "osmosis_replication_timestamp": "2026-12-29T21:22:51Z",
+    "osmosis_replication_sequence_number": "4997",
+    "osmosis_replication_base_url": "https://download.geofabrik.de/asia/thailand/updates"
+  },
+  "source_md5": "96ede2c9e9c7e6e6924ad4b14472e30a",
+  "source_md5_matches_geofabrik": true
+}

@@ -1,0 +1,41 @@
+{
+  "region": "spb",
+  "snapshot_date": "2026-12-29",
+  "download_url": "https://download.geofabrik.de/russia/northwestern-fed-district-261229.osm.pbf",
+  "source_bytes": 666698884,
+  "attribution": "© OpenStreetMap contributors; source extract processed by Geofabrik",
+  "license": "ODbL-1.0",
+  "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "mask_id": "osm:relation:337422",
+  "mask_retrieved_at": "2026-12-30T12:53:30.964953+00:00",
+  "mask_bbox_wgs84": [
+    29.4257576,
+    59.6337832,
+    30.7594934,
+    60.2448369
+  ],
+  "filter": "point on source footprint within exact mask; full source shape retained",
+  "generated_at": "2026-12-30T13:00:01.870235+00:00",
+  "counts": {
+    "country_building_areas_seen": 2738505,
+    "bbox_candidates": 384127,
+    "outside_mask": 207427,
+    "duplicate_geometries": 17,
+    "partly_outside_mask": 35,
+    "features": 176683,
+    "named": 6476,
+    "addressed": 96850,
+    "housenumber": 92443,
+    "wikidata": 1150,
+    "architect": 279,
+    "start_date": 4575
+  },
+  "output_bytes": 107606510,
+  "replication": {
+    "osmosis_replication_timestamp": "2026-12-29T21:22:51Z",
+    "osmosis_replication_sequence_number": "4052",
+    "osmosis_replication_base_url": "https://download.geofabrik.de/russia/northwestern-fed-district/updates"
+  },
+  "source_md5": "af650d02a07a52f3e91558d35d07908d",
+  "source_md5_matches_geofabrik": true
+}

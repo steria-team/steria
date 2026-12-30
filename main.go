@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/httpapi"
 	"github.com/steria-team/steria/internal/pictures"
@@ -65,8 +66,26 @@ func run(ctx context.Context) error {
 	if err != nil {
 		log.Printf("no searches for the purpose of houses: %v", err)
 	}
+	maps, mapErr := citymap.Load(os.Getenv("MAP_DATA_DIR"), index, os.Getenv("MAP_DATA_CACHE_DIR"))
+	defer maps.Close()
+	if mapErr != nil {
+		log.Printf("map snapshots unavailable: %v", mapErr)
+	}
+	if drawings != nil && visitors != nil && os.Getenv("MAP_RESEARCH_DIR") != "" {
+		total, err := count("MAP_RESEARCH_PER_DAY", 20)
+		if err != nil {
+			return err
+		}
+		perUser, err := count("MAP_RESEARCH_PER_VISITOR", 3)
+		if err != nil {
+			return err
+		}
+		if err := maps.EnableResearch(os.Getenv("MAP_RESEARCH_DIR"), total, perUser, drawings.ResearchFeature); err != nil {
+			log.Printf("map research disabled: %v", err)
+		}
+	}
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
+		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
