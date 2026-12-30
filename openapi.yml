@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -402,6 +402,46 @@ paths:
         '404':
           description: Вход или рисование на сервере не настроены
 
+  /v1/purpose/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Адрес целиком берётся из поля purpose_url
+        schema:
+          type: string
+    get:
+      summary: Узнать назначение здания
+      description: Ничего не запускает и денег не тратит.
+      responses:
+        '200':
+          description: Назначение
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purpose'
+        '202':
+          description: ИИ ищет, повторите запрос через несколько секунд
+        '204':
+          description: Этого здания ещё никто не спрашивал
+        '404':
+          description: Назначение не нашлось
+        '429':
+          description: Поиски на сегодня закончились
+        '502':
+          description: Поиск не удался, новая попытка возможна через 10 минут
+    post:
+      summary: Поискать назначение здания в интернете с помощью ИИ
+      description: |
+        Первый запрос платный, поэтому нужен вход. Ответ сохраняется для всех.
+        Заголовок Authorization: Bearer и сессия из /v1/auth/session.
+        Остальные ответы как у GET.
+      responses:
+        '202':
+          description: ИИ ищет, узнавайте результат запросом GET
+        '401':
+          description: Новый поиск может начать только вошедший пользователь
+
   /v1/illustrations/stats:
     get:
       summary: Узнать, сколько зданий нарисовано
@@ -689,6 +729,34 @@ components:
           description: |
             Адрес рисунка ИИ на этом сервере. Поле есть, когда рисование включено.
           example: /v1/illustration/0a1b2c3d4e5f6071?v=2
+        purpose:
+          $ref: '#/components/schemas/Purpose'
+        purpose_url:
+          type: string
+          description: |
+            Адрес, по которому ИИ может поискать нынешнее назначение. Поле есть,
+            когда оно неизвестно и его ещё не искали.
+          example: /v1/purpose/0a1b2c3d4e5f6071
+    Purpose:
+      type: object
+      description: Назначение здания. Поля нет, когда ничего не известно.
+      properties:
+        now:
+          type: string
+          description: Нынешнее или последнее известное
+          example: Школа
+        was:
+          type: string
+          description: Первоначальное, если оно другое
+          example: Приют
+        ai:
+          type: boolean
+          description: Нашёл ИИ на страницах из sources. Иначе назначение следует из названия здания
+        sources:
+          type: array
+          items:
+            type: string
+            format: uri
     Drawing:
       type: object
       required: [status, stage]

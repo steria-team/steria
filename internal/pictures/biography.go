@@ -60,7 +60,7 @@ type biographyRecord struct {
 type Biographer struct {
 	drawings *Service
 	dir      string
-	perDay   int
+	quota    *quota
 	slots    chan struct{}
 	// mentions says whether a page exists and has the word in it.
 	mentions func(ctx context.Context, address, word string) bool
@@ -68,8 +68,6 @@ type Biographer struct {
 	mutex   sync.Mutex
 	writing map[string]bool
 	failed  map[string]time.Time
-	day     string
-	started int
 }
 
 // NewBiographer starts at most perDay biographies a day (UTC). They are kept
@@ -77,27 +75,16 @@ type Biographer struct {
 func NewBiographer(drawings *Service, perDay int) (*Biographer, error) {
 	biographer := &Biographer{
 		// A reset of the drawings does not look into subfolders.
-		drawings: drawings, dir: filepath.Join(drawings.dir, "biographies"), perDay: perDay,
+		drawings: drawings, dir: filepath.Join(drawings.dir, "biographies"),
 		slots: make(chan struct{}, parallel), mentions: pageMentions(publicClient()),
 		writing: map[string]bool{}, failed: map[string]time.Time{},
 	}
 	if err := os.MkdirAll(biographer.dir, 0o755); err != nil {
 		return nil, err
 	}
-	saved, err := os.ReadFile(biographer.counter())
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	if err == nil {
-		if _, err := fmt.Sscan(string(saved), &biographer.day, &biographer.started); err != nil {
-			return nil, fmt.Errorf("%s: %w", biographer.counter(), err)
-		}
-	}
-	return biographer, nil
-}
-
-func (biographer *Biographer) counter() string {
-	return filepath.Join(biographer.dir, "day.txt")
+	var err error
+	biographer.quota, err = newQuota(biographer.dir, perDay)
+	return biographer, err
 }
 
 func (biographer *Biographer) path(name string) string {
@@ -151,16 +138,11 @@ func (biographer *Biographer) Start(name string, works []houses.House, unlimited
 		return known, status, err
 	}
 	if !unlimited {
-		if today := biographer.drawings.today(); biographer.day != today {
-			biographer.day, biographer.started = today, 0
-		}
-		if biographer.started >= biographer.perDay {
+		if allowed, err := biographer.quota.take(biographer.drawings.today()); err != nil {
+			return nil, Failed, err
+		} else if !allowed {
 			return nil, Limited, nil
 		}
-		if err := write(biographer.counter(), fmt.Appendf(nil, "%s %d\n", biographer.day, biographer.started+1)); err != nil {
-			return nil, Failed, err
-		}
-		biographer.started++
 	}
 	biographer.writing[houses.ArchitectID(name)] = true
 	// Goes on without the visitor: the biography is for everyone.
@@ -234,13 +216,14 @@ func (biographer *Biographer) write(ctx context.Context, job *job, name string, 
 	}
 	// A model can make up an address, so only pages that name the architect
 	// count.
-	if result.Sources = biographer.check(ctx, append(cited, result.Sources...), person.surname); len(result.Sources) == 0 {
+	if result.Sources = checkSources(ctx, biographer.mentions, append(cited, result.Sources...), person.surname); len(result.Sources) == 0 {
 		return nil, "нет источников, которые удалось проверить", nil
 	}
 	return &result, "", nil
 }
 
-func (biographer *Biographer) check(ctx context.Context, addresses []string, surname string) []string {
+// checkSources keeps the pages that exist and have the word in them.
+func checkSources(ctx context.Context, mentions func(ctx context.Context, address, word string) bool, addresses []string, word string) []string {
 	var unique []string
 	for _, address := range addresses {
 		target, err := url.Parse(strings.TrimSpace(address))
@@ -253,7 +236,7 @@ func (biographer *Biographer) check(ctx context.Context, addresses []string, sur
 	good := make([]bool, len(unique))
 	var wait sync.WaitGroup
 	for i, address := range unique {
-		wait.Go(func() { good[i] = biographer.mentions(ctx, address, surname) })
+		wait.Go(func() { good[i] = mentions(ctx, address, word) })
 	}
 	wait.Wait()
 	sources := []string{}

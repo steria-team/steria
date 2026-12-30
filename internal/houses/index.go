@@ -33,6 +33,11 @@ type House struct {
 	Photo *Photo `json:"photo,omitempty"`
 	// Path of a drawing by an AI, set by the server when it can draw.
 	Illustration string `json:"illustration,omitempty"`
+	// Left out when unknown.
+	Purpose *Purpose `json:"purpose,omitempty"`
+	// Path to ask an AI for the present purpose, set by the server when it is
+	// unknown and nobody has asked yet.
+	PurposeURL string `json:"purpose_url,omitempty"`
 }
 
 type entry struct {

@@ -15,7 +15,7 @@ func TestArchitect(test *testing.T) {
 		test.Fatal(err)
 	}
 	fake := &drawer{now: pictures.Absent}
-	handler := New(index, fake, nil, "", nil)
+	handler := New(index, fake, nil, nil, "", nil)
 	response := request(handler, "GET", "/v1/architect?name="+url.QueryEscape("Сюзор П. Ю."), "")
 	var got struct{ Works []houses.House }
 	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &got) != nil {

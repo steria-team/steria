@@ -6,7 +6,7 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-func architect(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
+func architect(index *houses.Index, illustrator Illustrator, purposes Purposes) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		name := request.URL.Query().Get("name")
 		if name == "" {
@@ -19,7 +19,7 @@ func architect(index *houses.Index, illustrator Illustrator) http.HandlerFunc {
 			return
 		}
 		for i := range works {
-			works[i] = illustrate(illustrator, works[i])
+			works[i] = describe(illustrator, purposes, works[i])
 		}
 		attribute(writer)
 		writeJSON(writer, http.StatusOK, map[string]any{"works": works})

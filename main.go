@@ -61,8 +61,12 @@ func run(ctx context.Context) error {
 			log.Print("no sign-in is set up: anyone can start a drawing")
 		}
 	}
+	purposes, err := newPurposes(drawings)
+	if err != nil {
+		log.Printf("no searches for the purpose of houses: %v", err)
+	}
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
+		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -107,6 +111,22 @@ func newIllustrator() (*pictures.Service, error) {
 		return nil, err
 	}
 	log.Printf("houses are drawn, at most %d a day", perDay)
+	return service, nil
+}
+
+// newPurposes returns nil without drawings, whose settings it shares.
+func newPurposes(drawings *pictures.Service) (httpapi.Purposes, error) {
+	if drawings == nil {
+		return nil, nil
+	}
+	perDay, err := count("PURPOSES_PER_DAY", 40)
+	if err != nil {
+		return nil, err
+	}
+	service, err := pictures.NewPurposeService(drawings, perDay)
+	if err != nil {
+		return nil, err
+	}
 	return service, nil
 }
 
