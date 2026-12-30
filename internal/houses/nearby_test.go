@@ -30,6 +30,7 @@ func TestNearby(test *testing.T) {
 		want    []string
 	}{
 		{"Садовая 1", nil, 1, "центр", []string{"Гараж"}},
+		{"Садовая 1", nil, -1, "центр", nil},
 		{"Садовая 1", nil, 5, "центр", []string{"Гараж", "особняк", "дальний"}},
 		{"Садовая 1", &Point{59.9299, 30.3}, 1, "тёзка", []string{"дальний"}},
 		{"Садовая 5", nil, 5, "без координат", nil},
@@ -58,5 +59,22 @@ func BenchmarkNearby(bench *testing.B) {
 	}
 	for bench.Loop() {
 		index.Nearby("Невский 28", nil, 5)
+	}
+}
+
+func TestNearbyAcrossLatitudeBands(test *testing.T) {
+	const rows = `Садовая улица дом 1,центр,,,,59.9100,30.3000
+Садовая улица дом 2,первый,,,,59.9105,30.3000
+Садовая улица дом 2,второй,,,,59.9098,30.3000
+Садовая улица дом 3,через границу,,,,59.9090,30.3000
+Садовая улица дом 4,тот же пояс далеко,,,,59.9101,30.4000
+`
+	index, err := readIndex(strings.NewReader(columns+rows), nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	_, found, ok := index.Nearby("Садовая 1", nil, 2)
+	if !ok || len(found) != 2 || found[0].Name != "первый" || found[0].Distance != 56 || found[1].Name != "через границу" || found[1].Distance != 111 {
+		test.Fatalf("unexpected neighbors: %+v", found)
 	}
 }

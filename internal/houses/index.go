@@ -82,11 +82,12 @@ type entry struct {
 }
 
 type Index struct {
-	byWord  map[string][]*entry
-	entries []*entry
-	suggest suggester
-	photos  map[string]*Photo
-	byID    map[string]*entry
+	byWord        map[string][]*entry
+	entries       []*entry
+	latitudeBands map[int][]int
+	suggest       suggester
+	photos        map[string]*Photo
+	byID          map[string]*entry
 	// By architectKey.
 	byArchitect map[string][]*entry
 }
@@ -115,6 +116,7 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 		return nil, errors.New("unexpected house dataset columns")
 	}
 	index := &Index{byWord: make(map[string][]*entry), photos: make(map[string]*Photo, len(photos)), byID: make(map[string]*entry), byArchitect: make(map[string][]*entry)}
+	index.latitudeBands = make(map[int][]int)
 	for _, photo := range photos {
 		index.photos[photo.ID] = photo
 	}
@@ -138,6 +140,10 @@ func readIndex(source io.Reader, photos map[string]*Photo) (*Index, error) {
 		}}
 		// Apply documented local corrections before building all lookup indexes.
 		completeArchitect(&item.house)
+		if point, ok := item.point(); ok {
+			band := latitudeBand(point.Lat)
+			index.latitudeBands[band] = append(index.latitudeBands[band], len(index.entries))
+		}
 		index.entries = append(index.entries, item)
 		index.addArchitects(item)
 		if id := item.house.ID(); index.byID[id] == nil {

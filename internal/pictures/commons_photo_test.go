@@ -3,6 +3,7 @@ package pictures
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/steria-team/steria/internal/citymap"
 	"io"
 	"net/http"
@@ -10,6 +11,44 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestCommonsMetadataLookup(t *testing.T) {
+	req := citymap.ResearchRequest{City: "samui", Lat: 9.5, Lon: 100, Name: "Fixture Hotel"}
+	for _, tc := range []struct {
+		name, body string
+		status     int
+		wantErr    bool
+	}{
+		{"no match", `{"query":{"pages":[]}}`, 200, false},
+		{"null error", `{"error":null,"query":{}}`, 200, false},
+		{"service error", `{"error":{"code":"maxlag"}}`, 200, true},
+		{"incomplete response", `{"query":`, 200, true},
+		{"rate limited", "", 429, true},
+		{"connection failed", "", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			client := &http.Client{Transport: commonsTransport(func(r *http.Request) (*http.Response, error) {
+				calls++
+				q := r.URL.Query()
+				if r.URL.Hostname() != "commons.wikimedia.org" || r.Method != "GET" || q.Get("ggscoord") != "9.500000|100.000000" || q.Get("generator") != "geosearch" || q.Get("ggslimit") != "12" {
+					t.Fatalf("unexpected lookup %s %s", r.Method, r.URL)
+				}
+				if tc.status == 0 {
+					return nil, errors.New("offline")
+				}
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)), Header: make(http.Header)}, nil
+			})}
+			got, err := findCommonsPhoto(t.Context(), req, client)
+			if calls != 1 || got != nil || (err != nil) != tc.wantErr {
+				t.Fatalf("calls=%d photo=%v err=%v", calls, got, err)
+			}
+			if photo, err := findCommonsPhoto(t.Context(), citymap.ResearchRequest{City: "spb"}, client); photo != nil || err != nil || calls != 1 {
+				t.Fatal("unexpected out-of-city lookup")
+			}
+		})
+	}
+}
 
 func TestCommonsPhotoRequiresLicenseProximityAndIdentity(t *testing.T) {
 	req := citymap.ResearchRequest{City: "samui", Name: "Example Hotel", Address: "25 Shore Road", Lat: 9.5, Lon: 100}

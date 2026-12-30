@@ -62,6 +62,76 @@ func TestLegacyMapPointPreservesHouseID(t *testing.T) {
 	}
 }
 
+func TestInvalidCityMapParameters(t *testing.T) {
+	m, err := citymap.Load(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	app := New(nil, nil, nil, nil, "", nil, m)
+	for _, tc := range []struct{ path, message string }{
+		{"/v1/city/houses?city=spb", "unsupported city"},
+		{"/v1/city/houses?city=samui&offset=-1", "invalid offset"},
+		{"/v1/city/houses?city=samui&offset=no", "invalid offset"},
+		{"/v1/city/houses?city=samui&limit=101", "invalid limit"},
+		{"/v1/map/features?city=unknown", "unsupported city"},
+		{"/v1/map/features?city=samui&bbox=100,9.5", "bbox must be"},
+		{"/v1/map/features?city=samui&bbox=west,9.4,100.2,9.6", "invalid bbox"},
+		{"/v1/map/features?city=samui&bbox=100,9.4,100.2,9.6&zoom=23", "invalid bbox or zoom"},
+		{"/v1/feature/test?city=unknown", "unsupported city"},
+	} {
+		resp := request(app, "GET", tc.path, "")
+		if resp.Code != 400 || !strings.Contains(resp.Body.String(), tc.message) {
+			t.Errorf("%s: %d %s", tc.path, resp.Code, resp.Body)
+		}
+	}
+}
+
+func TestPetersburgContourPreservesLegacyCard(t *testing.T) {
+	index, err := loadHouses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, ok := index.Find("Невский проспект, 28, Санкт-Петербург")
+	if !ok || h.Lat == nil || h.Lon == nil {
+		t.Fatal("missing building fixture")
+	}
+	dir := t.TempDir()
+	x, y := *h.Lon, *h.Lat
+	polygon, err := json.Marshal([][][]float64{{{x - .0001, y - .0001}, {x + .0001, y - .0001}, {x + .0001, y + .0001}, {x - .0001, y + .0001}, {x - .0001, y - .0001}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	collection := citymap.FeatureCollection{Type: "FeatureCollection", Features: []citymap.Feature{
+		{Type: "Feature", ID: "spb-linked", Geometry: citymap.Geometry{Type: "Polygon", Coordinates: polygon}, Properties: citymap.Properties{Address: h.Address, Source: "OpenStreetMap"}},
+		{Type: "Feature", ID: "spb-wrong", Geometry: citymap.Geometry{Type: "Point", Coordinates: json.RawMessage(`[30.40,59.90]`)}, Properties: citymap.Properties{LegacyID: h.ID(), Name: h.Name, Source: "OpenStreetMap"}},
+	}}
+	data, err := json.Marshal(collection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "spb.geojson"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := citymap.Load(dir, index, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	detail, ok := m.Detail("spb", "spb-linked")
+	got, hasCard := detail.House.(houses.House)
+	if !ok || detail.Status != "known" || !hasCard || got.ID() != h.ID() {
+		t.Fatal(detail)
+	}
+	if _, ok := m.Feature("spb", "spb-legacy-"+h.ID()); ok {
+		t.Fatal("duplicate marker at linked polygon")
+	}
+	wrong, ok := m.Detail("spb", "spb-wrong")
+	if !ok || wrong.Status != "metadata_only" || wrong.House != nil {
+		t.Fatal(wrong)
+	}
+}
+
 func TestSamuiTextSearch(t *testing.T) {
 	dir := t.TempDir()
 	const snapshot = `{"type":"FeatureCollection","features":[
