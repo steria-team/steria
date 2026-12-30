@@ -143,6 +143,8 @@ func TestRoutes(test *testing.T) {
 		{"OPTIONS", "/v1/house", 204},
 		{"GET", "/v1/house/nearby", 400},
 		{"OPTIONS", "/v1/house/nearby", 204},
+		{"GET", "/v1/architect", 400},
+		{"OPTIONS", "/v1/architect", 204},
 		{"GET", "/v1/suggest", 200},
 		{"POST", "/v1/suggest", 405},
 		{"OPTIONS", "/v1/suggest", 204},

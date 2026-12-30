@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -120,6 +120,44 @@ paths:
           description: Нет address, либо lat и lon заданы не вместе или не числами
         '404':
           description: Здание не найдено или адрес неоднозначный
+
+  /v1/architect:
+    get:
+      summary: Получить все здания архитектора
+      description: |
+        Здания из базы от старых к новым, без года — в конце. Литеры одного дома
+        считаются одним зданием, если у них нет своих названий. Порядок фамилии и
+        инициалов не важен. Ответ не запускает рисование.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Одно имя из поля r_architect, где имена перечислены через запятую
+          schema:
+            type: string
+          example: Сюзор П. Ю.
+      responses:
+        '200':
+          description: Здания архитектора
+          headers:
+            X-Data-Attribution:
+              description: Источник данных и лицензия
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [works]
+                properties:
+                  works:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/House'
+        '400':
+          description: Нет name
+        '404':
+          description: Такого архитектора нет в базе, либо это типовой проект (ТП) или «не установлен»
 
   /v1/suggest:
     get:
