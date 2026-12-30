@@ -1,0 +1,55 @@
+package httpapi
+
+import (
+	"errors"
+	"log"
+	"math"
+	"net/http"
+	"net/url"
+	"strconv"
+
+	"github.com/steria-team/steria/internal/houses"
+)
+
+const nearbyLimit = 5
+
+func nearby(index *houses.Index) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		query := request.URL.Query()
+		address := query.Get("address")
+		if address == "" {
+			writeError(writer, http.StatusBadRequest, "address is required")
+			return
+		}
+		near, err := point(query)
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+		house, neighbors, ok := index.Nearby(address, near, nearbyLimit)
+		if !ok {
+			log.Printf("house not found or ambiguous: address=%.256q", address)
+			writeError(writer, http.StatusNotFound, "Could not get information at this address: "+address)
+			return
+		}
+		attribute(writer)
+		writeJSON(writer, http.StatusOK, map[string]any{"house": house, "nearby": neighbors})
+	}
+}
+
+// point reads lat and lon, which are optional but only make sense together.
+func point(query url.Values) (*houses.Point, error) {
+	if !query.Has("lat") && !query.Has("lon") {
+		return nil, nil
+	}
+	lat, latErr := strconv.ParseFloat(query.Get("lat"), 64)
+	lon, lonErr := strconv.ParseFloat(query.Get("lon"), 64)
+	if latErr != nil || lonErr != nil || !(math.Abs(lat) <= 90) || !(math.Abs(lon) <= 180) {
+		return nil, errors.New("lat and lon must be coordinates in degrees")
+	}
+	return &houses.Point{Lat: lat, Lon: lon}, nil
+}
+
+func writeError(writer http.ResponseWriter, status int, text string) {
+	writeJSON(writer, status, map[string]any{"message": map[string]string{"Error": text}})
+}
