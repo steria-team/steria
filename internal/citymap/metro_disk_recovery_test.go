@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -410,6 +411,120 @@ func TestMetroDiskSiteCountBounds(t *testing.T) {
 			}
 			if _, ok := m.Feature("bangkok", building.RelatedFootprintID); !ok {
 				t.Fatal("Bangkok contour unreadable")
+			}
+		})
+	}
+}
+
+func TestMetroDecodeBufferRoundTripConcurrentAndIndependent(t *testing.T) {
+	root := t.TempDir()
+	buildDiskFixture(t, root, "msk", 12)
+	d, e := openDiskCity(root, "msk")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer d.close()
+	first, ok := d.byID("msk-osm-way-1")
+	if !ok {
+		t.Fatal("missing fixture")
+	}
+	snapshot, e := json.Marshal(first)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var wg sync.WaitGroup
+	for worker := 0; worker < 8; worker++ {
+		wg.Go(func() {
+			for i := 1; i <= 12; i++ {
+				id := fmt.Sprintf("msk-osm-way-%d", i)
+				f, ok := d.byID(id)
+				if !ok || f.ID != id || f.Properties.Address != fmt.Sprintf("Street %07d", i) || len(f.Geometry.Coordinates) == 0 {
+					t.Error("bad reused decode", id)
+					return
+				}
+				// Returned raw geometry must not alias any later scratch buffer or the pack.
+				f.Geometry.Coordinates[0] = '!'
+			}
+		})
+	}
+	wg.Wait()
+	after, e := json.Marshal(first)
+	if e != nil || !bytes.Equal(snapshot, after) {
+		t.Fatal("earlier result altered by concurrent reuse", e)
+	}
+	later, ok := d.byID(first.ID)
+	if !ok || !bytes.Equal(later.Geometry.Coordinates, first.Geometry.Coordinates) {
+		t.Fatal("mutation escaped into pack/another result")
+	}
+	if len(d.decodeBuffers) > diskDecodeSlots {
+		t.Fatal("unbounded scratch retention")
+	}
+	for len(d.decodeBuffers) > 0 {
+		b := <-d.decodeBuffers
+		if b.Cap() > diskDecodeRetain || b.Len() != 0 {
+			t.Fatal("retained oversized/dirty buffer", b.Cap(), b.Len())
+		}
+	}
+}
+
+func TestMetroDecodeBufferFailsClosedLimitsCRCAndIdentity(t *testing.T) {
+	const valid = `{"type":"Feature","id":"msk-osm-way-1","geometry":{"type":"Point","coordinates":[37,55]},"properties":{"source":"OpenStreetMap","name":"Exact"}}`
+	encode := func(raw []byte) []byte {
+		var b bytes.Buffer
+		w := gzip.NewWriter(&b)
+		if _, e := w.Write(raw); e != nil {
+			t.Fatal(e)
+		}
+		if e := w.Close(); e != nil {
+			t.Fatal(e)
+		}
+		return b.Bytes()
+	}
+	raw := []byte(valid)
+	exact := append(bytes.Clone(raw), bytes.Repeat([]byte(" "), diskMaxFeature-len(raw))...)
+	oversize := append(bytes.Clone(exact), ' ')
+	corrupt := encode(raw)
+	corrupt[len(corrupt)-8] ^= 0xff
+	for _, tc := range []struct {
+		name    string
+		encoded []byte
+		want    bool
+	}{
+		{"valid small", encode(raw), true}, {"exact decoded cap", encode(exact), true}, {"decoded exceeds cap", encode(oversize), false},
+		{"bad crc", corrupt, false}, {"truncated gzip", encode(raw)[:12], false},
+		{"wrong feature id", encode([]byte(strings.Replace(valid, "way-1", "way-2", 1))), false},
+		{"malformed JSON", encode([]byte("{invalid")), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			indexPath := filepath.Join(dir, "entries.bin")
+			dataPath := filepath.Join(dir, "data.bin")
+			entry := diskEntry{id: "msk-osm-way-1", shard: 0, offset: 0, length: uint32(len(tc.encoded)), box: Bounds{37, 55, 37, 55}}
+			if e := os.WriteFile(indexPath, entry.encode(), 0600); e != nil {
+				t.Fatal(e)
+			}
+			if e := os.WriteFile(dataPath, tc.encoded, 0600); e != nil {
+				t.Fatal(e)
+			}
+			idx, e := os.Open(indexPath)
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer idx.Close()
+			data, e := os.Open(dataPath)
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer data.Close()
+			d := &diskCity{manifest: packManifest{City: "msk", Count: 1}, index: idx, data: []*os.File{data}, dataSizes: []int64{int64(len(tc.encoded))}, decodeBuffers: make(chan *bytes.Buffer, diskDecodeSlots)}
+			if f, ok := d.feature(0); ok != tc.want || (ok && f.ID != "msk-osm-way-1") {
+				t.Fatal("decode result", f, ok)
+			}
+			for len(d.decodeBuffers) > 0 {
+				b := <-d.decodeBuffers
+				if b.Cap() > diskDecodeRetain || b.Len() != 0 {
+					t.Fatal("oversize retained", b.Cap(), b.Len())
+				}
 			}
 		})
 	}
