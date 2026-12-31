@@ -213,7 +213,7 @@ func reviewedFreeContextAllowed(r freeBuildingRecord, c freeBuildingClaim) bool 
 	case "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6":
 		return r.FeatureID == "msk-osm-way-30858316" && c.Field == "years" &&
 			c.Value == "1966" && c.Precision == "source_building_year" &&
-			c.Source.Title == "Совет депутатов Нагатинского Затона" && c.Source.URL == "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf"
+			c.Source.Title == "Совет депутатов Нагатинского Затона" && c.Source.URL == "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf#page=2"
 	case "minkultury-1145-2024-06-14/row-25":
 		return r.FeatureID == "msk-osm-way-128945764" && c.Field == "years" &&
 			c.Value == "1680-е – начало XVIII в." && c.Precision == "source_register_creation_change_period" &&
@@ -225,7 +225,7 @@ func reviewedFreeContextAllowed(r freeBuildingRecord, c freeBuildingClaim) bool 
 	case "assumption-cathedral/history-current-1909-1918":
 		return r.FeatureID == "bangkok-osm-way-32005418" && c.Field == "years" &&
 			c.Value == "1909–1918" && c.Precision == "source_construction_period_current_building" &&
-			c.Source.Title == "Assumption Cathedral" && c.Source.URL == "https://www.assumption-cathedral.com/2012/05/23/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%A7%E0%B8%B1%E0%B8%95%E0%B8%B4%E0%B8%AD%E0%B8%B2%E0%B8%AA%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%B1%E0%B8%AA%E0%B8%8A%E0%B8%B1%E0%B8%8D/"
+			c.Source.Title == "Assumption Cathedral" && c.Source.URL == "https://www.assumption-cathedral.com/2012/05/23/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%A7%E0%B8%B1%E0%B8%95%E0%B8%B4%E0%B8%AD%E0%B8%B2%E0%B8%AA%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%B1%E0%B8%AA%E0%B8%AA%E0%B8%B1%E0%B8%A1/"
 	case "assumption-cathedral/architecture-purpose":
 		return r.FeatureID == "bangkok-osm-way-32005418" && c.Field == "purpose" &&
 			c.Value == "Католический кафедральный собор" && c.Precision == "source_current_building_use" &&
