@@ -109,6 +109,9 @@ func run(ctx context.Context) error {
 			}
 		}
 	}
+	// Read-only versioned/licensed exact-building facts first. Attach even
+	// if the paid provider or durable journal is disabled.
+	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
 		perUser, e := count("MAP_UNIFIED_RESEARCH_PER_VISITOR", 5)
 		if e != nil {

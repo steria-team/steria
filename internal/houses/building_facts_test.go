@@ -82,3 +82,24 @@ func TestReviewedPublicPackCitationKeepsExactQueryAndPDFPage(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewedFreeMunicipalCitationKeepsExactPageOnly(t *testing.T) {
+	no := false
+	source := ResearchFact{Value: "1966", Confidence: "source_reported", Verified: &no, Evidence: "reviewed_public_facts", Precision: "source_building_year", Source: ResearchSource{URL: "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf#page=2", Title: "Совет депутатов Нагатинского Затона", SourceID: "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6", Match: "mapped physical building"}}
+	if got := BuildBuildingFacts(map[string][]ResearchFact{"years": {source}})["years"]; got.Value != source.Value || len(got.Sources) != 1 || got.Sources[0].Source.URL != source.Source.URL {
+		t.Fatal(got)
+	}
+	for _, edit := range []func(*ResearchFact){
+		func(f *ResearchFact) { f.Source.URL = strings.Replace(f.Source.URL, "#page=2", "#page=3", 1) },
+		func(f *ResearchFact) { f.Confidence = "ai_found" },
+		func(f *ResearchFact) { f.Value = "1984" },
+		func(f *ResearchFact) { f.Source.SourceID = "other" },
+		func(f *ResearchFact) { f.Source.License = "CC0-1.0" },
+	} {
+		changed := source
+		edit(&changed)
+		if got := BuildBuildingFacts(map[string][]ResearchFact{"years": {changed}})["years"]; got.Confidence != "unknown" {
+			t.Fatal(got)
+		}
+	}
+}
