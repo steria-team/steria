@@ -1,0 +1,90 @@
+{
+  "status": "research only, no product modification or new pins",
+  "date": "2026-12-31",
+  "physical_pack": "authorized existing GitHub blob c2a5966f4623a33e9b7dd967587da52767ba4332, 9463 features, 283 named",
+  "confirmed_photo_count": 1,
+  "shortlist": [
+    {
+      "id": "samui-osm-way-325915525",
+      "name": "St Anna Catholic Church",
+      "source": "https://wibooncssr.github.io/ChurchInThaiGulf/",
+      "scope": "Nathon parish confirms church; no exact licensed original"
+    },
+    {
+      "id": "samui-osm-way-440959112",
+      "name": "Coconut Museum",
+      "source": "https://www.thailandtravel.or.jp/coconut-museum/",
+      "scope": "Official TAT 56/5 Moo 2 Ang Thong, museum and factory complex; no exact physical licensed original"
+    },
+    {
+      "id": "samui-osm-way-169779894",
+      "name": "Koh Samui District Office",
+      "source": "https://kosamui.cdd.go.th/th/page/item/index/id/23",
+      "scope": "Exact official street postcode; APEC report photo entrance not known reusable"
+    },
+    {
+      "id": "samui-osm-way-437240141",
+      "name": "Nathon Post Office",
+      "source": "https://www.openstreetmap.org/way/437240141",
+      "scope": "Typed OSM street/house 22 Moo3 Chon Withi, 84140; government directory unavailable, no licensed photo"
+    },
+    {
+      "id": "samui-osm-way-440955587",
+      "name": "Wat Hin Lat",
+      "source": "https://www.openstreetmap.org/way/440955587",
+      "scope": "Named footprint and Q100061194, Wikidata page unavailable; no exact licensed photo"
+    },
+    {
+      "id": "samui-osm-way-437423596",
+      "name": "Wat Samuthra Ram",
+      "source": "https://www.openstreetmap.org/way/437423596",
+      "scope": "Named footprint, no exact licensed photo"
+    }
+  ],
+  "rejected_photo_bindings": [
+    {
+      "id": "samui-osm-way-201808523",
+      "file": "https://commons.wikimedia.org/wiki/File:วัดหน้าพระลาน.jpg",
+      "author": "Vano111ru",
+      "license": "CC BY-SA 4.0",
+      "capture_date": "2025-03-25",
+      "camera_latlon": [
+        9.582005,
+        99.983925
+      ],
+      "camera_heading_magnetic_deg": 203,
+      "target_bearing_deg": 33,
+      "target_distance_m_approx": 72,
+      "reason": "Target behind camera; unnamed footprints in view direction, no reassignment."
+    },
+    {
+      "file": "https://commons.wikimedia.org/wiki/File:Wat_Lamai.jpg",
+      "author": "Christophe95",
+      "license": "CC BY-SA 4.0",
+      "capture_date": "2018-06-10",
+      "reason": "No named Wat Lamai physical contour; several unnamed polygons near camera heading."
+    },
+    {
+      "file": "https://commons.wikimedia.org/wiki/File:วัดบ่อพุทธาราม.jpg",
+      "author": "Vano111ru",
+      "license": "CC BY-SA 4.0",
+      "capture_date": "2025-03-27",
+      "reason": "No named Wat Bo Phuttaram physical contour; multiple unnamed nearby."
+    },
+    {
+      "file": "https://commons.wikimedia.org/wiki/File:Chinese_Tempel.jpg",
+      "author": "Per Meistrup",
+      "license": "CC BY-SA 3.0",
+      "capture_date": "2010-02-14",
+      "reason": "Maenam temple; not southwest Guanyin feature."
+    },
+    {
+      "file": "https://commons.wikimedia.org/wiki/File:Hainan_Temple_Nathon_2.jpg",
+      "author": "Christophe95",
+      "license": "CC BY-SA 4.0",
+      "reason": "Nathon Hainan temple has no named physical contour in current pack; wrong location for Guanyin. Future map identity work only."
+    }
+  ],
+  "additional_media_downloads": 0,
+  "new_pins": 0
+}
