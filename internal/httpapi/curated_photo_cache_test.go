@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 )
 
 type localCuratedTransport func(*http.Request) (*http.Response, error)
@@ -80,5 +81,73 @@ func TestCuratedPolicyRefusalPausesOtherPinsAcrossRestart(t *testing.T) {
 	b.SourceSHA256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if _, e := create().fetchCurated(context.Background(), &b); e == nil || n != 1 {
 		t.Fatal("second dispatch after refusal", e, n)
+	}
+}
+
+func TestCuratedCrossProcessLockRefusalCircuit(t *testing.T) {
+	dir := t.TempDir()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	otherCall := make(chan struct{}, 1)
+	first := newPhotoProxy(nil)
+	first.curatedDir = dir
+	first.client = &http.Client{Transport: localCuratedTransport(func(r *http.Request) (*http.Response, error) {
+		close(started)
+		<-release
+		return &http.Response{StatusCode: 429, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(nil)), Request: r}, nil
+	})}
+	second := newPhotoProxy(nil)
+	second.curatedDir = dir
+	second.client = &http.Client{Transport: localCuratedTransport(func(r *http.Request) (*http.Response, error) {
+		otherCall <- struct{}{}
+		return nil, io.ErrUnexpectedEOF
+	})}
+	a := &houses.Photo{ID: "msk-0123456789abcdef", Source: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Fixture.jpg", SourceBytes: 100, SourceSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Usage: houses.PhotoDisplayOnly}
+	b := *a
+	b.SourceSHA256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	done := make(chan error, 2)
+	go func() { _, e := first.fetchCurated(context.Background(), a); done <- e }()
+	<-started
+	go func() { _, e := second.fetchCurated(context.Background(), &b); done <- e }()
+	select {
+	case <-otherCall:
+		t.Fatal("parallel curated physical source dispatch")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	for i := 0; i < 2; i++ {
+		select {
+		case e := <-done:
+			if e == nil {
+				t.Fatal("expected refusal/circuit")
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("curated source lock did not settle")
+		}
+	}
+	select {
+	case <-otherCall:
+		t.Fatal("new dispatch after refusal")
+	default:
+	}
+}
+
+func TestCuratedUnknownSourceStopsNewPinsAcrossRestart(t *testing.T) {
+	dir := t.TempDir()
+	n := 0
+	create := func() *photoProxy {
+		p := newPhotoProxy(nil)
+		p.curatedDir = dir
+		p.client = &http.Client{Transport: localCuratedTransport(func(r *http.Request) (*http.Response, error) { n++; return nil, io.ErrUnexpectedEOF })}
+		return p
+	}
+	a := &houses.Photo{ID: "msk-0123456789abcdef", Source: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Fixture.jpg", SourceBytes: 100, SourceSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Usage: houses.PhotoDisplayOnly}
+	if _, e := create().fetchCurated(context.Background(), a); e == nil || n != 1 {
+		t.Fatal(e, n)
+	}
+	b := *a
+	b.SourceSHA256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	if _, e := create().fetchCurated(context.Background(), &b); e == nil || n != 1 {
+		t.Fatal("unknown source continued after restart", e, n)
 	}
 }

@@ -24,7 +24,7 @@ or verified-served coverage.
 Staged disabled by default. Only authenticated private mode plus explicit
 operator gate loads metadata. Actual source bytes fetched only lazily
 through protected exact known photo proxy, with exact size/hash and type
-check; no redirect/retry; private disk cache bounded. An HTTP 401/403/429
+check; no redirect/retry; private disk cache bounded. Cross-process lock serializes physical source requests. The durable global in-flight marker stops new requests after crash or unknown outcome. An HTTP 401/403/429
 pauses remaining new curated source requests durably; existing verified
 cache remains readable. Unknown or failed exact file requests cannot silently
 retry after restart. Expired evidence is hidden until fresh approved review.

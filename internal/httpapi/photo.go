@@ -37,7 +37,6 @@ type photoFile struct {
 // requests of browsers and apps. It only loads the photos of known houses.
 type photoProxy struct {
 	curatedDir string
-	curatedMu  sync.Mutex
 	find       func(id string) (*houses.Photo, bool)
 	client     *http.Client
 	slots      chan struct{}
