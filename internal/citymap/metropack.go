@@ -26,6 +26,7 @@ import (
 )
 
 var metroCities = map[string]City{
+	NYCCityID: {ID: NYCCityID, Name: "Нью-Йорк", Lat: 40.758, Lon: -73.985, Zoom: 13, Bounds: Bounds{-74.05, 40.68, -73.90, 40.89}, Coverage: "Манхэттен (Manhattan)", CoverageNote: "Контуры и адреса NYC Open Data; LPC — памятники и исторические районы, не весь город. Первая версия: только Манхэттен. Исторические сведения не подтверждают текущее назначение."},
 	"msk":     {ID: "msk", Name: "Москва", Lat: 55.7522, Lon: 37.6156, Zoom: 12, Bounds: Bounds{36.8031012, 55.1421745, 37.9674277, 56.0212238}, Coverage: "Москва, административные границы (OSM relation 102269)", CoverageNote: "Снимок OSM: неполные контуры исключены, полнота относительно реального города не подтверждена."},
 	"bangkok": {ID: "bangkok", Name: "Бангкок", Lat: 13.746, Lon: 100.501, Zoom: 13, Bounds: Bounds{100.4616116, 13.7051524, 100.5444745, 13.7728868}, Coverage: "Пять исторических районов у реки Чаупхрая", CoverageNote: "Не весь Бангкок; полнота внутри районов не подтверждена."},
 }
@@ -409,7 +410,7 @@ func (d *diskCity) lookup(q string) (*Feature, bool) {
 	if !safeMetroLabel(q, 600) {
 		return nil, false
 	}
-	q = searchKey(q)
+	q = metroSearchKey(d.manifest.City, q)
 	k, i, ok := d.alias(d.lowerAlias(q))
 	if !ok || k != q {
 		return nil, false
@@ -421,7 +422,7 @@ func (d *diskCity) suggest(q string) []SearchSuggestion {
 	if !safeMetroLabel(q, 100) {
 		return out
 	}
-	q = searchKey(q)
+	q = metroSearchKey(d.manifest.City, q)
 	if q == "" || utf8.RuneCountInString(q) > 100 {
 		return out
 	}

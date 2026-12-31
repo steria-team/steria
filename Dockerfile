@@ -13,7 +13,7 @@ RUN set -e; if ls /map-data/spb.geojson.gz.part* >/dev/null 2>&1; then \
       rm /map-data/spb.geojson.gz.part*; \
     fi; \
     if [ -f /map-data/SHA256SUMS ]; then cd /map-data && sha256sum -c SHA256SUMS; fi
-RUN set -e; cd /map-data; for city in msk bangkok; do \
+RUN set -e; cd /map-data; for city in msk bangkok nyc; do \
       if ls "$city.pack.tar.gz".part* >/dev/null 2>&1; then \
         cat "$city.pack.tar.gz".part* > "$city.pack.tar.gz"; \
         sha256sum -c "$city.pack.tar.gz.sha256"; \
@@ -38,6 +38,9 @@ ENV MAP_DATA_DIR=/map-data
 ENV MAP_OSM_ENRICHMENT_ENABLED=true
 # New city packs can be independently disabled without changing SPB/Samui.
 ENV MAP_METROPOLISES_ENABLED=true
+ENV MAP_NYC_ENABLED=true
+# NYC paid drawings need a separate deployment opt-in; no legacy paid purpose.
+ENV MAP_NYC_PAID_DRAWINGS_ENABLED=false
 # Explicit owner-approved one-time pilot; durable cap, no automatic runs.
 ENV MAP_MANAGED_RETRIEVAL_ENABLED=true
 ENV MAP_MANAGED_RETRIEVAL_PILOT_LIMIT=10

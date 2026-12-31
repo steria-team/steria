@@ -110,9 +110,20 @@ func TestUnifiedPhysicalProviderMeterBeforeDispatch(t *testing.T) {
 	}
 	defer m.Close()
 	y := NewYandex("folder", "mock-key")
+	expense, err := OpenAIExpenseLedger(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer expense.Close()
+	expense.now = func() time.Time { return time.Date(2030, 1, 1, 9, 0, 0, 0, time.UTC) }
+	y.RequireAIExpenseLedger(expense)
 	var requests atomic.Int32
 	y.client = &http.Client{Transport: retrievalTransport(func(r *http.Request) (*http.Response, error) {
 		n := requests.Add(1)
+		event := expenseReadLast(t, dir)
+		if event.Kind != "begin" || event.Call == nil || event.Call.Workflow != "unified_research" {
+			t.Error("common expense record missing before dispatch")
+		}
 		b, e := os.ReadFile(filepath.Join(dir, "unified-research-v1.json"))
 		if e != nil {
 			t.Fatal(e)
@@ -138,6 +149,7 @@ func TestUnifiedPhysicalProviderMeterBeforeDispatch(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: r}, nil
 	})}
 	provider := func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+		ctx = withAIExpenseWorkflow(ctx, "unified_research")
 		if _, e := y.SearchWeb(ctx, "one"); e != nil {
 			return citymap.ResearchResult{}, e
 		}
@@ -164,5 +176,79 @@ func TestUnifiedPhysicalProviderMeterBeforeDispatch(t *testing.T) {
 	usage, ok := m.UnifiedUsage("", 0, 100)
 	if !ok || requests.Load() != 2 || usage.CallCount != 2 || usage.JobReservedMilliRub != 3000 || usage.ObservedEstimatedMilliRub != 502 || usage.UnknownCallExposureMilliRub != 0 {
 		t.Fatal(usage, requests.Load())
+	}
+	common, ready := expense.Summary("all", 0, 100)
+	if !ready || common.CallCount != 2 || common.EstimatedMilliRub != 502 || common.ReservedMilliRub != 1788 || common.ActualMilliRub != nil {
+		t.Fatal("unified guard must not double count physical provider dispatch", common)
+	}
+}
+
+func TestUnifiedMeterUnavailableBeforeDispatch(t *testing.T) {
+	dir := t.TempDir()
+	geo := `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-1","geometry":{"type":"Point","coordinates":[100,9.5]},"properties":{"name":"Pavilion","address":"23 Shore Road","source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/way/1"}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(geo), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := citymap.Load(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	y := NewYandex("folder", "mock-key")
+	y.RequireAIExpenseLedger(nil)
+	var dispatch atomic.Int32
+	y.client = &http.Client{Transport: retrievalTransport(func(r *http.Request) (*http.Response, error) {
+		dispatch.Add(1)
+		return nil, errors.New("network should be blocked")
+	})}
+	provider := func(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+		_, e := y.SearchWeb(ctx, "mock exact building")
+		return citymap.ResearchResult{}, e
+	}
+	if err = m.EnableUnifiedResearch(dir, 5, 100, 600000, true, provider); err != nil {
+		t.Fatal(err)
+	}
+	id := "samui-osm-way-1"
+	if _, code, err := m.UnifiedStart("samui", id, "user", false, nil, nil); code != 202 || err != nil {
+		t.Fatal(code, err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		d, _ := m.UnifiedRead("samui", id, "user", false, nil, nil)
+		if d.Status == "failed" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	usage, ok := m.UnifiedUsage("", 0, 100)
+	if !ok || dispatch.Load() != 0 || usage.JobReservedMilliRub != 3000 || usage.CallCount != 1 || usage.Calls[0].Outcome != "not_dispatched" || usage.UnknownCallExposureMilliRub != 0 || usage.ObservedEstimatedMilliRub != 0 {
+		t.Fatal("global accounting block was not a physical paid call", usage, dispatch.Load())
+	}
+}
+
+func TestUnifiedNYCStreetAndBoroughIdentity(t *testing.T) {
+	const source = "https://museum.example/exact"
+	req := citymap.ResearchRequest{City: "nyc", ID: "nyc-oti-778052", Address: "350 5 ave", Name: "Empire State Building", Scope: "building", Accuracy: "strict", UnifiedFields: []string{"years"}}
+	for _, tc := range []struct {
+		header string
+		want   bool
+	}{
+		{"350 Fifth Avenue, Manhattan, New York", true},
+		{"New York, 350 5th Avenue, Manhattan", true},
+		{"350 Fifth Avenue, Brooklyn, New York", false},
+		{"351 Fifth Avenue, Manhattan, New York", false},
+		{"350 Fifth Avenue, New York", false},
+	} {
+		t.Run(tc.header, func(t *testing.T) {
+			quote := tc.header + ". Empire State Building. Year built: 1931."
+			response, _ := json.Marshal(map[string]any{"facts": []proposedFact{{Field: "years", Value: "1931", URL: source, Excerpt: quote}}})
+			out, e := verifyUnifiedFacts(req, string(response), []generalEvidence{{URL: source, Kind: "direct_page", Passages: []string{quote}}})
+			if e != nil || (len(out.Claims["years"]) > 0) != tc.want {
+				t.Fatal(out, e)
+			}
+		})
 	}
 }

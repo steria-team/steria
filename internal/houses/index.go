@@ -84,6 +84,7 @@ type House struct {
 	IllustrationApproximateAvailable *bool  `json:"illustration_approximate_available,omitempty"`
 	IllustrationApproximateReason    string `json:"illustration_approximate_reason,omitempty"`
 	ApproximateIdentity              bool   `json:"-"`
+	IllustrationDisabled             bool   `json:"-"`
 	ApproximateBlockReason           string `json:"-"`
 	// Left out when unknown.
 	Purpose *Purpose `json:"purpose,omitempty"`
@@ -194,7 +195,7 @@ func coordinate(value string) *float64 {
 // ID names the house in the API. It stays the same while the address and the
 // coordinates in the dataset do.
 func (house House) ID() string {
-	if (house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok") && house.FeatureID != "" {
+	if (house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok" || house.CityID == "nyc") && house.FeatureID != "" {
 		sum := sha256.Sum256([]byte(house.CityID + "/" + house.FeatureID))
 		return house.CityID + "-" + hex.EncodeToString(sum[:8])
 	}
@@ -357,8 +358,8 @@ func (index *Index) EachMapPoint(visit func(*House)) {
 
 // MapHouseID distinguishes map-scoped IDs from the legacy address hash.
 func MapHouseID(id string) bool {
-	return strings.HasPrefix(id, "samui-") || strings.HasPrefix(id, "msk-") || strings.HasPrefix(id, "bangkok-")
+	return strings.HasPrefix(id, "samui-") || strings.HasPrefix(id, "msk-") || strings.HasPrefix(id, "bangkok-") || strings.HasPrefix(id, "nyc-")
 }
 func (house House) RequiresLicensedPhoto() bool {
-	return house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok"
+	return house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok" || house.CityID == "nyc"
 }

@@ -10,6 +10,11 @@ func (m *Map) ApproximateCandidate(d Detail) (houses.House, bool) {
 	if !ok || !licensedCity(d.City) || h.CityID != d.City || h.FeatureID != d.ID {
 		return h, false
 	}
+	if d.City == NYCCityID && !NYCPaidDrawingsEnabled() {
+		h.ApproximateIdentity = false
+		h.ApproximateBlockReason = "city_research_not_enabled"
+		return h, true
+	}
 	req, reason := m.photoIdentity(d)
 	h.ApproximateIdentity = reason == "" && req.Scope == "building" && req.ID == d.ID && req.City == d.City
 	h.ApproximateBlockReason = reason

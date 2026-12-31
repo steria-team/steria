@@ -97,6 +97,7 @@ type UnifiedResearch struct {
 	filename                string
 	db                      unifiedJournal
 	provider                UnifiedProvider
+	paidReady               func() bool
 	now                     func() time.Time
 	perUser, global, budget int
 	enabled                 bool
@@ -105,6 +106,10 @@ type UnifiedResearch struct {
 }
 
 func (m *Map) SetUnifiedFreeClaims(f UnifiedFreeClaims) { m.unifiedFreeClaims = f }
+
+// SetUnifiedPaidReady installs the common accounting ledger gate before
+// initializing the paid job journal. Existing source facts remain readable.
+func (m *Map) SetUnifiedPaidReady(f func() bool) { m.unifiedPaidReady = f }
 func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub int, paid bool, provider UnifiedProvider) error {
 	m.unifiedConfigured = true
 	if dir == "" || perUser < 1 || global < 1 || budgetMilliRub < 0 || (paid && provider == nil) {
@@ -129,7 +134,7 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 			cancel()
 		}
 	}()
-	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}}, provider: provider, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, enabled: paid, slots: make(chan struct{}, 2)}
+	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}}, provider: provider, paidReady: m.unifiedPaidReady, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, enabled: paid, slots: make(chan struct{}, 2)}
 	if m.research != nil {
 		u.slots = m.research.slots
 	}
@@ -222,6 +227,10 @@ func validUnifiedJob(k string, j unifiedJob) bool {
 		}
 		switch c.Outcome {
 		case "reserved", "observed", "rejected", "unknown":
+		case "not_dispatched":
+			if c.CompletedAt == nil || c.HTTPStatus != 0 || c.EstimatedMilliRub != nil {
+				return false
+			}
 		default:
 			return false
 		}
@@ -486,6 +495,8 @@ func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) U
 		out.Reason = "storage_unavailable"
 	case !u.enabled || u.provider == nil:
 		out.Reason = "disabled"
+	case user != "" && u.paidReady != nil && !u.paidReady():
+		out.Reason = "storage_unavailable"
 	case out.Quota.BudgetRemainingMilliRub < UnifiedJobReserveMilliRub:
 		out.Reason = "budget_exhausted"
 	case !owner && (out.Quota.Remaining == 0 || out.Quota.GlobalRemaining == 0):
@@ -695,6 +706,7 @@ type unifiedMeterContext struct {
 type UnifiedCallOutcome struct {
 	HTTPStatus                int
 	Unknown                   bool
+	NotDispatched             bool
 	InputTokens, OutputTokens *int
 }
 
@@ -728,8 +740,8 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 		if c.Operation == operation {
 			n++
 		}
-		if c.Outcome == "unknown" || c.Outcome == "reserved" {
-			return nil, errors.New("previous provider outcome unknown")
+		if c.Outcome == "unknown" || c.Outcome == "reserved" || c.Outcome == "not_dispatched" {
+			return nil, errors.New("previous provider outcome unavailable")
 		}
 	}
 	if total+price > j.ReserveMilliRub || operation == "direct_web" && n >= 3 || operation == "flash_extract" && n >= 1 {
@@ -759,7 +771,12 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 		if o.HTTPStatus >= 100 && o.HTTPStatus <= 599 {
 			c.HTTPStatus = o.HTTPStatus
 		}
-		if o.Unknown || c.HTTPStatus == 0 {
+		if o.NotDispatched {
+			// The common expense journal refused the dispatch. Keep the
+			// independent job reserve, but do not claim an HTTP call.
+			c.Outcome = "not_dispatched"
+			c.HTTPStatus = 0
+		} else if o.Unknown || c.HTTPStatus == 0 {
 			c.Outcome = "unknown"
 		} else if c.HTTPStatus != http.StatusOK {
 			c.Outcome = "rejected"
@@ -771,7 +788,7 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 			v := 488
 			c.EstimatedMilliRub = &v
 		}
-		if operation == "flash_extract" && o.InputTokens != nil && o.OutputTokens != nil && *o.InputTokens >= 0 && *o.InputTokens <= 10000 && *o.OutputTokens >= 0 && *o.OutputTokens <= 1500 {
+		if c.Outcome != "not_dispatched" && operation == "flash_extract" && o.InputTokens != nil && o.OutputTokens != nil && *o.InputTokens >= 0 && *o.InputTokens <= 10000 && *o.OutputTokens >= 0 && *o.OutputTokens <= 1500 {
 			c.InputTokens = o.InputTokens
 			c.OutputTokens = o.OutputTokens
 			v := (*o.InputTokens + 2**o.OutputTokens + 9) / 10
@@ -896,7 +913,7 @@ func (m *Map) UnifiedUsage(day string, offset, limit int) (UnifiedUsage, bool) {
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	out := UnifiedUsage{Day: day, Enabled: u.enabled && !u.broken, BudgetMilliRub: u.budget, Calls: []UnifiedCall{}}
+	out := UnifiedUsage{Day: day, Enabled: u.enabled && !u.broken && (u.paidReady == nil || u.paidReady()), BudgetMilliRub: u.budget, Calls: []UnifiedCall{}}
 	var calls []UnifiedCall
 	for _, j := range u.db.Jobs {
 		if j.Day != day {
@@ -908,7 +925,7 @@ func (m *Map) UnifiedUsage(day string, offset, limit int) (UnifiedUsage, bool) {
 			if c.EstimatedMilliRub != nil {
 				out.ObservedEstimatedMilliRub += *c.EstimatedMilliRub
 			}
-			if c.Outcome == "unknown" || c.Outcome == "reserved" || c.EstimatedMilliRub == nil {
+			if c.Outcome != "not_dispatched" && (c.Outcome == "unknown" || c.Outcome == "reserved" || c.EstimatedMilliRub == nil) {
 				out.UnknownCallExposureMilliRub += c.ReservedMilliRub
 			}
 		}

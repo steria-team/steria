@@ -43,6 +43,9 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("load houses: %w", err)
 	}
 	drawings, err := newIllustrator()
+	if drawings != nil {
+		defer drawings.CloseAIExpenses()
+	}
 	if err != nil {
 		// The rest of the server is of use without drawings.
 		log.Printf("no drawings of houses: %v", err)
@@ -128,6 +131,10 @@ func run(ctx context.Context) error {
 		paid := os.Getenv("MAP_UNIFIED_BUILDING_RESEARCH_ENABLED") == "true"
 		var provider citymap.UnifiedProvider
 		if paid && drawings != nil && visitors != nil {
+			// Unified admission is dynamically gated by the mandatory
+			// common provider journal. Its lock can become available after
+			// a rolling deploy without any paid probe.
+			maps.SetUnifiedPaidReady(drawings.AIExpenseReady)
 			// Each additional host must pass operator rights review before being
 			// configured. The reader rechecks robots and public URL for every page.
 			hosts := strings.Split(os.Getenv("MAP_UNIFIED_RESEARCH_SOURCE_HOSTS"), ",")
@@ -199,6 +206,9 @@ func newIllustrator() (*pictures.Service, error) {
 		return nil, err
 	}
 	yandex := pictures.NewYandex(folder, key)
+	// Production must never allow an unjournaled paid provider dispatch.
+	// Keep cached pictures readable even if accounting initialization fails.
+	yandex.RequireAIExpenseLedger(nil)
 	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, perDay)
 	if err != nil {
 		return nil, err
@@ -223,6 +233,9 @@ func newIllustrator() (*pictures.Service, error) {
 			return nil, fmt.Errorf("PICTURES_BETA_ENABLED: %w", err)
 		}
 		service.SetBetaEnabled(enabled)
+	}
+	if !yandex.ConfigureAIExpenseLedger(dir) {
+		log.Print("AI expense journal unavailable: paid provider dispatch disabled until ready")
 	}
 	log.Printf("houses are drawn, at most %d orders a day; beta enabled: %t", perDay, service.BetaEnabled())
 	return service, nil

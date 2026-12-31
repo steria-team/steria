@@ -423,6 +423,18 @@ func (service *Service) run(id string, house houses.House, known *record) {
 		}
 		ctx, cancel = context.WithDeadline(context.Background(), deadline)
 	}
+	workflow := "drawing_classic"
+	switch {
+	case strings.HasSuffix(id, geometryCanarySuffix):
+		workflow = "drawing_night_geometry"
+	case known != nil && known.NightReserved && known.Approximate:
+		workflow = "drawing_night_approximate"
+	case strings.HasSuffix(id, approximateSuffix):
+		workflow = "drawing_approximate"
+	case strings.HasSuffix(id, betaSuffix):
+		workflow = "drawing_beta"
+	}
+	ctx = withAIExpenseWorkflow(ctx, workflow)
 	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.RequiresLicensedPhoto(), retryQuota: true, currentStage: Queued}
 	// Persist the marker before any operation that may incur cost. If it
 	// cannot be made durable, do not start external work.

@@ -437,6 +437,11 @@ func mapAttribution(w http.ResponseWriter) {
 }
 
 func mapCityAttribution(w http.ResponseWriter, city string) {
+	if city == citymap.NYCCityID {
+		w.Header().Set("X-Data-Attribution", "NYC Open Data: LPC gpmc-yuvp (2026-12-03), OTI 5zhs-2jue (2026-12-29), AddressPoint uf93-f8nk (2026-07-07); filtered Manhattan, matched exact buildings; NYC Open Data Terms of Use")
+		w.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")
+		return
+	}
 	if city == "bangkok" {
 		w.Header().Set("X-Data-Attribution", "(c) OpenStreetMap contributors; ODbL 1.0; landmark sources per fact")
 		w.Header().Set("Access-Control-Expose-Headers", "X-Data-Attribution")

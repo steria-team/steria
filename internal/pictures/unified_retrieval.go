@@ -52,7 +52,7 @@ func (s *Service) ResearchUnifiedBuilding(ctx context.Context, req citymap.Resea
 	if s.unifiedRetrieval == nil || !citymap.UnifiedProviderContext(ctx) {
 		return citymap.ResearchResult{}, errors.New("unified research disabled")
 	}
-	return s.unifiedRetrieval.unifiedBuilding(ctx, req, stage)
+	return s.unifiedRetrieval.unifiedBuilding(withAIExpenseWorkflow(ctx, "unified_research"), req, stage)
 }
 func (s *Yandex) SearchWebRussianBuilding(ctx context.Context, query string) ([]webSearchResult, error) {
 	return s.searchWebLocale(ctx, query, "SEARCH_TYPE_RU", "LOCALIZATION_RU", "", 3)
@@ -64,11 +64,11 @@ func unifiedQueries(req citymap.ResearchRequest) []retrievalQuery {
 		if a == "" {
 			return nil
 		}
-		q := `"` + a + `" New York`
+		q := `"` + a + `" Manhattan New York`
 		if n != "" {
 			q = `"` + n + `" ` + q
 		}
-		return []retrievalQuery{{"en", q}, {"en", `"` + a + `" New York building history`}}
+		return []retrievalQuery{{"en", q}, {"en", `"` + a + `" Manhattan New York building history`}}
 	}
 	return generalRetrievalQueries(req)
 }
@@ -115,6 +115,20 @@ func unifiedCityNames(city string) []string {
 	return nil
 }
 func unifiedHeader(req citymap.ResearchRequest, raw string) bool {
+	// NYC has public, exact OTI address keys. Require Manhattan explicitly
+	// for this first city's coverage and use the same street/ordinal aliases,
+	// not a substring that could match a neighboring borough or house.
+	if req.City == citymap.NYCCityID {
+		if !generalCityMention(req.City, raw) || !phraseContains(normalizeEvidence(raw), "manhattan") {
+			return false
+		}
+		key := citymap.NYCNumericAddressKey(req.Address)
+		header := strings.TrimRight(strings.TrimSpace(raw), ".")
+		if strings.HasSuffix(strings.ToLower(header), ", ny") {
+			header = header[:len(header)-4]
+		}
+		return key != "" && citymap.NYCNumericAddressKey(header) == key
+	}
 	n := normalizeEvidence(raw)
 	addr := normalizeEvidence(req.Address)
 	if addr == "" || !generalAddressMatch(req, raw) || !generalCityMention(req.City, raw) {

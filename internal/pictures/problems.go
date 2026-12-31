@@ -310,7 +310,7 @@ func writeDurable(path string, raw []byte) error {
 }
 
 func problemCity(id string) string {
-	for _, city := range []string{"msk", "bangkok", "samui"} {
+	for _, city := range []string{"msk", "bangkok", "samui", "nyc"} {
 		if strings.HasPrefix(id, city+"-") {
 			return city
 		}

@@ -281,9 +281,19 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 	if meterErr != nil {
 		return nil, meterErr
 	}
+	finishExpense, e := yandex.beginAIExpense(ctx, aiExpenseSpec{operation: "web_search", reserved: expenseInt(488)})
+	if e != nil {
+		if me := finishCall(citymap.UnifiedCallOutcome{NotDispatched: true}); me != nil {
+			return nil, me
+		}
+		return nil, e
+	}
 	res, e := client.Do(req)
 	if e != nil {
 		_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
+		if me := finishExpense(0, nil, true); me != nil {
+			return nil, me
+		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -291,6 +301,10 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 	}
 	defer res.Body.Close()
 	raw, e := io.ReadAll(io.LimitReader(res.Body, retrievalMaxSearchAnswer+1))
+	if me := finishExpense(res.StatusCode, raw, e != nil || len(raw) > retrievalMaxSearchAnswer); me != nil {
+		_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
+		return nil, me
+	}
 	if me := finishCall(citymap.UnifiedCallOutcome{HTTPStatus: res.StatusCode, Unknown: e != nil || len(raw) > retrievalMaxSearchAnswer}); me != nil {
 		return nil, me
 	}

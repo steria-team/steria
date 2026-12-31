@@ -335,3 +335,96 @@ func TestUnifiedUTCResetAndNoDispatchAfterDayChange(t *testing.T) {
 		t.Fatal(prev)
 	}
 }
+
+func TestUnifiedCommonLedgerReadiness(t *testing.T) {
+	m := unifiedMap(t, 1)
+	var ready atomic.Bool
+	var called atomic.Int32
+	m.SetUnifiedPaidReady(ready.Load)
+	if err := m.EnableUnifiedResearch(t.TempDir(), 5, 100, 600000, true, func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		called.Add(1)
+		return ResearchResult{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := m.UnifiedRead("samui", unifiedOne, "user", false, nil, nil)
+	if !ok || d.SearchAvailable || d.Reason != "storage_unavailable" {
+		t.Fatal(d)
+	}
+	if d, status, err := m.UnifiedStart("samui", unifiedOne, "user", false, nil, nil); status != 409 || err != nil || d.Reason != "storage_unavailable" || called.Load() != 0 {
+		t.Fatal(status, d, err, called.Load())
+	}
+	usage, _ := m.UnifiedUsage("", 0, 100)
+	if usage.JobReservedMilliRub != 0 || usage.Enabled {
+		t.Fatal(usage)
+	}
+	ready.Store(true)
+	d, ok = m.UnifiedRead("samui", unifiedOne, "user", false, nil, nil)
+	if !ok || !d.SearchAvailable || called.Load() != 0 {
+		t.Fatal(d)
+	}
+	if _, status, err := m.UnifiedStart("samui", unifiedOne, "user", false, nil, nil); err != nil || status != 202 {
+		t.Fatal(status, err)
+	}
+	unifiedWait(t, m, unifiedOne, "not_found")
+	if called.Load() != 1 {
+		t.Fatal(called.Load())
+	}
+}
+
+func TestUnifiedNYCExactOTIAndPreservesLPC(t *testing.T) {
+	m := nycFixture(t)
+	var providerCalls atomic.Int32
+	if err := m.EnableUnifiedResearch(t.TempDir(), 5, 100, 600000, true, func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		providerCalls.Add(1)
+		if req.City != "nyc" || req.ID != "nyc-oti-778052" || len(req.UnifiedFields) != 1 || req.UnifiedFields[0] != "purpose" {
+			t.Error("wrong OTI identity or overwritten LPC facts", req.ID, req.UnifiedFields)
+		}
+		return ResearchResult{Claims: map[string][]Fact{"purpose": {uf("Office", "https://public.example/empire")}}}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range m.Cities() {
+		if c.ID == "nyc" && !c.BuildingResearchEnabled {
+			t.Fatal("unified city capability missing")
+		}
+	}
+	const unknown = "nyc-oti-504294"
+	if d, ok := m.UnifiedRead("nyc", unknown, "user", false, nil, nil); !ok || d.ID != unknown || !fieldIn(d.MissingFields, "architect") || d.BuildingFacts["years"].Value != "" || providerCalls.Load() != 0 {
+		t.Fatal("unknown physical NYC building misrepresented", d)
+	}
+	for _, tc := range []struct{ city, id string }{{"spb", unknown}, {"nyc", "nyc-osm-way-504294"}} {
+		if d, ok := m.UnifiedRead(tc.city, tc.id, "user", false, nil, nil); ok {
+			t.Fatal("cross-city/non-OTI alias accepted", d)
+		}
+	}
+	if d, ok := m.UnifiedRead("nyc", "nyc-oti-397738", "user", false, nil, nil); !ok || d.SearchAvailable {
+		t.Fatal("rear/ambiguous address permitted paid search", d)
+	}
+	id := "nyc-oti-778052"
+	d, ok := m.UnifiedRead("nyc", id, "user", false, nil, nil)
+	if !ok || !d.SearchAvailable || len(d.MissingFields) != 1 || !fieldIn(d.MissingFields, "purpose") || d.BuildingFacts["years"].Value != "1929 - 1931" || d.BuildingFacts["style"].Confidence != "source_reported" || d.BuildingFacts["original_purpose"].Value != "Commercial, offices" {
+		t.Fatal(d)
+	}
+	if _, code, err := m.UnifiedStart("nyc", id, "user", false, nil, nil); err != nil || code != 202 {
+		t.Fatal(code, err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		out, _ := m.UnifiedRead("nyc", id, "user", false, nil, nil)
+		if out.Status == "known" {
+			if out.BuildingFacts["purpose"].Confidence != "ai_found" || out.BuildingFacts["original_purpose"].Value != "Commercial, offices" {
+				t.Fatal(out)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(out)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	ordinary, ok := m.Detail("nyc", id)
+	if !ok || ordinary.BuildingFacts["purpose"].Confidence != "ai_found" || ordinary.BuildingFacts["years"].Value != "1929 - 1931" || providerCalls.Load() != 1 {
+		t.Fatal(ordinary.BuildingFacts, providerCalls.Load())
+	}
+}

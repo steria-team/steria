@@ -151,6 +151,7 @@ func (service *PurposeService) Start(house houses.House, unlimited bool) (*house
 func (service *PurposeService) run(house houses.House) {
 	service.slots <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), purposeTimeout)
+	ctx = withAIExpenseWorkflow(ctx, "purpose")
 	job := &job{Studio: service.drawings.studio}
 	record, err := service.find(ctx, job, house)
 	cancel()

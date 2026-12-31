@@ -8,15 +8,17 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/steria-team/steria/internal/citymap"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/steria-team/steria/internal/citymap"
 )
 
 const (
@@ -49,6 +51,13 @@ type Yandex struct {
 	searchSlots              chan struct{}
 	webGate                  chan struct{}
 	webNext, webBlockedUntil time.Time
+	expenseMu                sync.Mutex
+	expenses                 *AIExpenseLedger
+	expenseRequired          bool
+	expenseDir               string
+	expenseRetryAt           time.Time
+	expenseRetryDisabled     bool
+	expenseClosed            bool
 }
 
 func NewYandex(folder, key string) *Yandex {
@@ -450,19 +459,37 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 			return meterErr
 		}
 	}
-	client := *yandex.client
-	if finishCall != nil {
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	finishExpense, err := yandex.beginAIExpense(ctx, yandex.aiSpec(operation, body))
+	if err != nil {
+		if finishCall != nil {
+			if e := finishCall(citymap.UnifiedCallOutcome{NotDispatched: true}); e != nil {
+				return e
+			}
+		}
+		return err
 	}
+	// Never follow a redirect from a non-idempotent paid request. The
+	// connector has one journal record for this potential billed dispatch.
+	client := *yandex.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
 	if err != nil {
 		if finishCall != nil {
 			_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
 		}
+		if meterErr := finishExpense(0, nil, true); meterErr != nil {
+			return meterErr
+		}
 		return fmt.Errorf("%w: %w", err, &statusError{operation: operation})
 	}
 	defer response.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
+	if meterErr := finishExpense(response.StatusCode, answer, err != nil || len(answer) > maxAnswer); meterErr != nil {
+		if finishCall != nil {
+			_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
+		}
+		return meterErr
+	}
 	if finishCall != nil {
 		usage := struct {
 			Usage struct {

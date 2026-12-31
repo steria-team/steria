@@ -126,6 +126,9 @@ func safeMetroLabel(s string, n int) bool {
 	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= n && !metroEmail.MatchString(s) && !strings.ContainsAny(s, "<>") && !strings.Contains(s, "://") && !strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) })
 }
 func validateMetroFeature(city City, f *Feature) error {
+	if city.ID == NYCCityID {
+		return validateNYCFeature(city, f)
+	}
 	suffix, ok := strings.CutPrefix(f.ID, city.ID+"-osm-")
 	kind, num, split := strings.Cut(suffix, "-")
 	if f.Type != "Feature" || !validID.MatchString(f.ID) || !ok || !split || kind != "way" && kind != "relation" || num == "" || strings.ContainsFunc(num, func(r rune) bool { return r < '0' || r > '9' }) || f.Properties.Source != "OpenStreetMap" || f.Properties.SourceURL != "https://www.openstreetmap.org/"+kind+"/"+num {
@@ -161,7 +164,13 @@ func packLabels(f *Feature) []string {
 	}
 	list = append(list, f.Properties.Aliases...)
 	// Imported historic name/address aliases remain sourced, not canonical.
-	for _, field := range []string{"name", "address"} {
+	fields := []string{"name", "address"}
+	if strings.HasPrefix(f.ID, "nyc-oti-") {
+		// A precisely linked LPC designation address remains a separate
+		// searchable literal; never expand its ranges or overwrite OTI.
+		fields = append(fields, "historical_address")
+	}
+	for _, field := range fields {
 		if fact, ok := f.Properties.Reported[field]; ok {
 			list = append(list, fact.Value)
 		}
@@ -170,6 +179,9 @@ func packLabels(f *Feature) []string {
 	seen := map[string]bool{}
 	for _, label := range list {
 		k := searchKey(label)
+		if strings.HasPrefix(f.ID, "nyc-oti-") {
+			k = nycSearchKey(label)
+		}
 		if k != "" && len(k) <= 2400 && !seen[k] {
 			seen[k] = true
 			out = append(out, k)
@@ -286,7 +298,12 @@ func BuildMetroPack(o PackBuildOptions) error {
 		if e := enrich.apply(f); e != nil {
 			return e
 		}
-		f.Properties.HasInfo = len(f.Properties.Reported) > 0
+		if city.ID == NYCCityID {
+			// Address-only OTI points are searchable but not historical feed.
+			f.Properties.HasInfo = nycHasLPC(f)
+		} else {
+			f.Properties.HasInfo = len(f.Properties.Reported) > 0
+		}
 		raw, e := json.Marshal(f)
 		if e != nil || len(raw) > diskMaxFeature {
 			return errors.New("oversized feature")

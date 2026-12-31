@@ -67,6 +67,11 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 		if value == "" {
 			continue
 		}
+		// NYC labels already carry per-field source-reported OTI/LPC
+		// evidence. Do not append a fictitious map-label claim from geometry.
+		if f, ok := base[field]; d.City == NYCCityID && ok && f.Value == value {
+			continue
+		}
 		if f, ok := base[field]; ok && strings.Contains(f.Source.URL, "openstreetmap.org/") && searchKey(f.Value) == searchKey(value) {
 			// Source-dataset flags in the old pack were shared with historical
 			// facts, but raw map labels are a distinct lower-precision category.
