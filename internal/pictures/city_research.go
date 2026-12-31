@@ -75,7 +75,7 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 					defer release(citymap.PhotoFailure{}, false)
 					j := &job{Studio: service.studio, safeNotes: true}
 					// Call provider exactly once; never use job.FindPhotos retry wrapper.
-					found, e := service.studio.FindPhotos(ctx, query)
+					found, e := service.studio.FindPhotos(withAIExpenseWorkflow(ctx, "photo_discovery"), query)
 					j.pay(findCost, e)
 					service.mutex.Lock()
 					service.settle("Поиск фото: "+req.ID, j, false, nil)
@@ -119,6 +119,13 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 }
 
 func (service *Service) researchFeatureFacts(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (map[string]citymap.Fact, error) {
+	workflow := "city_research"
+	if req.Managed && req.City == "msk" {
+		workflow = "moscow_pilot"
+	} else if req.Managed {
+		workflow = "managed_research"
+	}
+	ctx = withAIExpenseWorkflow(ctx, workflow)
 	j := &job{Studio: service.studio, safeNotes: true}
 	defer func() {
 		service.mutex.Lock()

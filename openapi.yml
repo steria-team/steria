@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.23.0
+  version: 0.23.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1385,6 +1385,43 @@ paths:
         '404':
           description: Журнал недоступен
 
+  /v1/admin/ai-expenses:
+    get:
+      summary: Учёт платных запросов Яндекса (только владелец)
+      description: |
+        Один факт отправки HTTP-запроса — одна запись до вызова провайдера.
+        Данные до coverage_started_at отсутствуют; историческая полнота не подтверждена.
+        Тарифные оценки, суммы резервов, неизвестная экспозиция и подтверждённый
+        счёт провайдера различаются. actual_milli_rub null, пока нет сверки счёта.
+        Не суммировать резерв с оценкой; запись неполной цены может содержать
+        известную часть оценки, но суммарные расходы остаются неизвестны.
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          schema: {type: string}
+          description: Bearer сессия владельца
+        - name: day
+          in: query
+          schema: {type: string}
+          description: YYYY-MM-DD по UTC; all — все зарегистрированные вызовы; по умолчанию сегодня
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+      responses:
+        '200':
+          description: Закрытый журнал без промптов, ключей и сырых ответов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExpenseSummary'
+        '400': {description: Неверная дата или пагинация}
+        '403': {description: Требуется сессия владельца}
+        '503': {description: Журнал недоступен; платные вызовы заблокированы}
+
   /v1/illustrations/stats:
     get:
       summary: Узнать, сколько зданий нарисовано
@@ -1633,6 +1670,59 @@ paths:
 
 components:
   schemas:
+    AIExpenseSummary:
+      type: object
+      required: [day, currency, coverage_started_at, historical_complete, call_count, reserved_milli_rub, estimated_milli_rub, actual_milli_rub, unknown_exposure_milli_rub, unpriced_call_count, by_operation, calls, next_offset]
+      properties:
+        day: {type: string}
+        currency: {type: string, enum: [RUB]}
+        coverage_started_at: {type: string, format: date-time}
+        historical_complete: {type: boolean}
+        call_count: {type: integer, minimum: 0}
+        reserved_milli_rub: {type: integer, minimum: 0, format: int64}
+        estimated_milli_rub: {type: integer, minimum: 0, format: int64}
+        actual_milli_rub: {type: integer, nullable: true, format: int64}
+        unknown_exposure_milli_rub: {type: integer, minimum: 0, format: int64}
+        unpriced_call_count: {type: integer, minimum: 0}
+        by_operation:
+          type: array
+          items: {$ref: '#/components/schemas/AIExpenseOperationSummary'}
+        calls:
+          type: array
+          items: {$ref: '#/components/schemas/AIExpenseCall'}
+        next_offset: {type: integer, nullable: true, minimum: 0}
+    AIExpenseOperationSummary:
+      type: object
+      required: [operation, call_count, reserved_milli_rub, estimated_milli_rub, unknown_exposure_milli_rub, unpriced_call_count]
+      properties:
+        operation: {type: string}
+        call_count: {type: integer, minimum: 0}
+        reserved_milli_rub: {type: integer, minimum: 0, format: int64}
+        estimated_milli_rub: {type: integer, minimum: 0, format: int64}
+        unknown_exposure_milli_rub: {type: integer, minimum: 0, format: int64}
+        unpriced_call_count: {type: integer, minimum: 0}
+    AIExpenseCall:
+      type: object
+      required: [id, operation, workflow, tariff_version, started_at, outcome, result, price_status, actual_milli_rub]
+      properties:
+        id: {type: string}
+        operation: {type: string, enum: [drawing_image, vision_study, text_review, web_research, photo_search, web_search, flash_extract]}
+        workflow: {type: string}
+        tariff_version: {type: string}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+        outcome: {type: string, enum: [reserved, observed, rejected, unknown]}
+        result: {type: string}
+        price_status: {type: string, enum: [reserved, estimated, partial, unknown]}
+        http_status: {type: integer}
+        reserved_milli_rub: {type: integer, minimum: 0, format: int64}
+        estimated_milli_rub: {type: integer, minimum: 0, format: int64}
+        actual_milli_rub: {type: integer, nullable: true, format: int64}
+        input_tokens: {type: integer, minimum: 0, format: int64}
+        output_tokens: {type: integer, minimum: 0, format: int64}
+        cached_tokens: {type: integer, minimum: 0, format: int64}
+        tool_tokens: {type: integer, minimum: 0, format: int64}
+        observed_web_tool_calls: {type: integer, minimum: 0, format: int64}
     OSMIdentity:
       type: object
       required: [scope, decision, snapshot, provenance, reason]

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf16"
@@ -48,6 +49,13 @@ type Yandex struct {
 	searchSlots              chan struct{}
 	webGate                  chan struct{}
 	webNext, webBlockedUntil time.Time
+	expenseMu                sync.Mutex
+	expenses                 *AIExpenseLedger
+	expenseRequired          bool
+	expenseDir               string
+	expenseRetryAt           time.Time
+	expenseRetryDisabled     bool
+	expenseClosed            bool
 }
 
 func NewYandex(folder, key string) *Yandex {
@@ -436,12 +444,26 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Api-Key "+yandex.Key)
 	request.Header.Set("OpenAI-Project", yandex.Folder)
-	response, err := yandex.client.Do(request)
+	finishExpense, err := yandex.beginAIExpense(ctx, yandex.aiSpec(operation, body))
 	if err != nil {
+		return err
+	}
+	// Never follow a redirect from a non-idempotent paid request. The
+	// connector has one journal record for this potential billed dispatch.
+	client := *yandex.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := client.Do(request)
+	if err != nil {
+		if meterErr := finishExpense(0, nil, true); meterErr != nil {
+			return meterErr
+		}
 		return fmt.Errorf("%w: %w", err, &statusError{operation: operation})
 	}
 	defer response.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
+	if meterErr := finishExpense(response.StatusCode, answer, err != nil || len(answer) > maxAnswer); meterErr != nil {
+		return meterErr
+	}
 	if response.StatusCode != http.StatusOK {
 		failure := &statusError{code: response.StatusCode, operation: operation}
 		// If reading failed, the rejection body is not trustworthy: no retry.

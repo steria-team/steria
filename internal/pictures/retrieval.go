@@ -276,8 +276,15 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 		return nil, e
 	}
 	defer func() { finish(err) }()
+	finishExpense, e := yandex.beginAIExpense(ctx, aiExpenseSpec{operation: "web_search", reserved: expenseInt(488)})
+	if e != nil {
+		return nil, e
+	}
 	res, e := client.Do(req)
 	if e != nil {
+		if meterErr := finishExpense(0, nil, true); meterErr != nil {
+			return nil, meterErr
+		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -285,6 +292,9 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 	}
 	defer res.Body.Close()
 	raw, e := io.ReadAll(io.LimitReader(res.Body, retrievalMaxSearchAnswer+1))
+	if meterErr := finishExpense(res.StatusCode, raw, e != nil || len(raw) > retrievalMaxSearchAnswer); meterErr != nil {
+		return nil, meterErr
+	}
 	if res.StatusCode != http.StatusOK {
 		return nil, &statusError{operation: "research", code: res.StatusCode, providerCode: safeProviderCode(raw), retryAfter: webRetryAfter(res.Header.Get("Retry-After"), time.Now())}
 	}

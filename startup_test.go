@@ -62,6 +62,10 @@ func TestPictureConfiguration(t *testing.T) {
 	if err != nil || service == nil || service.BetaEnabled() {
 		t.Fatalf("beta flag: %v, %v", service, err)
 	}
+	t.Cleanup(service.CloseAIExpenses)
+	if !service.AIExpenseReady() {
+		t.Fatal("production provider started without its expense journal")
+	}
 	for _, setting := range []string{"PICTURES_PER_DAY", "PICTURES_BETA_ENABLED", "YANDEX_API_KEY", "PICTURES_DIR"} {
 		t.Run(setting, func(t *testing.T) {
 			value := "invalid"

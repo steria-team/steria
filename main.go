@@ -43,6 +43,9 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("load houses: %w", err)
 	}
 	drawings, err := newIllustrator()
+	if drawings != nil {
+		defer drawings.CloseAIExpenses()
+	}
 	if err != nil {
 		// The rest of the server is of use without drawings.
 		log.Printf("no drawings of houses: %v", err)
@@ -164,6 +167,9 @@ func newIllustrator() (*pictures.Service, error) {
 		return nil, err
 	}
 	yandex := pictures.NewYandex(folder, key)
+	// Production must never allow an unjournaled paid provider dispatch.
+	// Keep cached pictures readable even if accounting initialization fails.
+	yandex.RequireAIExpenseLedger(nil)
 	service, err := pictures.NewService(dir, pictures.Cities["spb"], yandex, perDay)
 	if err != nil {
 		return nil, err
@@ -188,6 +194,9 @@ func newIllustrator() (*pictures.Service, error) {
 			return nil, fmt.Errorf("PICTURES_BETA_ENABLED: %w", err)
 		}
 		service.SetBetaEnabled(enabled)
+	}
+	if !yandex.ConfigureAIExpenseLedger(dir) {
+		log.Print("AI expense journal unavailable: paid provider dispatch disabled until ready")
 	}
 	log.Printf("houses are drawn, at most %d orders a day; beta enabled: %t", perDay, service.BetaEnabled())
 	return service, nil
