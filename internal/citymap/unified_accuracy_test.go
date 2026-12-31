@@ -84,3 +84,30 @@ func TestUnifiedDiagnosticHostsBoundedNoPathOrPrivateNames(t *testing.T) {
 		}
 	}
 }
+
+func TestUnifiedReadReasonBounds(t *testing.T) {
+	d := &UnifiedDiagnostics{SearchQueries: 1, CandidateResults: 2, PageReads: 2, PolicyDenied: 1, ReadFailed: 1}
+	h := d.AddCandidateURL("https://www.mos.ru/private")
+	h.Record("policy_denied")
+	d.RecordReadReason(h, "robots_disallow")
+	h = d.AddCandidateURL("https://www.mos.ru/error")
+	h.Record("read_failed")
+	d.RecordReadReason(h, "private URL should never be persisted")
+	if !validUnifiedDiagnostics(d) || d.ReadReasons["robots_disallow"] != 1 || d.ReadReasons["unknown"] != 1 || h.ReadReasons["unknown"] != 1 {
+		t.Fatal(d)
+	}
+	h.ReadReasons["unknown"] = 2
+	if validUnifiedDiagnostics(d) {
+		t.Fatal("host reason exceeds total")
+	}
+	h.ReadReasons["unknown"] = 1
+	delete(d.ReadReasons, "unknown")
+	if validUnifiedDiagnostics(d) {
+		t.Fatal("host reason absent in global map")
+	}
+	d.ReadReasons["unknown"] = 1
+	d.ReadReasons["raw-secret"] = 1
+	if validUnifiedDiagnostics(d) {
+		t.Fatal("arbitrary diagnostic reason accepted")
+	}
+}
