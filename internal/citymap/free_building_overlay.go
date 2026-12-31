@@ -11,7 +11,7 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-const freeBuildingVersion = "free-building-overlay-v1-2026-12-31"
+const freeBuildingVersion = "free-building-overlay-v1-2026-12-31-batch2"
 
 //go:embed free_building_overlay_v1.json
 var freeBuildingBytes []byte
