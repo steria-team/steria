@@ -64,14 +64,21 @@ func privateOwnerHeaders(h http.Header) {
 // at the final write, not just at middleware entry. No streaming endpoints.
 type privateOwnerWriter struct {
 	http.ResponseWriter
-	wrote bool
+	wrote         bool
+	compatibility bool
 }
 
 func (w *privateOwnerWriter) WriteHeader(status int) {
 	if w.wrote {
 		return
 	}
+	// Preserve old exact "no-store" header for compatibility when already
+	// non-cacheable; it forbids both private and shared storage.
+	alreadyNoStore := w.compatibility && w.Header().Get("Cache-Control") == "no-store"
 	privateOwnerHeaders(w.Header())
+	if alreadyNoStore {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	w.wrote = true
 	w.ResponseWriter.WriteHeader(status)
 }
@@ -148,7 +155,7 @@ func ownerPrivacyCompatibility(next http.Handler, visitors *auth.Service) http.H
 			return
 		}
 		privateOwnerHeaders(w.Header())
-		writer := &privateOwnerWriter{ResponseWriter: w}
+		writer := &privateOwnerWriter{ResponseWriter: w, compatibility: true}
 		next.ServeHTTP(writer, r)
 		if !writer.wrote {
 			privateOwnerHeaders(writer.Header())
