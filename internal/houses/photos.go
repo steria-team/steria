@@ -56,7 +56,7 @@ func (p *Photo) DisplayOnly() bool {
 }
 
 func (h House) CanGenerateIllustration() bool {
-	return !h.Photo.DisplayOnly() && (!h.RequiresLicensedPhoto() || h.Photo != nil)
+	return !h.IllustrationDisabled && !h.Photo.DisplayOnly() && (!h.RequiresLicensedPhoto() || h.Photo != nil)
 }
 
 // loadPhotos returns the photos by photoKey.

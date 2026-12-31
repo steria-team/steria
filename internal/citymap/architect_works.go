@@ -122,7 +122,12 @@ func loadArchitectIndex(dir, city string, count int) (map[string][]string, error
 		}
 		n += len(ids)
 		for i, id := range ids {
-			if !strings.HasPrefix(id, city+"-osm-") || !validID.MatchString(id) || i > 0 && id <= ids[i-1] {
+			validPrefix := strings.HasPrefix(id, city+"-osm-")
+			if city == NYCCityID {
+				oid, ok := strings.CutPrefix(id, "nyc-oti-")
+				validPrefix = ok && nycNumeric.MatchString(oid)
+			}
+			if !validPrefix || !validID.MatchString(id) || i > 0 && id <= ids[i-1] {
 				return nil, errors.New("invalid architect feature ID")
 			}
 		}

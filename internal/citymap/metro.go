@@ -23,7 +23,10 @@ func (m *Map) EnableMetropolises(dir string) error {
 	m.metro = map[string]*diskCity{}
 	slots := make(chan struct{}, 3)
 	var failures []error
-	for _, id := range []string{"msk", "bangkok"} {
+	for _, id := range []string{"msk", "bangkok", NYCCityID} {
+		if id == NYCCityID && os.Getenv("MAP_NYC_ENABLED") == "false" {
+			continue
+		}
 		d, e := openDiskCity(dir, id)
 		if os.IsNotExist(e) {
 			continue
@@ -68,10 +71,15 @@ func metroDetail(city string, f *Feature, snapshot string) Detail {
 	d := Detail{ID: f.ID, City: city, DistrictID: f.Properties.DistrictID, Status: "metadata_only", Name: f.Properties.Name, Address: f.Properties.Address, Lat: f.center[1], Lon: f.center[0], Sources: []Source{}, Reason: "city_research_not_enabled", PhotoStatus: "not_tried", Info: map[string]Fact{}}
 	// OSM canonical identity remains separate from historical source claims.
 	osm := Source{URL: f.Properties.SourceURL, Title: "OpenStreetMap", SourceID: strings.Replace(strings.TrimPrefix(f.ID, city+"-osm-"), "-", "/", 1), License: "ODbL-1.0", LicenseURL: "https://opendatacommons.org/licenses/odbl/1-0/", Snapshot: snapshot}
-	d.Sources = append(d.Sources, osm)
-	for field, value := range map[string]string{"name": d.Name, "address": d.Address} {
-		if value != "" {
-			d.Info[field] = sourced(value, osm, snapshot, "source_dataset")
+	if city == NYCCityID {
+		// Geometry OTI, name/addresses OTI or LPC: no fictitious OSM credit.
+		d.Sources = append(d.Sources, nycSource(f.ID))
+	} else {
+		d.Sources = append(d.Sources, osm)
+		for field, value := range map[string]string{"name": d.Name, "address": d.Address} {
+			if value != "" {
+				d.Info[field] = sourced(value, osm, snapshot, "source_dataset")
+			}
 		}
 	}
 	for field, fact := range f.Properties.Reported {
@@ -94,7 +102,7 @@ func metroDetail(city string, f *Feature, snapshot string) Detail {
 			d.Sources = append(d.Sources, fact.Source)
 		}
 	}
-	if len(f.Properties.Reported) > 0 {
+	if city == NYCCityID && f.Properties.HasInfo || city != NYCCityID && len(f.Properties.Reported) > 0 {
 		d.Status = "known"
 	}
 	if len(d.Info) == 0 {
@@ -125,6 +133,9 @@ func metroDetail(city string, f *Feature, snapshot string) Detail {
 		return nil
 	}
 	h.Architect, h.Style, h.Years = field("architect"), field("style"), field("years")
+	if city == NYCCityID {
+		h.IllustrationDisabled = !NYCPaidDrawingsEnabled()
+	}
 	if now, ok := d.Info["purpose"]; ok {
 		h.Purpose = &houses.Purpose{Now: now.Value, AI: false, Sources: []string{now.Source.URL}}
 	}

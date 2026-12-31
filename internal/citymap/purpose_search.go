@@ -33,7 +33,7 @@ func (m *Map) attachPurpose(d Detail) Detail {
 		return d
 	}
 	d.PurposeStatus = "not_tried"
-	if m.research == nil || !m.research.purposeEnabled {
+	if d.City == NYCCityID || m.research == nil || !m.research.purposeEnabled {
 		return d
 	}
 	r := m.research
@@ -140,7 +140,7 @@ func (m *Map) StartPurpose(city, id, user string, owner bool) (Detail, int, erro
 		d.PurposeReason = "moscow_use_managed_research"
 		return d, 503, nil
 	}
-	if !licensedCity(d.City) || m.research == nil || !m.research.purposeEnabled {
+	if !licensedCity(d.City) || d.City == NYCCityID || m.research == nil || !m.research.purposeEnabled {
 		d.PurposeReason = "purpose_search_disabled"
 		return d, 503, nil
 	}

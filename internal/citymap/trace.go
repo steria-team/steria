@@ -421,7 +421,7 @@ func (r *TraceRecorder) Skip(stage string) {
 	})
 }
 func validTraceCity(city string) bool {
-	return city == "spb" || city == "samui" || city == "msk" || city == "bangkok"
+	return city == "spb" || city == "samui" || city == "msk" || city == "bangkok" || city == NYCCityID
 }
 
 // Persisted records already have their source paths removed. Revalidate

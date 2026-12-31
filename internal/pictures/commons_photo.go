@@ -443,6 +443,8 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			validCity, primaryCity, secondaryCity = true, "Moscow", "Москва"
 		case "bangkok":
 			validCity, primaryCity, secondaryCity = true, "Bangkok", "กรุงเทพมหานคร"
+		case citymap.NYCCityID:
+			validCity, primaryCity, secondaryCity = true, "Manhattan", "New York City"
 		}
 	}
 	mskAddr, exactMSK := parseMoscowAddress(req.Address)
@@ -526,6 +528,9 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 	displayIndex := -1
 	allowYandex := explicit && req.City == "msk" && req.AllowYandexPhotoDiscovery && len(discover) > 0 && discover[0] != nil
 	identity := func(p commonsPage) bool {
+		if req.City == citymap.NYCCityID {
+			return nycCommonsIdentity(req, p, names, addressOnly)
+		}
 		if exactMSK {
 			if addressOnly {
 				return mskAddressExteriorIdentity(mskAddr, p)
@@ -798,6 +803,8 @@ func metroPhotoCityWord(city, word string) bool {
 		return word == "москва" || word == "moscow" || word == "russia" || word == "россия"
 	case "bangkok":
 		return word == "bangkok" || word == "กรุงเทพมหานคร" || word == "กรุงเทพ"
+	case citymap.NYCCityID:
+		return word == "manhattan" || word == "new" || word == "york" || word == "city" || word == "nyc" || word == "ny" || word == "usa"
 	case "spb":
 		return word == "saint" || word == "petersburg" || word == "санкт" || word == "петербург" || word == "russia" || word == "россия"
 	}

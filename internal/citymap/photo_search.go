@@ -29,6 +29,19 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 	if MetroCity(d.City) {
 		name, address = strings.TrimSpace(h.Name), strings.TrimSpace(h.Address)
 	}
+	if d.City == NYCCityID {
+		// Historical designations alone do not prove a current numbered
+		// street address. Require the unique, directly matched OTI point.
+		a := h.ResearchInfo["address"]
+		if a.Source.URL != nycAddressURL || a.Precision != "registered_address" || NYCNumericAddressKey(address) == "" {
+			return ResearchRequest{}, "unidentified_building"
+		}
+		// OTI's map name has not been actively maintained. For photo
+		// discovery use the exact address; include a name only from LPC.
+		if h.ResearchInfo["name"].Source.URL != nycLandmarksURL {
+			name = ""
+		}
+	}
 	// A POI occupying a building is not necessarily the building itself.
 	// Do not borrow a site name or aliases into photo matching.
 	anchor, accepted := m.OSMIdentity(d.City, d.ID)
@@ -71,11 +84,14 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 			return ResearchRequest{}, "ambiguous_building"
 		}
 	}
+	if d.City == NYCCityID {
+		address = NYCNumericAddressKey(address)
+	}
 	req := ResearchRequest{City: d.City, ID: d.ID, Name: name, Address: address, Lat: d.Lat, Lon: d.Lon, PhotoOnly: true, ExplicitPhoto: true, Scope: "building"}
 	// Pin the exact immutable source pack for the independently reviewed
 	// landmark photo crosswalk. Other existing photo cache fingerprints
 	// must not change merely because this new route exists.
-	if d.ID == "msk-osm-relation-3062892" || d.ID == "bangkok-osm-way-231293478" {
+	if d.ID == "msk-osm-relation-3062892" || d.ID == "bangkok-osm-way-231293478" || d.City == NYCCityID {
 		if pack := m.metro[d.City]; pack != nil {
 			req.PhotoSourceURL, req.PhotoSnapshot = f.Properties.SourceURL, pack.manifest.Snapshot
 		}
@@ -177,7 +193,7 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	if d.PhotoStatus == "searching" {
 		return d
 	}
-	if !attempted && d.PhotoStatus == "not_tried" && autoPhotoEnabled() {
+	if d.City != NYCCityID && !attempted && d.PhotoStatus == "not_tried" && autoPhotoEnabled() {
 		autoAvailable = true
 	}
 	delay := photoRetryDelay(rec)
@@ -238,6 +254,10 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	}
 	if user == "" {
 		return d, 401, nil
+	}
+	if d.City == NYCCityID && (automatic || yandex) {
+		d.PhotoReason = "photo_search_disabled"
+		return d, 200, nil
 	}
 	if !licensedCity(d.City) || m.research == nil || !m.research.photoBackfill {
 		d.PhotoReason = "photo_search_disabled"

@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	city := flag.String("city", "", "msk or bangkok")
+	city := flag.String("city", "", "msk, bangkok or nyc")
 	packs := flag.String("packs", "", "validated pack parent directory")
 	out := flag.String("out", "", "architect index output")
 	flag.Parse()
