@@ -59,6 +59,7 @@ type Service struct {
 	perDay                       int
 	betaDisabled                 bool
 	approximateEnabled           bool
+	autoAIGuard                  AutoAIGuard
 	geometryCanaryEnabled        bool
 	geometryCanaryStorageFailure func(city, id, kind string)
 	approximateReserve           func(city, id, kind string) error
@@ -84,22 +85,27 @@ type Service struct {
 
 // record is kept next to the picture and tells what it is based on.
 type record struct {
-	Address              string                         `json:"address"`
-	Facts                Facts                          `json:"facts"`
-	Prompt               string                         `json:"prompt,omitempty"`
-	CheckedAt            time.Time                      `json:"checked_at,omitzero"`
-	BetaEvidenceRevision int                            `json:"beta_evidence_revision,omitempty"`
-	Approximate          bool                           `json:"approximate,omitempty"`
-	ApproximateCity      string                         `json:"approximate_city,omitempty"`
-	ApproximateFeature   string                         `json:"approximate_feature,omitempty"`
-	SourceFacts          map[string]houses.ResearchFact `json:"source_facts,omitempty"`
-	NightReserved        bool                           `json:"night_reserved,omitempty"`
-	NightDeadline        time.Time                      `json:"night_deadline,omitzero"`
-	GeometryCanary       bool                           `json:"geometry_canary,omitempty"`
-	CanaryOutcome        string                         `json:"canary_outcome,omitempty"`
-	CanaryReason         string                         `json:"canary_reason,omitempty"`
-	CanaryPhoto          *houses.Photo                  `json:"canary_photo,omitempty"`
-	CanaryUsage          *GeometryCanaryUsage           `json:"canary_usage,omitempty"`
+	Address                   string                         `json:"address"`
+	Facts                     Facts                          `json:"facts"`
+	Prompt                    string                         `json:"prompt,omitempty"`
+	CheckedAt                 time.Time                      `json:"checked_at,omitzero"`
+	BetaEvidenceRevision      int                            `json:"beta_evidence_revision,omitempty"`
+	Approximate               bool                           `json:"approximate,omitempty"`
+	ApproximateGeometry       string                         `json:"approximate_geometry,omitempty"`
+	ApproximateFingerprint    string                         `json:"approximate_fingerprint,omitempty"`
+	ApproximateGeometrySource *houses.ResearchSource         `json:"approximate_geometry_source,omitempty"`
+	GeometryOnly              bool                           `json:"geometry_only,omitempty"`
+	AutoReserved              bool                           `json:"auto_reserved,omitempty"`
+	ApproximateCity           string                         `json:"approximate_city,omitempty"`
+	ApproximateFeature        string                         `json:"approximate_feature,omitempty"`
+	SourceFacts               map[string]houses.ResearchFact `json:"source_facts,omitempty"`
+	NightReserved             bool                           `json:"night_reserved,omitempty"`
+	NightDeadline             time.Time                      `json:"night_deadline,omitzero"`
+	GeometryCanary            bool                           `json:"geometry_canary,omitempty"`
+	CanaryOutcome             string                         `json:"canary_outcome,omitempty"`
+	CanaryReason              string                         `json:"canary_reason,omitempty"`
+	CanaryPhoto               *houses.Photo                  `json:"canary_photo,omitempty"`
+	CanaryUsage               *GeometryCanaryUsage           `json:"canary_usage,omitempty"`
 }
 
 // Picture is a drawing, or what is known about it so far.
@@ -116,15 +122,18 @@ type Story struct {
 	Prompt string `json:"prompt"`
 	Unique string `json:"unique"`
 	// Photos is how many photos of the building were studied.
-	Photos         int                            `json:"photos"`
-	Photo          *houses.Photo                  `json:"photo,omitempty"`
-	Sources        []string                       `json:"sources,omitempty"`
-	Approximate    bool                           `json:"approximate,omitempty"`
-	SourceFacts    map[string]houses.ResearchFact `json:"source_facts,omitempty"`
-	GeometryCanary bool                           `json:"geometry_canary,omitempty"`
-	Outcome        string                         `json:"outcome,omitempty"`
-	Reason         string                         `json:"reason,omitempty"`
-	CanaryUsage    *GeometryCanaryUsage           `json:"canary_usage,omitempty"`
+	Photos                    int                            `json:"photos"`
+	Photo                     *houses.Photo                  `json:"photo,omitempty"`
+	Sources                   []string                       `json:"sources,omitempty"`
+	Approximate               bool                           `json:"approximate,omitempty"`
+	GeometryOnly              bool                           `json:"geometry_only,omitempty"`
+	ApproximateGeometry       string                         `json:"approximate_geometry,omitempty"`
+	ApproximateGeometrySource *houses.ResearchSource         `json:"approximate_geometry_source,omitempty"`
+	SourceFacts               map[string]houses.ResearchFact `json:"source_facts,omitempty"`
+	GeometryCanary            bool                           `json:"geometry_canary,omitempty"`
+	Outcome                   string                         `json:"outcome,omitempty"`
+	Reason                    string                         `json:"reason,omitempty"`
+	CanaryUsage               *GeometryCanaryUsage           `json:"canary_usage,omitempty"`
 }
 
 // Edition changes when the drawings are made in a new way, so that each house
@@ -404,7 +413,7 @@ func (service *Service) story(id string) (*Story, error) {
 	if known == nil {
 		return nil, err
 	}
-	return &Story{Prompt: known.Prompt, Unique: known.Facts.Unique, Photos: known.Facts.Photos, Approximate: known.Approximate, SourceFacts: known.SourceFacts, Sources: func() []string {
+	return &Story{Prompt: known.Prompt, Unique: known.Facts.Unique, Photos: known.Facts.Photos, Approximate: known.Approximate, GeometryOnly: known.GeometryOnly, ApproximateGeometry: known.ApproximateGeometry, ApproximateGeometrySource: known.ApproximateGeometrySource, SourceFacts: known.SourceFacts, Sources: func() []string {
 		if known.Approximate {
 			return known.Facts.Sources
 		}
@@ -427,6 +436,9 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	switch {
 	case strings.HasSuffix(id, geometryCanarySuffix):
 		workflow = "drawing_night_geometry"
+	case known != nil && known.AutoReserved && known.Approximate:
+		// Shared physical expense workflow remains in the existing allowlist.
+		workflow = "drawing_approximate"
 	case known != nil && known.NightReserved && known.Approximate:
 		workflow = "drawing_night_approximate"
 	case strings.HasSuffix(id, approximateSuffix):
@@ -444,6 +456,20 @@ func (service *Service) run(id string, house houses.House, known *record) {
 	service.mutex.Unlock()
 	var drawn bool
 	var canaryTerminalStorageFailed bool
+	if known != nil && known.AutoReserved && service.autoAIGuard != nil {
+		defer func() {
+			status := "unknown"
+			if drawn {
+				status = "completed"
+			}
+			// A failed or unknown reservation is retained and stops further
+			// automatic work; no provider replay on restart.
+			if e := service.autoAIGuard.Finish(known.ApproximateCity, known.ApproximateFeature, "image", status); e != nil {
+				log.Print("automatic image settlement unavailable")
+			}
+		}()
+	}
+
 	if known != nil && known.NightReserved && service.approximateFinish != nil {
 		defer func() {
 			if known.GeometryCanary {
@@ -562,6 +588,9 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 			job.currentStage = stage
 			service.queue.InFlight[id] = stage
 			if e := service.saveQueue(); e != nil {
+				if known != nil && known.AutoReserved {
+					job.canaryStageErr = e
+				}
 				log.Print("queue stage could not be saved")
 			}
 		})

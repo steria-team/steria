@@ -158,6 +158,7 @@ type record struct {
 	PhotoFailureRetryAt   time.Time         `json:"photo_failure_retry_at,omitzero"`
 	PhotoAttemptOrigin    string            `json:"photo_attempt_origin,omitempty"`
 	PhotoAttemptCount     int               `json:"photo_attempt_count,omitempty"`
+	FreePhotoCompleted    bool              `json:"free_photo_completed,omitempty"`
 	PhotoOnly             bool              `json:"photo_only,omitempty"`
 	Refresh               bool              `json:"refresh,omitempty"`
 	AlgorithmVersion      int               `json:"research_algorithm_version,omitempty"`

@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/pictures"
 )
@@ -39,6 +40,11 @@ func illustrateApproximate(illustrator Illustrator, h houses.House) houses.House
 	h.IllustrationApproximateReason = reason
 	if available || exists {
 		h.IllustrationApproximate, h.IllustrationApproximateStory = approximateURLs(h)
+		if d, ok := a.(interface {
+			ApproximateDescription(houses.House) (bool, string)
+		}); ok {
+			h.IllustrationApproximateGeometryOnly, h.IllustrationApproximateGeometry = d.ApproximateDescription(h)
+		}
 	}
 	return h
 }
@@ -57,7 +63,8 @@ func (l houseLookup) ApproximateByID(id, city, feature string) (houses.House, bo
 	if city != "" && city != "spb" || feature != "" || l.legacy == nil {
 		return houses.House{}, false
 	}
-	return l.legacy.ByID(id)
+	h, ok := l.legacy.ByID(id)
+	return citymap.LegacyApproximateCandidate(h), ok
 }
 
 func resolveApproximate(index houseByID, illustrator Illustrator, purposes Purposes, id, city, feature string) (houses.House, bool) {
