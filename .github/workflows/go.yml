@@ -17,11 +17,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      # Fetch code first. The next step completes this checkout from the
+      # map cache or Git, so all jobs still use the full tree at this SHA.
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: ./.github/actions/map-data
       - uses: actions/setup-go@v6
         with:
           go-version: "1.26" # the same as in the Dockerfile
-          cache-dependency-path: go.mod
+          cache-dependency-path: |
+            go.mod
+            go.sum
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       # Every address of the dataset is checked here.
@@ -30,29 +41,33 @@ jobs:
   race:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - *checkout
+      - uses: ./.github/actions/map-data
       - uses: actions/setup-go@v6
         with:
           go-version: "1.26"
           # A cache of its own: the race detector needs other builds of the
           # standard library than the job above.
           cache: false
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/go-build
-          key: go-race-${{ runner.os }}-1.26-${{ hashFiles('go.mod') }}
+          key: go-race-${{ runner.os }}-1.26-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: go-race-${{ runner.os }}-1.26-
       - run: go test -race -short ./...
 
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - *checkout
+      - uses: ./.github/actions/map-data
       - run: docker build -t steria:test .
 
   nyc-import:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - *checkout
+      - uses: ./.github/actions/map-data
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
