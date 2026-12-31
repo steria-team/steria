@@ -12,8 +12,11 @@ func (m *Map) OwnerPhotoReference(d Detail, h houses.House) *houses.PhotoReferen
 	if !licensedCity(d.City) || h.CityID != d.City || h.FeatureID != d.ID {
 		return nil
 	}
-	if p := houses.PublishedPhotoReference(h.Photo); p != nil {
-		return p
+	if h.Photo != nil {
+		return houses.PublishedPhotoReference(h.Photo)
+	}
+	if d.PhotoStatus == "ready" {
+		return nil
 	}
 	// A previous exact source candidate can be returned even when its file
 	// license was not accepted, only if the current identity still matches.

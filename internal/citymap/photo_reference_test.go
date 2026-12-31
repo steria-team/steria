@@ -63,6 +63,11 @@ func TestOwnerPhotoReferencePersistedExactAndRejected(t *testing.T) {
 	if ref := m.OwnerPhotoReference(d, houses.House{CityID: "msk", FeatureID: "wrong"}); ref != nil {
 		t.Fatal("wrong ID accepted")
 	}
+	actual := h
+	actual.Photo = &houses.Photo{Page: "https://noncanonical.example/photo"}
+	if got := m.OwnerPhotoReference(d, actual); got != nil {
+		t.Fatal("candidate replaced actual photo original", got)
+	}
 	// Synthetic existing WLM row demonstrates reject precedence, not a real
 	// source/visual verification. Journal lock already held in this fixture.
 	lock, e := os.CreateTemp(dir, "mock-review-lock")
