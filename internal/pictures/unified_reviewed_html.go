@@ -19,17 +19,19 @@ func unifiedDirectiveDenied(raw string) bool {
 	}
 	low = strings.NewReplacer(",", " ", ";", " ", ":", " : ").Replace(low)
 	fields := strings.Fields(low)
+	sawMaxSnippet := 0
 	for i, v := range fields {
 		if v == "none" {
 			return true
 		}
 		if v == "max-snippet" {
+			sawMaxSnippet++
 			if i+2 >= len(fields) || fields[i+1] != ":" || fields[i+2] != "-1" {
 				return true
 			}
 		}
 	}
-	return false
+	return strings.Count(low, "max-snippet") != sawMaxSnippet
 }
 func unifiedPaywallAllowed(raw string) bool {
 	low := strings.ToLower(raw)

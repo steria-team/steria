@@ -179,13 +179,16 @@ func reviewedWikiInfobox(n *html5.Node) bool {
 	}
 	return false
 }
+func reviewedWikiTableVisible(n *html5.Node) bool {
+	return n != nil && reviewedVisible(n) && len(reviewedNodes(n, reviewedHidden)) == 0
+}
 func reviewedWikiStructured(req citymap.ResearchRequest, sourceURL string, root *html5.Node) map[string][]citymap.Fact {
 	// No raw hidden ancestor/table may be interpreted as a visible
 	// source record. Keep all visible candidate infoboxes together so
 	// the existing exact uniqueness rule detects a competing record.
 	var b bytes.Buffer
 	for _, n := range reviewedNodes(root, reviewedWikiInfobox) {
-		if !reviewedVisible(n) {
+		if !reviewedWikiTableVisible(n) {
 			continue
 		}
 		if html5.Render(&b, n) != nil || b.Len() > 1<<20 {
@@ -204,7 +207,7 @@ func reviewedWikiParagraphs(root *html5.Node, req citymap.ResearchRequest, sourc
 	content := reviewedOne(main, func(n *html5.Node) bool { return htmlAttr(n, "id") == "mw-content-text" })
 	article := reviewedOne(content, func(n *html5.Node) bool { return n.Data == "div" && htmlHasClass(n, "mw-parser-output") })
 	header := reviewedOne(article, reviewedWikiInfobox)
-	if header == nil || !reviewedVisible(header) {
+	if !reviewedWikiTableVisible(header) {
 		return nil, false
 	}
 	caption := reviewedOne(header, func(n *html5.Node) bool { return n.Data == "caption" })

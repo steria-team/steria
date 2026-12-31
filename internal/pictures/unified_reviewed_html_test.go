@@ -134,6 +134,7 @@ func TestUnifiedWikiScopedLeadAndNoModel(t *testing.T) {
 	}
 	wrong := strings.Replace(table, "10 к1", "10 к2", 1)
 	for _, p := range []string{
+		wikiScopedPage(strings.Replace(table, "Москва, ул. Тверская, 10 к1", "<span hidden>Москва, ул. Тверская, 10 к1</span>", 1), `<p>Здание было построено в 1910 году.</p>`),
 		wikiScopedPage(`<div hidden>`+table+`</div>`, `<p>Здание было построено в 1910 году.</p>`),
 		wikiScopedPage(wrong, `<p>Здание было построено в 1910 году.</p>`) + table,
 		wikiScopedPage(table, `<p>Здание было построено в 1910 году.</p><p>улица Спиридоновка, 10.</p>`),
@@ -153,7 +154,7 @@ func TestUnifiedWikiScopedLeadAndNoModel(t *testing.T) {
 	}
 }
 func TestUnifiedMultipleRobotsHeadersAndFiniteSnippet(t *testing.T) {
-	for _, tag := range []string{"nosnippet", "googlebot: none", "max-snippet: 20", "noai", "noindex"} {
+	for _, tag := range []string{"nosnippet", "googlebot: none", "max-snippet: 20", "max-snippet=0", "noai", "noindex"} {
 		n := 0
 		r := &managedRetrieval{sourceHosts: map[string]bool{"ru.wikipedia.org": true}, unifiedPolicy: true}
 		c := &http.Client{Transport: aiExpenseTestTransport(func(req *http.Request) (*http.Response, error) {
