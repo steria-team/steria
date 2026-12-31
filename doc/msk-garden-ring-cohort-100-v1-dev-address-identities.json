@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "date": "2026-12-31",
+  "source_cohort": "8a1db7b8d4976b90ff45a0a99725b589cd1cac1a",
+  "sample_ids_sha256": "0bcf7b95a9e1921fc02e369f919b22ee99cc6aee5f693d19ca393922e2c15602",
+  "scope": "Identity-only check seven development outlines, six missing addresses plus ambiguous rank24; no facts examined rank13, no held-out external queries, no paid calls, no production mutation. Frozen sampling and baseline masks unchanged.",
+  "method": "For each exact frozen bbox request OSM public 0.6 map.json. Count addr:* nodes within or touching frozen polygon; do not infer from adjacent shapes, addresses of POIs, or neighborhood. Exact addresses require unique physical geometry, versioned source and current primary registry evidence when ambiguous.",
+  "osm_license": "ODbL-1.0 © OpenStreetMap contributors https://www.openstreetmap.org/copyright",
+  "rows": [
+    {
+      "rank": 7,
+      "id": "msk-osm-way-525472146",
+      "geometry_sha256": "5def0337a206e5410be3f7f3cb31f699e08c668a1cc509f4437574f330c39d8a",
+      "bbox": [
+        37.6076538,
+        55.7677332,
+        37.6079917,
+        55.7678594
+      ],
+      "source": "https://www.openstreetmap.org/way/525472146",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.6076538,55.7677332,37.6079917,55.7678594",
+      "map_response_sha256": "deb0c9679a89e9cc6a9595dce2dc494ccec757f486f08ae85c4d3e4c4232745c",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [
+        "way/52597841",
+        "way/525472158"
+      ],
+      "decision": "no independently located building address; keep unknown"
+    },
+    {
+      "rank": 9,
+      "id": "msk-osm-way-1078531646",
+      "geometry_sha256": "a7af6c3d45f0a319d50998e682135032cfeae20dc03e25ecb09038e8c5dbd027",
+      "bbox": [
+        37.6443918,
+        55.7443465,
+        37.6445331,
+        55.7444648
+      ],
+      "source": "https://www.openstreetmap.org/way/1078531646",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.6443918,55.7443465,37.6445331,55.7444648",
+      "map_response_sha256": "4219a1b27e27addbd96da5b7aaaf39649e23f3bd805237cd55d71ca33b66891a",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [],
+      "decision": "no independently located building address; keep unknown"
+    },
+    {
+      "rank": 13,
+      "id": "msk-osm-way-52955656",
+      "geometry_sha256": "4e30cf5250d4f3ff202b6f6dee93ac63457521cc6f3b52b7aa0fe0365b261478",
+      "bbox": [
+        37.6295161,
+        55.7621511,
+        37.6298472,
+        55.762315
+      ],
+      "source": "https://www.openstreetmap.org/way/52955656",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.6295161,55.7621511,37.6298472,55.762315",
+      "map_response_sha256": "909561b5d0b146ccfb6df70a1630eac767b41035f2a2b98dd5a8caf38882bfae",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [
+        "way/52955652",
+        "relation/2834106"
+      ],
+      "decision": "no independently located building address; keep unknown"
+    },
+    {
+      "rank": 21,
+      "id": "msk-osm-way-84675427",
+      "geometry_sha256": "5659ff311b2c78585bd65a18fa826af895d66ed528426aa12bf4def511593001",
+      "bbox": [
+        37.6268479,
+        55.7578499,
+        37.6269997,
+        55.757921
+      ],
+      "source": "https://www.openstreetmap.org/way/84675427",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.6268479,55.7578499,37.6269997,55.757921",
+      "map_response_sha256": "58df0142a8a509babf23574c989c6dc3b35e34c59bf2024364798f90f9f1be5a",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [
+        "way/52977907",
+        "way/52977911"
+      ],
+      "decision": "no independently located building address; keep unknown"
+    },
+    {
+      "rank": 24,
+      "id": "msk-osm-relation-14277896",
+      "geometry_sha256": "c2c06d29532bdc7ad9a4d2fcb19dc93bdeb32ca2b10fc7d7cebb7948134a8c27",
+      "bbox": [
+        37.64389,
+        55.7524815,
+        37.6441211,
+        55.7526297
+      ],
+      "source": "https://www.openstreetmap.org/relation/14277896",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.64389,55.7524815,37.6441211,55.7526297",
+      "map_response_sha256": "662026206ad965f7808ee1220b5e2aae0629269662195d64d8e38e0c572fcefe",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [
+        "relation/14277896"
+      ],
+      "decision": "ambiguous same-number distinct relation, refuse alias or identity"
+    },
+    {
+      "rank": 29,
+      "id": "msk-osm-relation-1428816",
+      "geometry_sha256": "b3c0962ae0eb8b0dde78f542db9591a8373638f446ee243bf3f7e396f912cc06",
+      "bbox": [
+        37.604485,
+        55.7669314,
+        37.6046004,
+        55.7669862
+      ],
+      "source": "https://www.openstreetmap.org/relation/1428816",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.604485,55.7669314,37.6046004,55.7669862",
+      "map_response_sha256": "5a1e509af11982914ecef206fee56605c50d74fa8e07691e63d10be93b287ec2",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [],
+      "decision": "no independently located building address; keep unknown"
+    },
+    {
+      "rank": 30,
+      "id": "msk-osm-way-47627160",
+      "geometry_sha256": "c4b531334c6db5d0c2ef16a5f4da37a0917094440083d092588107a1e71927a2",
+      "bbox": [
+        37.588167,
+        55.7397666,
+        37.5885496,
+        55.7399832
+      ],
+      "source": "https://www.openstreetmap.org/way/47627160",
+      "map_response_url": "https://api.openstreetmap.org/api/0.6/map.json?bbox=37.588167,55.7397666,37.5885496,55.7399832",
+      "map_response_sha256": "a0901e8e1cf871ef007b4b5bd0e9fee494295733d1d6c97ea7613321982868ea",
+      "address_nodes": 0,
+      "inside_or_boundary_address_nodes": 0,
+      "numbered_shapes_returned": [
+        "way/47625653",
+        "way/47625752",
+        "way/102747718",
+        "way/129247244"
+      ],
+      "decision": "no independently located building address; keep unknown"
+    }
+  ],
+  "rank24": {
+    "exact_osm_version": 1,
+    "source_address": "Подколокольный переулок, 12/1 с2",
+    "historic_reference": "https://www.mos.ru/upload/documents/files/8305/prikaz270.pdf#page=15",
+    "document_sha256": "ea63db9975783f88640caaed90346ff0e7341c1f39ddf90926f4e087a9344074",
+    "historic_alias": "Подколокольный переулок, 12/3 с3",
+    "other_frozen_id": "msk-osm-relation-14277905",
+    "other_bbox": [
+      37.6430705,
+      55.7524076,
+      37.6437629,
+      55.7525989
+    ],
+    "other_address": "Подколокольный переулок, 12/1 с2",
+    "other_name": "Дом Румянцева",
+    "intersection_area_degrees_squared": 0,
+    "touches": false,
+    "geometry_distance_degrees": 0.00014583437979371234,
+    "current_frozen_alias_index": [
+      "дом румянцева — подколокольный переулок, 12/1 с2 -> msk-osm-relation-14277905",
+      "подколокольный переулок, дом 12/1, строение 2 -> msk-osm-relation-14277905"
+    ],
+    "decision": "The municipal reference links address strings, not separate physical footprints. Do not attach alias, architectural facts, or photo to the sampled relation without independent exact geometry proof."
+  },
+  "registries": [
+    {
+      "source": "https://data.mos.ru/opendata/60562",
+      "description": "Moscow property address registry, official dataset id60562, publicly documented geometry/UNOM/FIAS/cadastral attributes",
+      "http": 503,
+      "decision": "no accessible export/source terms; not used"
+    },
+    {
+      "source": "https://fias.nalog.ru/Frontend",
+      "http": 503,
+      "description": "Official GAR/FIAS portal; address lookup is open under federal 443-FZ; no verified geometry match endpoint",
+      "decision": "not used; no bypass"
+    },
+    {
+      "source": "https://data.apicrafter.ru/tables/datamos/addressreestr",
+      "description": "2021 historical third-party snapshot; visible schema but not current primary source and no verified publication licence for attribution/import",
+      "decision": "discovery only, no query/import"
+    }
+  ],
+  "result": {
+    "addressless_n": 6,
+    "recovered": 0,
+    "ambiguous_n": 1,
+    "resolved": 0,
+    "original_exact_eligible": 23,
+    "exact_eligible_after": 23,
+    "all_frame_n": 30,
+    "eligibility_ceiling_percent": 76.66666666666667,
+    "interpretation": "Identity eligibility, not search success or proof that facts/photos do not exist. Higher recall requires current official geometry/identity data; no guessed matching."
+  }
+}
