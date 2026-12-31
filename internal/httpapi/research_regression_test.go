@@ -205,11 +205,14 @@ func TestResearchReservationAndRestartOverHTTP(t *testing.T) {
 	}
 	remaining(t, restarted, 0)
 	card := readAPIResponse[houses.House](t, request(restarted, "GET", "/v1/house?city=samui&address=Fixture+Hotel", ""), 200)
-	if card.FeatureID != "samui-osm-way-7" || card.Photo != nil || card.Illustration != "" {
-		t.Fatalf("reopened card without a licensed image: %+v", card)
+	if card.FeatureID != "samui-osm-way-7" || card.Photo != nil || card.Illustration == "" {
+		t.Fatalf("reopened card without a photo: %+v", card)
 	}
 	checkAPIError(t, request(restarted, "GET", houses.PhotoPath+card.ID(), ""), 404, "No such photo")
-	checkAPIError(t, sessionRequest(restarted, "POST", illustrationPath+card.ID(), visitor), 404, "Too little is known about the house")
+	// The drawing is found without a photo.
+	if r := sessionRequest(restarted, "POST", card.Illustration, visitor); r.Code != 200 {
+		t.Fatal(r.Code, r.Body)
+	}
 	if calls.Load() != 1 {
 		t.Fatalf("replayed completed work: %d calls", calls.Load())
 	}

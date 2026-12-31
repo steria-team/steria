@@ -82,7 +82,7 @@ func TestInterruptedPaidJobNeverReplaysOnRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.Resume(func(found string) (houses.House, bool) { return house, found == id })
+		s.Resume(func(found, _, _ string) (houses.House, bool) { return house, found == id })
 		if got, _ := s.Look(house); got.Status != Failed || len(studio.calls) != 0 || len(s.queue.Tries) != 0 || len(s.queue.InFlight) != 0 {
 			t.Fatal(got, studio.calls, s.queue)
 		}

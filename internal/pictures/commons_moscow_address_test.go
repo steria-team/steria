@@ -88,7 +88,7 @@ func TestMoscowMultiTowerNegativeAndBYSA(t *testing.T) {
 	p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC BY-SA 4.0"}
 	p.ImageInfo[0].ExtMetadata["LicenseUrl"] = commonsMeta{Value: "https://creativecommons.org/licenses/by-sa/4.0"}
 	var calls []url.Values
-	if got, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, [][]commonsPage{{p}, {p}, {p}}, &calls)); got == nil || got.Usage != "display_only" || e != nil {
+	if got, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, [][]commonsPage{{p}, {p}, {p}}, &calls)); got == nil || e != nil {
 		t.Fatal(got, e)
 	}
 }

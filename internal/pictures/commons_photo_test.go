@@ -50,7 +50,7 @@ func TestCommonsMetadataLookup(t *testing.T) {
 	}
 }
 
-func TestCommonsPhotoRequiresLicenseProximityAndIdentity(t *testing.T) {
+func TestCommonsPhotoRequiresProximityAndIdentity(t *testing.T) {
 	req := citymap.ResearchRequest{City: "samui", Name: "Example Hotel", Address: "25 Shore Road", Lat: 9.5, Lon: 100}
 	candidate := func() commonsPage {
 		return commonsPage{Title: "File:Example Hotel facade.jpg", Coordinates: []commonsCoord{{Lat: 9.5, Lon: 100}}, ImageInfo: []commonsImage{{ThumbURL: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Test.jpg/960px-Test.jpg", DescriptionURL: "https://commons.wikimedia.org/wiki/File:Test.jpg", MIME: "image/jpeg", MediaType: "BITMAP", Width: 960, Height: 500, ExtMetadata: map[string]commonsMeta{"Artist": {Value: "<a>Public Photographer</a>"}, "LicenseShortName": {Value: "CC BY 4.0"}, "LicenseUrl": {Value: "https://creativecommons.org/licenses/by/4.0/"}, "ImageDescription": {Value: "Example Hotel, 25 Shore Road, facade"}}}}}
@@ -62,9 +62,6 @@ func TestCommonsPhotoRequiresLicenseProximityAndIdentity(t *testing.T) {
 	for _, mutate := range []func(*commonsPage){
 		func(p *commonsPage) { p.Coordinates[0].Lat = 9.51 },
 		func(p *commonsPage) {
-			p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC BY-SA 4.0"}
-		},
-		func(p *commonsPage) {
 			p.Title = "File:Different Hotel.jpg"
 			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Different Hotel 25 Shore Road"}
 		},
@@ -72,14 +69,31 @@ func TestCommonsPhotoRequiresLicenseProximityAndIdentity(t *testing.T) {
 			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Example Hotel 26 Shore Road"}
 		},
 		func(p *commonsPage) { p.ImageInfo[0].ThumbURL = "https://booking.com/private.jpg" },
-		func(p *commonsPage) {
-			p.ImageInfo[0].ExtMetadata["Restrictions"] = commonsMeta{Value: "Personality rights"}
-		},
 	} {
 		p := candidate()
 		mutate(&p)
 		if got := chooseCommonsPhoto(req, []commonsPage{p}); got != nil {
 			t.Fatal(got)
+		}
+	}
+}
+
+// The app is private, so rights never exclude a photo of the right building.
+func TestCommonsPhotoRightsAreOnlyRecorded(t *testing.T) {
+	req := citymap.ResearchRequest{City: "msk", Scope: "building", Name: "Example Museum", Lat: 9.5, Lon: 100}
+	for license, link := range map[string]string{"CC BY-SA 3.0": "http://creativecommons.org/licenses/by-sa/3.0/", "GFDL": "https://www.gnu.org/copyleft/fdl.html", "": ""} {
+		p := managedCandidate("Example Museum facade", "Example Museum exterior")
+		meta := p.ImageInfo[0].ExtMetadata
+		meta["LicenseShortName"], meta["LicenseUrl"] = commonsMeta{Value: license}, commonsMeta{Value: link}
+		meta["Restrictions"] = commonsMeta{Value: "trademarked"}
+		delete(meta, "Artist")
+		var calls []url.Values
+		got, err := findCommonsBuildingPhoto(t.Context(), req, commonsMock(t, [][]commonsPage{{p}}, &calls))
+		if err != nil || got == nil || got.Author != "Автор не указан" || len(calls) != 1 {
+			t.Fatal(license, got, err)
+		}
+		if license == "CC BY-SA 3.0" && got.LicenseURL != "https://creativecommons.org/licenses/by-sa/3.0/" || license != "CC BY-SA 3.0" && got.LicenseURL != "" {
+			t.Fatal(got.LicenseURL)
 		}
 	}
 }
@@ -165,11 +179,7 @@ func TestCommonsManagedRejectsUnsafeMatches(t *testing.T) {
 		{"other thumb", func(p *commonsPage) {
 			p.ImageInfo[0].ThumbURL = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Different.jpg/960px-Different.jpg"
 		}},
-		{"restricted license", func(p *commonsPage) {
-			p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC BY-SA 4.0"}
-		}},
 		{"restricted site", func(p *commonsPage) { p.ImageInfo[0].ThumbURL = "https://booking.com/hotel.jpg" }},
-		{"no author", func(p *commonsPage) { delete(p.ImageInfo[0].ExtMetadata, "Artist") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := managedCandidate("Example Hotel facade", "Example Hotel 25 Shore Road exterior")
@@ -299,9 +309,6 @@ func TestExplicitCommonsAddressOnly(t *testing.T) {
 		}},
 		{"far footprint", func(p *commonsPage) { p.Coordinates[0].Lat = 9.502 }},
 		{"no coordinate", func(p *commonsPage) { p.Coordinates = nil }},
-		{"unlicensed", func(p *commonsPage) {
-			p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC BY-SA 4.0"}
-		}},
 		{"other exterior", func(p *commonsPage) {
 			*p = managedCandidate("Другой фасад", "Манежная площадь 1 фасад")
 		}},

@@ -358,7 +358,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 		}
 	}
 	service.drawing[id] = Queued
-	service.put(user, house.ID())
+	service.put(user, house)
 	service.queue.Tries[id] = 1
 	if queueOther {
 		service.drawing[otherID] = Queued
@@ -379,7 +379,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 // Story returns nil when the house has no finished drawing.
 func (service *Service) Story(house houses.House) (*Story, error) {
 	story, err := service.story(house.ID())
-	if story != nil && house.RequiresLicensedPhoto() && !house.Photo.DisplayOnly() {
+	if story != nil && house.RequiresLicensedPhoto() {
 		story.Photo = house.Photo
 		if house.Photo != nil {
 			story.Sources = []string{house.Photo.Page}
@@ -393,7 +393,7 @@ func (service *Service) StoryBeta(house houses.House) (*Story, error) {
 		return nil, nil
 	}
 	story, err := service.story(house.ID() + betaSuffix)
-	if story != nil && house.RequiresLicensedPhoto() && !house.Photo.DisplayOnly() {
+	if story != nil && house.RequiresLicensedPhoto() {
 		story.Photo = house.Photo
 		if house.Photo != nil {
 			story.Sources = []string{house.Photo.Page}
@@ -447,7 +447,7 @@ func (service *Service) run(id string, house houses.House, known *record) {
 		workflow = "drawing_beta"
 	}
 	ctx = withAIExpenseWorkflow(ctx, workflow)
-	job := &job{Studio: service.studio, safeNotes: true, licensedOnly: house.RequiresLicensedPhoto(), retryQuota: true, currentStage: Queued}
+	job := &job{Studio: service.studio, safeNotes: true, retryQuota: true, currentStage: Queued}
 	// Persist the marker before any operation that may incur cost. If it
 	// cannot be made durable, do not start external work.
 	service.mutex.Lock()
@@ -601,10 +601,6 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 	city := service.city
 	if house.RequiresLicensedPhoto() {
 		city = Cities[house.CityID]
-		if house.Photo == nil {
-			return false, nil
-		}
-		job.licensedOnly = true
 	}
 	stage := func(stage Stage) {
 		service.mutex.Lock()
@@ -675,11 +671,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 		if !validImagePrompt(known.Prompt) {
 			return false, errInvalidPrompt
 		}
-		if job.licensedOnly {
-			painted, err = job.Paint(ctx, known.Prompt)
-		} else {
-			painted, err = service.paint(ctx, job, known, kindOf(house), stage)
-		}
+		painted, err = service.paint(ctx, job, city, known, kindOf(house), stage)
 	}
 	if err != nil {
 		return false, err
@@ -700,7 +692,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 
 // paint tries simpler descriptions when the painter refuses, and leaves the
 // one that worked in known.
-func (service *Service) paint(ctx context.Context, job *job, known *record, kind kind, stage func(Stage)) ([]byte, error) {
+func (service *Service) paint(ctx context.Context, job *job, city City, known *record, kind kind, stage func(Stage)) ([]byte, error) {
 	painted, err := job.Paint(ctx, known.Prompt)
 	if !errors.Is(err, ErrRefused) {
 		return painted, err
@@ -712,7 +704,7 @@ func (service *Service) paint(ctx context.Context, job *job, known *record, kind
 	if softenErr != nil {
 		job.note("нейтральное описание", softenErr)
 	} else {
-		known.Facts.Scene, known.Prompt = scene, paintPrompt(service.city, kind, scene)
+		known.Facts.Scene, known.Prompt = scene, paintPrompt(city, kind, scene)
 		painted, err = job.Paint(ctx, known.Prompt)
 		if !errors.Is(err, ErrRefused) {
 			return painted, err
@@ -721,7 +713,7 @@ func (service *Service) paint(ctx context.Context, job *job, known *record, kind
 	}
 	// Such a picture shows nothing special about the house.
 	known.Facts.Scene, known.Facts.Unique, known.Facts.Photos = kind.plain, "", 0
-	known.Prompt = paintPrompt(service.city, kind, known.Facts.Scene)
+	known.Prompt = paintPrompt(city, kind, known.Facts.Scene)
 	return job.Paint(ctx, known.Prompt)
 }
 

@@ -174,7 +174,7 @@ func TestGeometryCanaryOneExactAttemptNoPairAndOldDrawingsPreserved(t *testing.T
 	if e != nil {
 		t.Fatal(e)
 	}
-	restart.Resume(func(string) (houses.House, bool) { panic("no canary replay or lookup") })
+	restart.Resume(func(string, string, string) (houses.House, bool) { panic("no canary replay or lookup") })
 	waitCanary(t, restart, h, Ready)
 	if status := restart.GeometryCanaryStatus(h); status.Available || status.Status != "ready" {
 		t.Fatal(status)
@@ -295,7 +295,7 @@ func TestGeometryCanaryQueuedRestartNeverReplays(t *testing.T) {
 	}
 	restart.SetGeometryCanaryEnabled(true)
 	restart.SetApproximateReservation(func(string, string, string) error { panic("night replay") }, func(string, string, string, bool) { panic("night ledger owns recovery") }, time.Now().Add(time.Hour))
-	restart.Resume(func(string) (houses.House, bool) { panic("no canary replay") })
+	restart.Resume(func(string, string, string) (houses.House, bool) { panic("no canary replay") })
 	waitCanary(t, restart, h, Failed)
 	if p, _ := restart.StartGeometryCanary(h, "owner", true); p.Status != Failed || studio.studies.Load() != 0 || studio.paints.Load() != 0 {
 		t.Fatal(p)

@@ -2,7 +2,6 @@ package citymap
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 	"unicode"
@@ -20,10 +19,6 @@ const (
 	nycLandmarkTime = "2026-12-03T16:40:24Z"
 	nycAddressTime  = "2026-07-07T08:10:05Z"
 )
-
-// NYC drawings are opt-in at deployment, not automatically enabled by the
-// geometry pack or by the global ordinary illustration configuration.
-func NYCPaidDrawingsEnabled() bool { return os.Getenv("MAP_NYC_PAID_DRAWINGS_ENABLED") == "true" }
 
 func nycSource(id string) Source {
 	return Source{URL: nycGeometryURL, Title: "NYC Office of Technology and Innovation (OTI)",

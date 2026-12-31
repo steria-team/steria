@@ -147,7 +147,7 @@ func photoCaptureTitle(p *LicensedPhoto) string {
 func housePhotoFromLicensed(h houses.House, p *LicensedPhoto) *houses.Photo {
 	hphoto := &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL,
 		CheckedAt: p.CheckedAt, CoordinateKind: p.CoordinateKind, IdentityBasis: p.IdentityBasis, SubjectID: p.SubjectID, SourceSHA1: p.SourceSHA1, SourceSHA256: p.SourceSHA256,
-		Usage: p.Usage, GenerationEligible: photoGenerationEligible(p), CaptureDate: p.CaptureDate}
+		Usage: p.Usage, CaptureDate: p.CaptureDate}
 	if p.CaptureDate != "" {
 		current := false
 		hphoto.CurrentAppearanceVerified = &current

@@ -594,14 +594,11 @@ func reviewedPhotoCurrent(req ResearchRequest, p *LicensedPhoto, now time.Time) 
 	if p == nil {
 		return true
 	}
-	if p.Usage == houses.PhotoDisplayOnly {
+	if p.Usage == houses.PhotoDisplayOnly && (p.CaptureDate != "" || p.IdentityBasis == "reviewed_exact_subject") {
 		checked, e := time.Parse(time.RFC3339, p.CheckedAt)
 		fresh := e == nil && !checked.After(now.Add(time.Minute)) && now.Sub(checked) <= 30*24*time.Hour
-		if p.CaptureDate != "" || p.IdentityBasis == "reviewed_exact_subject" {
-			pin, ok := FindMskDatedPhotoPin(req.ID)
-			return fresh && ok && pin.Matches(req) && pin.MatchesPhoto(p)
-		}
-		return fresh
+		pin, ok := FindMskDatedPhotoPin(req.ID)
+		return fresh && ok && pin.Matches(req) && pin.MatchesPhoto(p)
 	}
 	if p.IdentityBasis != "reviewed_exact_subject" {
 		return true
