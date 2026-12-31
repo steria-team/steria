@@ -18,9 +18,31 @@ type mskSmartExperimentService interface {
 	MskSmartExperiment(context.Context, string, string) (pictures.MskSmartStatus, error)
 }
 
+type mskSmartExperimentV2Service interface {
+	MskSmartExperimentV2Status() (pictures.MskSmartStatus, error)
+	MskSmartExperimentV2(context.Context, string, string) (pictures.MskSmartStatus, error)
+}
+
 func addMskSmartExperiment(mux *http.ServeMux, illustrator Illustrator, visitors *auth.Service, maps *citymap.Map) {
-	const route = "/v1/admin/msk-smart-experiment"
-	const dispatch = route + "/start"
+	var status func() (pictures.MskSmartStatus, error)
+	var start func(context.Context, string, string) (pictures.MskSmartStatus, error)
+	if s, ok := illustrator.(mskSmartExperimentService); ok {
+		status = s.MskSmartExperimentStatus
+		start = s.MskSmartExperiment
+	}
+	addMskDiscovery(mux, "/v1/admin/msk-smart-experiment", status, start, visitors, maps)
+}
+func addMskSmartExperimentV2(mux *http.ServeMux, illustrator Illustrator, visitors *auth.Service, maps *citymap.Map) {
+	var status func() (pictures.MskSmartStatus, error)
+	var start func(context.Context, string, string) (pictures.MskSmartStatus, error)
+	if s, ok := illustrator.(mskSmartExperimentV2Service); ok {
+		status = s.MskSmartExperimentV2Status
+		start = s.MskSmartExperimentV2
+	}
+	addMskDiscovery(mux, "/v1/admin/msk-smart-experiment-v2", status, start, visitors, maps)
+}
+func addMskDiscovery(mux *http.ServeMux, route string, statusFn func() (pictures.MskSmartStatus, error), startFn func(context.Context, string, string) (pictures.MskSmartStatus, error), visitors *auth.Service, maps *citymap.Map) {
+	dispatch := route + "/start"
 	owner := func(w http.ResponseWriter, r *http.Request) bool {
 		w.Header().Set("Cache-Control", "no-store")
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -42,12 +64,11 @@ func addMskSmartExperiment(mux *http.ServeMux, illustrator Illustrator, visitors
 		if !owner(w, r) {
 			return
 		}
-		s, ok := illustrator.(mskSmartExperimentService)
-		if !ok {
+		if statusFn == nil {
 			writeError(w, http.StatusServiceUnavailable, "experiment unavailable")
 			return
 		}
-		state, e := s.MskSmartExperimentStatus()
+		state, e := statusFn()
 		if e != nil {
 			writeError(w, http.StatusServiceUnavailable, "experiment journal unavailable")
 			return
@@ -73,12 +94,11 @@ func addMskSmartExperiment(mux *http.ServeMux, illustrator Illustrator, visitors
 			writeError(w, http.StatusForbidden, "target not in exact development pack")
 			return
 		}
-		s, ok := illustrator.(mskSmartExperimentService)
-		if !ok {
+		if startFn == nil || statusFn == nil {
 			writeError(w, http.StatusServiceUnavailable, "experiment unavailable")
 			return
 		}
-		_, e := s.MskSmartExperiment(r.Context(), input.ID, address)
+		_, e := startFn(r.Context(), input.ID, address)
 		if e != nil {
 			status := http.StatusServiceUnavailable
 			if errors.Is(e, pictures.ErrMskSmartDenied) {
@@ -90,7 +110,7 @@ func addMskSmartExperiment(mux *http.ServeMux, illustrator Illustrator, visitors
 			writeError(w, status, e.Error())
 			return
 		}
-		state, e := s.MskSmartExperimentStatus()
+		state, e := statusFn()
 		if e != nil {
 			writeError(w, http.StatusServiceUnavailable, "experiment journal unavailable")
 			return

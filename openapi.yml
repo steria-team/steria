@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.7
+  version: 0.25.8
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1710,6 +1710,51 @@ paths:
         '429': {description: Новые платные запросы приостановлены}
         '503': {description: Эксперимент выключен или журнал недоступен}
 
+  /v1/admin/msk-smart-experiment-v2:
+    get:
+      summary: Парный эксперимент поиска официальных PDF (только владелец)
+      description: Чтение без оплаты; первая SMART-фаза должна быть полностью завершена. Вторая фаза по умолчанию выключена, независимый пожизненный резерв 4 ₽. Только агрегаты, не подтверждённые факты.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Состояние второй фазы
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MskSmartV2Status'}
+        '403': {description: Требуется владелец}
+        '503': {description: Журнал недоступен}
+  /v1/admin/msk-smart-experiment-v2/start:
+    post:
+      summary: Один явный обычный поиск официальных PDF по точному адресу
+      description: Один запрос с site:mos.ru и mime:pdf, без умных сниппетов, модели, повторов, открытия страниц или продвижения фактов. Резерв 1 ₽ на ID, максимум 4 ₽; неизвестный исход блокирует последующие запуски.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-search]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [building_id, confirm]
+              properties:
+                building_id: {type: string}
+                confirm: {type: boolean, enum: [true]}
+      responses:
+        '200':
+          description: Состояние после попытки
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MskSmartV2Status'}
+        '400': {description: Неверные параметры}
+        '403': {description: Требуется владелец и точный ID}
+        '409': {description: Незавершённая первая фаза, дубликат, неизвестный исход или исчерпан лимит}
+        '428': {description: Требуется явное действие}
+        '429': {description: Новые платные запросы приостановлены}
+        '503': {description: Эксперимент выключен или журнал недоступен}
+
   /v1/illustrations/stats:
     get:
       summary: Узнать, сколько зданий нарисовано
@@ -2070,11 +2115,11 @@ components:
       type: object
       required: [version, enabled, allowed_ids, reserved_milli_rub, max_milli_rub, attempts]
       properties:
-        version: {type: integer, enum: [1]}
+        version: {type: integer, enum: [1, 2]}
         enabled: {type: boolean}
         allowed_ids: {type: array, items: {type: string}, maxItems: 4}
         reserved_milli_rub: {type: integer, minimum: 0, maximum: 8000}
-        max_milli_rub: {type: integer, enum: [8000]}
+        max_milli_rub: {type: integer, enum: [4000, 8000]}
         attempts:
           type: array
           maxItems: 4
@@ -2095,9 +2140,18 @@ components:
                   snippet_hits: {type: integer, minimum: 0, maximum: 5}
                   known_source_rank: {type: integer, minimum: 0, maximum: 5, description: '0 — предустановленный публичный PDF не обнаружен'}
                   pdf_hits: {type: integer, minimum: 0, maximum: 5}
+                  official_pdf_hits: {type: integer, minimum: 0, maximum: 5, description: Optional count of exact official mos.ru PDF candidates in phase 2}
                   reviewed_route_hits: {type: integer, minimum: 0, maximum: 5}
                   unreviewed_route_hits: {type: integer, minimum: 0, maximum: 5}
                   unsafe_hits: {type: integer, minimum: 0, maximum: 5}
+    MskSmartV2Status:
+      allOf:
+        - {$ref: '#/components/schemas/MskSmartStatus'}
+        - type: object
+          properties:
+            version: {type: integer, enum: [2]}
+            reserved_milli_rub: {type: integer, minimum: 0, maximum: 4000}
+            max_milli_rub: {type: integer, enum: [4000]}
     AIExpenseCall:
       type: object
       required: [id, operation, workflow, tariff_version, started_at, outcome, result, price_status, actual_milli_rub]
