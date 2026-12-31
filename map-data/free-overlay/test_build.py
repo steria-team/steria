@@ -1,5 +1,6 @@
 """Small offline regression cases for the importer's data rejection rules."""
 import unittest
+import copy
 from shapely.geometry import Polygon
 import build
 
@@ -32,6 +33,29 @@ class ImportRules(unittest.TestCase):
         self.assertEqual(build.reviewed_way({"osm_ways":{"12":way}},f,p)["version"],2)
         with self.assertRaises(ValueError):
             build.reviewed_way({"osm_ways":{"12":way}},f,Polygon([(0,0),(1,0),(1,.99),(0,1)]))
+
+    def test_public_document_requires_exact_scope_missing_field_and_hash(self):
+        docs= {"doc":{"licence":None,"retrieved_at":"2026-12-31","sha256":"a"*64,
+                       "url":"https://example.org/record.pdf","locator":"p. 9 row 1","review":"Exact house 1","title":"Official document"}}
+        e={"retrieved_at":"2026-12-31","public_fact_documents":docs}
+        c={"city":"msk","public_anchor_address":"Street, 1","identity_review":"Exact way",
+           "public_claims":[{"field":"architect","value":"Architect","precision":"source_architect_label","document":"doc"}]}
+        f={"id":"msk-osm-way-12","geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]},
+           "properties":{"source_url":"https://www.openstreetmap.org/way/12","address":"Street, 1"}}
+        tags={"addr:street":"Street","addr:housenumber":"1","building":"yes"}
+        def run(e,c,f): return build.reviewed_public_record(e,c,f,2,tags,"snapshot","b"*64,"c"*64)
+        result=run(e,c,f); self.assertEqual(result["claims"][0]["value"],"Architect")
+        self.assertNotIn("license",result["claims"][0]["source"])
+        for mutate in (
+            lambda ee,cc,ff: ee["public_fact_documents"]["doc"].update(sha256="partial"),
+            lambda ee,cc,ff: ee["public_fact_documents"]["doc"].update(licence="CC0"),
+            lambda ee,cc,ff: cc.update(public_anchor_address="Street, 2"),
+            lambda ee,cc,ff: ff["properties"].update(reported={"architect":{"value":"Existing"}}),
+            lambda ee,cc,ff: cc["public_claims"][0].update(field="years",precision="source_building_commission_year"),
+            lambda ee,cc,ff: cc["public_claims"][0].update(document="unknown"),
+        ):
+            ee,cc,ff=copy.deepcopy((e,c,f)); mutate(ee,cc,ff)
+            with self.assertRaises((ValueError,KeyError)): run(ee,cc,ff)
 
 if __name__ == "__main__":
     unittest.main()

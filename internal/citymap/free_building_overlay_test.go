@@ -100,7 +100,7 @@ func assembleFreeSnapshots(t *testing.T) string {
 }
 
 func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
-	if !freeBuildingOverlayOK || len(freeBuildingOverlay.Records) != 10 {
+	if !freeBuildingOverlayOK || len(freeBuildingOverlay.Records) != 15 {
 		t.Fatal("embedded reviewed overlay invalid")
 	}
 	dir := assembleFreeSnapshots(t)
@@ -279,6 +279,58 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 			}
 		})
 	}
+
+	// Batch 3: exact reviewed public atomic facts, no asserted source licence,
+	// no paid job or mutation of the immutable pack. Both card paths agree.
+	expectedPublic := map[string]map[string]string{
+		"msk-osm-way-218601510": {"purpose": "Офисное здание"},
+		"msk-osm-way-31251336":  {"architect": "О. Г. Пиотрович", "original_purpose": "Доходный жилой дом"},
+		"msk-osm-way-28226980":  {"purpose": "Деловое и конференционное пространство", "original_purpose": "Кинотеатр «Новороссийск»"},
+		"msk-osm-way-39690142":  {"purpose": "Многоквартирный жилой дом"},
+		"msk-osm-way-474477687": {"original_purpose": "Дом причта со служебными постройками"},
+	}
+	for id, fields := range expectedPublic {
+		t.Run("batch3/"+id, func(t *testing.T) {
+			claims := m.FreeBuildingClaims("msk", id)
+			if len(claims) != len(fields) {
+				t.Fatalf("wrong public fields: %+v", claims)
+			}
+			raw, ok := m.Feature("msk", id)
+			if !ok {
+				t.Fatal("missing exact footprint")
+			}
+			d, ok := m.UnifiedRead("msk", id, "", false, index, nil)
+			if !ok || d.SearchAvailable {
+				t.Fatalf("unified read unavailable: %+v", d)
+			}
+			ordinary, ok := m.Detail("msk", id)
+			if !ok {
+				t.Fatal("ordinary detail absent")
+			}
+			for field, want := range fields {
+				values := claims[field]
+				if len(values) != 1 || values[0].Value != want || values[0].IsVerified() || values[0].Confidence != "source_reported" || values[0].Evidence != "reviewed_public_facts" || values[0].Source.License != "" || values[0].Source.LicenseURL != "" || !strings.HasPrefix(values[0].Source.SourceID, "reviewed-msk/") || raw.Properties.Reported[field].Value != "" {
+					t.Fatalf("incorrect reviewed public value %s: %+v", field, values)
+				}
+				for _, got := range []houses.BuildingFact{d.BuildingFacts[field], ordinary.BuildingFacts[field]} {
+					if got.Value != want || got.Conflict || len(got.Sources) != 1 || fieldIn(d.MissingFields, field) {
+						t.Fatalf("incorrect canonical projection: %+v", got)
+					}
+				}
+			}
+			if len(claims["years"]) > 0 || len(m.FreeBuildingClaims("bangkok", id)) != 0 {
+				t.Fatal("construction date or cross-city claim leaked")
+			}
+		})
+	}
+	// Existing year conflict cannot be overwritten: the reviewed document
+	// gives 1910, existing map says 1911. A commissioning year is not construction.
+	for id, want := range map[string]string{"msk-osm-way-31251336": "1911", "msk-osm-way-39690142": "", "msk-osm-way-474477687": ""} {
+		detail, _ := m.Detail("msk", id)
+		if detail.BuildingFacts["years"].Value != want {
+			t.Fatalf("unexpected year for %s: %+v", id, detail.BuildingFacts["years"])
+		}
+	}
 	// Simulate the future map snapshot and explicit raw source version drift.
 	idx := m.indexes["spb"]
 	originalSHA := idx.freeTransportSHA256
@@ -367,5 +419,28 @@ func TestFreeOverlayFeatureBindingChecksShapeAndSite(t *testing.T) {
 	g2 := Geometry{Type: "Polygon", Coordinates: json.RawMessage(`[[[100.515,13.723],[100.5154,13.723],[100.5154,13.7232],[100.515,13.7232],[100.515,13.723]]]`)}
 	if r.matchFeature(&f, g2) && !reflect.DeepEqual(g, g2) {
 		t.Fatal("changed source geometry digest passed")
+	}
+}
+
+func TestReviewedMoscowPublicRejectsMutations(t *testing.T) {
+	for _, edit := range []func(*freeBuildingRecord, *freeBuildingClaim){
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { r.OSMAddress = "other house" },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { r.FeatureID = "msk-osm-way-1" },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { r.Scope = "site" },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { c.Value = "fabricated"; c.RawValue = c.Value },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { c.Source.SourceID = "reviewed-msk/fabricated" },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { c.Source.URL = "https://example.org/other" },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { c.Field = "years" },
+		func(r *freeBuildingRecord, c *freeBuildingClaim) { c.Source.License = "CC0-1.0" },
+	} {
+		r := freeBuildingOverlay.byLookup["msk/msk-osm-way-31251336"]
+		c := r.Claims[0]
+		if !reviewedMoscowPublicAllowed(r, c) {
+			t.Fatal("valid review rejected")
+		}
+		edit(&r, &c)
+		if reviewedMoscowPublicAllowed(r, c) {
+			t.Fatal("altered exact public observation accepted")
+		}
 	}
 }

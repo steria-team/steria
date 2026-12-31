@@ -21,7 +21,7 @@ from shapely.geometry import Point, Polygon, shape
 ROOT = Path(__file__).resolve().parents[2]
 MAP = ROOT / "map-data"
 HERE = Path(__file__).resolve().parent
-VERSION = "free-building-overlay-v1-2026-12-31-batch2"
+VERSION = "free-building-overlay-v1-2026-12-31-batch3"
 WD = "https://www.wikidata.org/wiki/"
 OSM = "https://www.openstreetmap.org/"
 LEGAL = {
@@ -153,6 +153,48 @@ def reviewed_way(evidence, feature, geom):
     return w
 
 
+def reviewed_public_record(evidence, c, f, osm_version, tags, snapshot, footprint_sha, maps_sha):
+    props = f["properties"]
+    exact_address = tags.get("addr:street", "") + ", " + tags.get("addr:housenumber", "")
+    if (c["city"] != "msk" or not tags.get("addr:street") or not tags.get("addr:housenumber") or
+            props["address"] != exact_address or c["public_anchor_address"] != exact_address or
+            props.get("name", "") != tags.get("name", "")):
+        raise ValueError("reviewed public exact address/name mismatch")
+    documents = evidence["public_fact_documents"]
+    def doc(key):
+        d = documents[key]
+        if (d["licence"] is not None or d["retrieved_at"] != evidence["retrieved_at"] or
+                not re.fullmatch(r"[0-9a-f]{64}", d["sha256"]) or not d["url"].startswith("https://") or
+                not d["locator"] or not d["review"] or not d["title"]):
+            raise ValueError("invalid exact public document provenance")
+        return d
+    for key in c.get("review_sources", []):
+        doc(key)
+    claims, seen = [], set()
+    precisions = {"architect": "source_architect_label", "purpose": "source_current_building_use",
+                  "original_purpose": "source_original_building_use"}
+    for entry in c["public_claims"]:
+        field, value, precision = entry["field"], entry["value"], entry["precision"]
+        if (field not in precisions or precision != precisions[field] or field in seen or not value or
+                len(value) > 300 or props.get("reported", {}).get(field, {}).get("value") or props.get(field)):
+            raise ValueError("already known or unsupported public fact (including commissioning as construction)")
+        seen.add(field)
+        d = doc(entry["document"])
+        claims.append({"field": field, "value": value, "raw_value": value, "precision": precision,
+                       "source": {"title": d["title"], "url": d["url"],
+                                  "source_id": f"reviewed-msk/{entry['document']}/{d['sha256']}/{field}",
+                                  "match": "mapped physical building", "snapshot": d["retrieved_at"]}})
+    if not claims:
+        raise ValueError("no independently reviewed observations")
+    sid = f["id"].split("-osm-")[-1].replace("-", "/", 1)
+    return {"city": "msk", "feature_id": f["id"], "lookup_id": f["id"], "scope": "building",
+            "source_id": sid, "source_url": props["source_url"], "source_version": osm_version,
+            "osm_name": props.get("name", ""), "osm_address": props["address"], "map_snapshot": snapshot,
+            "map_transport_sha256": maps_sha, "footprints_sha256": footprint_sha,
+            "geometry_sha256": sha(compact(f["geometry"])), "qid": "", "wikidata_point": None,
+            "legacy": None, "identity_review": c["identity_review"], "claims": claims}
+
+
 def build(evidence_raw):
     evidence = json.loads(evidence_raw)
     if evidence["version"] != 1 or evidence["retrieved_at"] != "2026-12-31":
@@ -194,6 +236,9 @@ def build(evidence_raw):
                 osm_version, tags = way["version"], way["tags"]
             if osm_version <= 0 or not tags.get("building"):
                 raise ValueError("missing version or building tag")
+            if provider == "reviewed_public":
+                records.append(reviewed_public_record(evidence, c, f, osm_version, tags, snapshot, footprint_sha, maps_sha))
+                continue
             lic, lic_url = LEGAL[provider]
             if provider == "wikidata":
                 qid = c["qid"]

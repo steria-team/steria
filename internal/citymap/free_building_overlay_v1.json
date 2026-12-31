@@ -1,6 +1,6 @@
 {
   "checked_at": "2026-12-31",
-  "input_sha256": "ed2655e7fad203345670724e7c798898f51523ce6294b27d5468ac7b4b3608cb",
+  "input_sha256": "1c31cdea56fd3b93fd8cc176468afdf216772f72356f70521f0bc5e5954a3853",
   "legacy_csv_gzip_sha256": "c1496d0ed97c7bae0899a52b7a89fe7412a143319cc10a5e27617e7dee8f61a3",
   "records": [
     {
@@ -177,6 +177,87 @@
       "city": "msk",
       "claims": [
         {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Офисное здание",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/zarechye-office/55ea548f104571702921c76dbbe951acbcce2d91240005133015b01e2f055435/purpose",
+            "title": "Fortex: БЦ Заречье",
+            "url": "https://fortexgroup.ru/bc/zareche/"
+          },
+          "value": "Офисное здание"
+        }
+      ],
+      "feature_id": "msk-osm-way-218601510",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "652881a3fda70cf72280a0c339fb55d2d95b863f7d690887131e6ce6bca18e3a",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-218601510",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Старый Толмачёвский переулок, 5",
+      "osm_name": "",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/218601510",
+      "source_url": "https://www.openstreetmap.org/way/218601510",
+      "source_version": 7,
+      "wikidata_point": null
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Деловое и конференционное пространство",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/pokrovka-venue/56062c4f1652243e957891b7bdfca923ca40ddaf3de6b33e8fd59b4de2fd3c85/purpose",
+            "title": "Цифровое деловое пространство",
+            "url": "https://event.cdp.moscow/"
+          },
+          "value": "Деловое и конференционное пространство"
+        },
+        {
+          "field": "original_purpose",
+          "precision": "source_original_building_use",
+          "raw_value": "Кинотеатр «Новороссийск»",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/pokrovka-cinema/713176d00f0a4163e645455eaf72b82255cab163ef60070268422623d56f6769/original_purpose",
+            "title": "Московское наследие, стр. 80",
+            "url": "https://www.mos.ru/upload/documents/files/2224/4%2815%29_web.pdf"
+          },
+          "value": "Кинотеатр «Новороссийск»"
+        }
+      ],
+      "feature_id": "msk-osm-way-28226980",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "d740911481a7a87613cf6ce29e8d346939f202d17e93e83d2f56d0157dba3289",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-28226980",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "улица Покровка, 47",
+      "osm_name": "Цифровое деловое пространство",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/28226980",
+      "source_url": "https://www.openstreetmap.org/way/28226980",
+      "source_version": 15,
+      "wikidata_point": null
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
           "field": "years",
           "precision": "source_building_start_year",
           "raw_value": "1966",
@@ -220,6 +301,87 @@
       "source_id": "way/30858316",
       "source_url": "https://www.openstreetmap.org/way/30858316",
       "source_version": 11,
+      "wikidata_point": null
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "architect",
+          "precision": "source_architect_label",
+          "raw_value": "О. Г. Пиотрович",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/degtyarny-expertise/8c8309d5cdf897e0d14028bfbe66b378e4628937c647c27d9c228ccee381ca5a/architect",
+            "title": "Мосгорнаследие: ГИКЭ 16.09.2021, стр. 9",
+            "url": "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf"
+          },
+          "value": "О. Г. Пиотрович"
+        },
+        {
+          "field": "original_purpose",
+          "precision": "source_original_building_use",
+          "raw_value": "Доходный жилой дом",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/degtyarny-expertise/8c8309d5cdf897e0d14028bfbe66b378e4628937c647c27d9c228ccee381ca5a/original_purpose",
+            "title": "Мосгорнаследие: ГИКЭ 16.09.2021, стр. 9",
+            "url": "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf"
+          },
+          "value": "Доходный жилой дом"
+        }
+      ],
+      "feature_id": "msk-osm-way-31251336",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "42fb637fc541da577f5806d6c70a81362acd10b5bf8bad6ecf07c44d4e89b635",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-31251336",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Дегтярный переулок, 6 с1",
+      "osm_name": "",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/31251336",
+      "source_url": "https://www.openstreetmap.org/way/31251336",
+      "source_version": 11,
+      "wikidata_point": null
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Многоквартирный жилой дом",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/kazansky-repair/229c4371b49f16ec6c90014353084b86cdbda293b73d4fba1a39f0b44df5d274/purpose",
+            "title": "Департамент капремонта Москвы, стр. 143",
+            "url": "https://www.mos.ru/upload/documents/files/4113/13_KP_2021-2023_1.pdf"
+          },
+          "value": "Многоквартирный жилой дом"
+        }
+      ],
+      "feature_id": "msk-osm-way-39690142",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "702e68a1d60b293c5194dd92f4c615ffac64f99a384981046ccb116d95d47d04",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-39690142",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Казанский переулок, 8",
+      "osm_name": "",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/39690142",
+      "source_url": "https://www.openstreetmap.org/way/39690142",
+      "source_version": 12,
       "wikidata_point": null
     },
     {
@@ -318,6 +480,40 @@
         "precision": 2.7777777777778e-05,
         "statement_id": "Q4338224$a89be6f2-4ceb-7e98-593a-0846a5673f55"
       }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "original_purpose",
+          "precision": "source_original_building_use",
+          "raw_value": "Дом причта со служебными постройками",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "reviewed-msk/ivanovsky-expertise/780661a695a37ca34ee00013ab751740bdbf2dbbb1b97f9707c468fa9b50f8c8/original_purpose",
+            "title": "Мосгорнаследие: Ивановский монастырь, стр. 19",
+            "url": "https://www.mos.ru/upload/documents/files/8402/AktIvanovskiimonastir211021.pdf"
+          },
+          "value": "Дом причта со служебными постройками"
+        }
+      ],
+      "feature_id": "msk-osm-way-474477687",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "a121d2d58b8c660bf4736c19dee8e50b94c18aea38a638120c03afad622597c9",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-474477687",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Малый Ивановский переулок, 2/4с3",
+      "osm_name": "",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/474477687",
+      "source_url": "https://www.openstreetmap.org/way/474477687",
+      "source_version": 3,
+      "wikidata_point": null
     },
     {
       "city": "msk",
@@ -531,5 +727,5 @@
       }
     }
   ],
-  "version": "free-building-overlay-v1-2026-12-31-batch2"
+  "version": "free-building-overlay-v1-2026-12-31-batch3"
 }

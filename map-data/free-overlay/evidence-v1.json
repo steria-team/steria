@@ -110,6 +110,28 @@
       "url": "https://creativecommons.org/publicdomain/zero/1.0/"
     }
   },
+  "official_batch3_screen": {
+    "cohort": "8a1db7b8d4976b90ff45a0a99725b589cd1cac1a",
+    "excluded": {
+      "rank1": "1932 wing architect/older date not same building",
+      "rank2": "1910 document vs 1911 frozen; preserve",
+      "rank21": "addressless, no exact primary record",
+      "rank22": "exact main house architects in https://www.mos.ru/upload/documents/files/8714/AktMaliiVlasevskiipereylokd12_ispr.pdf p31 sha256 d9b91cbe1710f94132c3a9d0092c5dda194f7692cca1deda61c76d3ee59c9c44; relation not supported by current complete-way builder",
+      "rank23": "official facade sign plan is not verified useful historical fact",
+      "rank24": "exact revenue house/taverns in https://www.mos.ru/upload/documents/files/8305/prikaz270.pdf p15 sha256 ea63db9975783f88640caaed90346ff0e7341c1f39ddf90926f4e087a9344074; relation gate and mixed dates",
+      "rank25": "official occupant contact only; no whole-building usage evidence and relation gate",
+      "rank26": "operator address corroborates OSM office tag, but public HTML transport incomplete twice; do not assert hash or whole-building current use",
+      "rank27": "official exact small nonresidential building record https://www.mos.ru/upload/documents/files/1603/AKTBarashi2703sECP03sECP.pdf p20 sha256 692fe128878ccc905802bf3994a18a847fc65c42e548437844b3c1dae3334b38; no specific purpose, relation gate",
+      "rank28": "date 1860–1879 vs OSM 1910 not imported; original purpose only",
+      "rank29": "addressless",
+      "rank30": "addressless",
+      "rank4": "1960 commissioning not construction"
+    },
+    "new_buildings": 5,
+    "new_fields": 7,
+    "sample_ids_sha256": "0bcf7b95a9e1921fc02e369f919b22ee99cc6aee5f693d19ca393922e2c15602",
+    "scope": "dev ranks 1–4 and 21–30 only; no holdout or ranks 11–20 examined"
+  },
   "osm_ways": {
     "128945764": {
       "id": 128945764,
@@ -309,6 +331,240 @@
       "timestamp": "2024-11-22T02:20:47Z",
       "version": 8
     },
+    "218601510": {
+      "id": 218601510,
+      "nodes": [
+        2278364168,
+        2278364171,
+        2278364175,
+        2278364170,
+        4991372290,
+        4991372289,
+        4991372287,
+        4991372286,
+        4991372285,
+        4991372284,
+        4991372283,
+        4991372288,
+        2278364174,
+        2278364173,
+        4991372279,
+        4991372278,
+        4991372280,
+        4991372291,
+        4991372292,
+        2278364168
+      ],
+      "nodes_geometry": {
+        "2278364168": [
+          37.631592,
+          55.7385246,
+          2
+        ],
+        "2278364170": [
+          37.6314794,
+          55.7389995,
+          2
+        ],
+        "2278364171": [
+          37.6315035,
+          55.7387292,
+          2
+        ],
+        "2278364173": [
+          37.6317301,
+          55.7390659,
+          2
+        ],
+        "2278364174": [
+          37.6315912,
+          55.7390299,
+          2
+        ],
+        "2278364175": [
+          37.6315827,
+          55.7387427,
+          2
+        ],
+        "4991372278": [
+          37.6319251,
+          55.7386448,
+          1
+        ],
+        "4991372279": [
+          37.6320044,
+          55.7386589,
+          1
+        ],
+        "4991372280": [
+          37.6319325,
+          55.7386316,
+          1
+        ],
+        "4991372283": [
+          37.6315635,
+          55.7390587,
+          1
+        ],
+        "4991372284": [
+          37.6315519,
+          55.7390609,
+          1
+        ],
+        "4991372285": [
+          37.6315395,
+          55.7390589,
+          1
+        ],
+        "4991372286": [
+          37.6315283,
+          55.7390552,
+          1
+        ],
+        "4991372287": [
+          37.6315211,
+          55.739049,
+          1
+        ],
+        "4991372288": [
+          37.6315716,
+          55.739055,
+          1
+        ],
+        "4991372289": [
+          37.6315205,
+          55.7390427,
+          1
+        ],
+        "4991372290": [
+          37.6315419,
+          55.7390146,
+          1
+        ],
+        "4991372291": [
+          37.6318494,
+          55.7386168,
+          1
+        ],
+        "4991372292": [
+          37.6318755,
+          55.7385751,
+          1
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "5",
+        "addr:street": "Старый Толмачёвский переулок",
+        "building": "commercial",
+        "building:levels": "8",
+        "start_date": "2009"
+      },
+      "timestamp": "2024-05-03T15:32:12Z",
+      "version": 7
+    },
+    "28226980": {
+      "id": 28226980,
+      "nodes": [
+        310021278,
+        3206131184,
+        3206131187,
+        310021279,
+        3206131194,
+        3206131195,
+        310021280,
+        310021281,
+        310021282,
+        10592389775,
+        4363078373,
+        310021283,
+        310021284,
+        310021286,
+        310021278
+      ],
+      "nodes_geometry": {
+        "10592389775": [
+          37.6545245,
+          55.7638986,
+          1
+        ],
+        "310021278": [
+          37.6534009,
+          55.7634988,
+          9
+        ],
+        "310021279": [
+          37.6542579,
+          55.7639454,
+          7
+        ],
+        "310021280": [
+          37.6541714,
+          55.7640353,
+          7
+        ],
+        "310021281": [
+          37.6543427,
+          55.7641183,
+          7
+        ],
+        "310021282": [
+          37.6546132,
+          55.7639416,
+          7
+        ],
+        "310021283": [
+          37.654262,
+          55.7637714,
+          8
+        ],
+        "310021284": [
+          37.6545782,
+          55.7635648,
+          8
+        ],
+        "310021286": [
+          37.6538443,
+          55.7632092,
+          8
+        ],
+        "3206131184": [
+          37.654124,
+          55.7638492,
+          2
+        ],
+        "3206131187": [
+          37.6540965,
+          55.7638672,
+          2
+        ],
+        "3206131194": [
+          37.6541824,
+          55.7639947,
+          2
+        ],
+        "3206131195": [
+          37.6542118,
+          55.7640089,
+          2
+        ],
+        "4363078373": [
+          37.6543374,
+          55.7638079,
+          2
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "47",
+        "addr:street": "улица Покровка",
+        "building": "yes",
+        "building:levels": "2",
+        "name": "Цифровое деловое пространство",
+        "start_date": "1977",
+        "wikidata": "Q48948676"
+      },
+      "timestamp": "2025-05-28T09:51:55Z",
+      "version": 15
+    },
     "30858316": {
       "id": 30858316,
       "nodes": [
@@ -347,6 +603,88 @@
         "start_date": "1966"
       },
       "timestamp": "2024-01-29T08:03:45Z",
+      "version": 11
+    },
+    "31251336": {
+      "id": 31251336,
+      "nodes": [
+        4888322102,
+        2522202237,
+        2522202241,
+        3349872888,
+        4888322095,
+        668100435,
+        4888322120,
+        668100420,
+        4888322094,
+        3349872887,
+        4888322101,
+        4888322102
+      ],
+      "nodes_geometry": {
+        "2522202237": [
+          37.603172,
+          55.768481,
+          2
+        ],
+        "2522202241": [
+          37.6031487,
+          55.7685085,
+          2
+        ],
+        "3349872887": [
+          37.6033029,
+          55.7683672,
+          2
+        ],
+        "3349872888": [
+          37.6031761,
+          55.7685162,
+          2
+        ],
+        "4888322094": [
+          37.6041727,
+          55.7685991,
+          1
+        ],
+        "4888322095": [
+          37.6040995,
+          55.7687634,
+          1
+        ],
+        "4888322101": [
+          37.6031323,
+          55.7683217,
+          1
+        ],
+        "4888322102": [
+          37.6030283,
+          55.7684427,
+          1
+        ],
+        "4888322120": [
+          37.6042016,
+          55.7686579,
+          1
+        ],
+        "668100420": [
+          37.6042223,
+          55.7686128,
+          3
+        ],
+        "668100435": [
+          37.6041467,
+          55.7687756,
+          3
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "6 с1",
+        "addr:street": "Дегтярный переулок",
+        "building": "yes",
+        "building:levels": "5"
+      },
+      "timestamp": "2017-08-07T20:51:44Z",
       "version": 11
     },
     "32005418": {
@@ -561,6 +899,77 @@
       },
       "timestamp": "2023-10-12T17:02:47Z",
       "version": 11
+    },
+    "39690142": {
+      "id": 39690142,
+      "nodes": [
+        475873405,
+        5372366689,
+        5372366690,
+        475873408,
+        475873404,
+        475873406,
+        3234200809,
+        3234200811,
+        3234200812,
+        475873405
+      ],
+      "nodes_geometry": {
+        "3234200809": [
+          37.614481,
+          55.7323694,
+          3
+        ],
+        "3234200811": [
+          37.6145217,
+          55.7325226,
+          3
+        ],
+        "3234200812": [
+          37.6145625,
+          55.7326758,
+          3
+        ],
+        "475873404": [
+          37.6146427,
+          55.7322704,
+          6
+        ],
+        "475873405": [
+          37.6145822,
+          55.73275,
+          6
+        ],
+        "475873406": [
+          37.6144587,
+          55.7322859,
+          6
+        ],
+        "475873408": [
+          37.6147662,
+          55.7327345,
+          6
+        ],
+        "5372366689": [
+          37.6146046,
+          55.7327481,
+          2
+        ],
+        "5372366690": [
+          37.6147402,
+          55.7327366,
+          2
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "8",
+        "addr:street": "Казанский переулок",
+        "building": "apartments",
+        "building:levels": "5",
+        "start_date": "1960"
+      },
+      "timestamp": "2018-01-30T11:30:04Z",
+      "version": 12
     },
     "45848497": {
       "id": 45848497,
@@ -841,6 +1250,65 @@
       },
       "timestamp": "2024-04-15T12:40:19Z",
       "version": 42
+    },
+    "474477687": {
+      "id": 474477687,
+      "nodes": [
+        4684255244,
+        4684255245,
+        4684255246,
+        4684255247,
+        4684255248,
+        2753416718,
+        4684255249,
+        4684255244
+      ],
+      "nodes_geometry": {
+        "2753416718": [
+          37.6408027,
+          55.7542617,
+          2
+        ],
+        "4684255244": [
+          37.6406441,
+          55.754175,
+          1
+        ],
+        "4684255245": [
+          37.6406487,
+          55.754123,
+          1
+        ],
+        "4684255246": [
+          37.6408964,
+          55.7541212,
+          2
+        ],
+        "4684255247": [
+          37.640933,
+          55.754304,
+          2
+        ],
+        "4684255248": [
+          37.6408013,
+          55.7543033,
+          1
+        ],
+        "4684255249": [
+          37.6407966,
+          55.7541742,
+          1
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "2/4с3",
+        "addr:street": "Малый Ивановский переулок",
+        "building": "yes",
+        "building:levels": "2",
+        "start_date": "1910"
+      },
+      "timestamp": "2024-05-03T14:21:45Z",
+      "version": 3
     },
     "48585251": {
       "id": 48585251,
@@ -1206,10 +1674,80 @@
       "version": 56
     }
   },
+  "public_fact_documents": {
+    "degtyarny-expertise": {
+      "licence": null,
+      "locator": "9",
+      "retrieved_at": "2026-12-31",
+      "review": "Historical section explicitly names 6 structure 1, Baskakov revenue house and O.G. Piotrovich. 1910 conflicts with frozen 1911; not imported. Separate house 8 is subject of expertise, not the cited architect.",
+      "sha256": "8c8309d5cdf897e0d14028bfbe66b378e4628937c647c27d9c228ccee381ca5a",
+      "title": "Мосгорнаследие: ГИКЭ 16.09.2021, стр. 9",
+      "url": "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf"
+    },
+    "ivanovsky-expertise": {
+      "licence": null,
+      "locator": "19 / item 4",
+      "retrieved_at": "2026-12-31",
+      "review": "Exact Maly Ivanovsky 2/4 structure 3 named eastern clergy residence and L-shaped footprint; separate structure 4 and church not imported. 1860–1879 protected fabric versus OSM start date 1910, levels also differ; no date/levels imported.",
+      "sha256": "780661a695a37ca34ee00013ab751740bdbf2dbbb1b97f9707c468fa9b50f8c8",
+      "title": "Мосгорнаследие: Ивановский монастырь, стр. 19",
+      "url": "https://www.mos.ru/upload/documents/files/8402/AktIvanovskiimonastir211021.pdf"
+    },
+    "kazansky-repair": {
+      "licence": null,
+      "locator": "143 / row 22139",
+      "retrieved_at": "2026-12-31",
+      "review": "Official apartment building capital repair programme, exact Kazansky lane 8 row. Commissioning 1960 is not construction year; only building residential use classified, corroborated by exact OSM apartments tag.",
+      "sha256": "229c4371b49f16ec6c90014353084b86cdbda293b73d4fba1a39f0b44df5d274",
+      "title": "Департамент капремонта Москвы, стр. 143",
+      "url": "https://www.mos.ru/upload/documents/files/4113/13_KP_2021-2023_1.pdf"
+    },
+    "pokrovka-cinema": {
+      "licence": null,
+      "locator": "80",
+      "retrieved_at": "2026-12-31",
+      "review": "City historical journal identifies Novorossiysk cinema at end of odd Pokrovka corner with Garden Ring. Operator and OSM identify current building at 47 and exact footprint; do not attribute neighboring buildings or reconstruction architect.",
+      "sha256": "713176d00f0a4163e645455eaf72b82255cab163ef60070268422623d56f6769",
+      "title": "Московское наследие, стр. 80",
+      "url": "https://www.mos.ru/upload/documents/files/2224/4%2815%29_web.pdf"
+    },
+    "pokrovka-venue": {
+      "licence": null,
+      "locator": "venue address and hall description",
+      "retrieved_at": "2026-12-31",
+      "review": "Operator describes business/conference venue at exact Pokrovka 47; OSM exact venue name and QID corroborate identity.",
+      "sha256": "56062c4f1652243e957891b7bdfca923ca40ddaf3de6b33e8fd59b4de2fd3c85",
+      "title": "Цифровое деловое пространство",
+      "url": "https://event.cdp.moscow/"
+    },
+    "zarechye-acquisition": {
+      "licence": null,
+      "locator": "1",
+      "retrieved_at": "2026-12-31",
+      "review": "Owner identifies distinct 2009 office building and 1932 renovated wing; former has 8 mapped floors.",
+      "sha256": "195d5d06f993d529ede716bbb7fb1a48fbfc4cf448054873c2f2673a019e6bc6",
+      "title": "O1 Properties, 30.07.2015, стр. 1",
+      "url": "https://www.o1properties.ru/wp-content/uploads/2021/06/30072015-zarechye-acquisition.pdf"
+    },
+    "zarechye-office": {
+      "licence": null,
+      "locator": "property details",
+      "retrieved_at": "2026-12-31",
+      "review": "Exact 5 Stary Tolmachevsky address, eight-storey office building; corroborate with original owner PDF, not 1932 wing.",
+      "sha256": "55ea548f104571702921c76dbbe951acbcce2d91240005133015b01e2f055435",
+      "title": "Fortex: БЦ Заречье",
+      "url": "https://fortexgroup.ru/bc/zareche/"
+    }
+  },
   "raw_acquisition_sha256": {
     "bangkok-overpass-20261231.json": "4c113742e600fb573cd12829d24b855b13778881b2bc7551bc39e5f9786365d3",
     "candidate-entities.json": "7579d0f2b94ed383b16586a103f824dfb0b93158df996e572df56a99a74c48c0",
     "moscow_batch2_wikidata_response": "9dca00a5dc8986d701878609175631e7b31af666f3b82ebf7579ff45a066165f",
+    "official_batch3_way_218601510": "5c946fb906ba615f3ac9fa614223d578b157d32801fc7bef0ca5d98434851c79",
+    "official_batch3_way_28226980": "da4ec0f4f87de37892f0402615c97686cafceb88b9445c16d3a18b9f8a5198d4",
+    "official_batch3_way_31251336": "51429e41b1f3af4e0955415c3f5dc6271f05714a82f1e70d3a60f3f8db7e0ba6",
+    "official_batch3_way_39690142": "978e590ad5e7c5b0f7d93f518504f6c614f31ac5d06acbc3bfaa35fc1b768abd",
+    "official_batch3_way_474477687": "92fe16a94366255794a37260c53aa12120fd610234e823f3b74e7131f2421ef2",
     "spb-sample-ids.json": "6227074037280ed5fa77f82f7acbd7a0aeb170ef65a3914f3f5f1478061692f4",
     "value-entities.json": "9242363872534e376f08755bf2bf614c6e0a40b891aa503713994d096855c368",
     "way-128945764-20261231.json": "116b9a2cbe09c1ab0b50f03799480f46f3390e052e9008523c62f773ebda376d",
@@ -1493,6 +2031,105 @@
       ],
       "source_physical_class": "Q41176",
       "target_qid": "Q841977"
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-218601510",
+      "field": "purpose",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "provider": "reviewed_public",
+      "public_anchor_address": "Старый Толмачёвский переулок, 5",
+      "public_claims": [
+        {
+          "document": "zarechye-office",
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "value": "Офисное здание"
+        }
+      ],
+      "review_sources": [
+        "zarechye-acquisition"
+      ]
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-31251336",
+      "field": "architect",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "provider": "reviewed_public",
+      "public_anchor_address": "Дегтярный переулок, 6 с1",
+      "public_claims": [
+        {
+          "document": "degtyarny-expertise",
+          "field": "architect",
+          "precision": "source_architect_label",
+          "value": "О. Г. Пиотрович"
+        },
+        {
+          "document": "degtyarny-expertise",
+          "field": "original_purpose",
+          "precision": "source_original_building_use",
+          "value": "Доходный жилой дом"
+        }
+      ],
+      "review_sources": []
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-28226980",
+      "field": "purpose",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "provider": "reviewed_public",
+      "public_anchor_address": "улица Покровка, 47",
+      "public_claims": [
+        {
+          "document": "pokrovka-venue",
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "value": "Деловое и конференционное пространство"
+        },
+        {
+          "document": "pokrovka-cinema",
+          "field": "original_purpose",
+          "precision": "source_original_building_use",
+          "value": "Кинотеатр «Новороссийск»"
+        }
+      ],
+      "review_sources": []
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-39690142",
+      "field": "purpose",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "provider": "reviewed_public",
+      "public_anchor_address": "Казанский переулок, 8",
+      "public_claims": [
+        {
+          "document": "kazansky-repair",
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "value": "Многоквартирный жилой дом"
+        }
+      ],
+      "review_sources": []
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-474477687",
+      "field": "original_purpose",
+      "identity_review": "Exact complete versioned OSM way, frozen polygon equality and exact street/house/structure. Independently reviewed public authoritative document for the physical structure; no full source text or claimed source licence.",
+      "provider": "reviewed_public",
+      "public_anchor_address": "Малый Ивановский переулок, 2/4с3",
+      "public_claims": [
+        {
+          "document": "ivanovsky-expertise",
+          "field": "original_purpose",
+          "precision": "source_original_building_use",
+          "value": "Дом причта со служебными постройками"
+        }
+      ],
+      "review_sources": []
     }
   ],
   "version": 1,
