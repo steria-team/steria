@@ -245,21 +245,40 @@ func (m *Map) attachPhoto(d Detail) Detail {
 // StartPhoto requires explicit owner action, single-flight per building.
 // Previously published photos remain readable independently of this gate.
 func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error) {
-	return m.startPhoto(city, id, user, owner, false, false)
+	return m.startPhoto(city, id, user, owner, false, false, false, nil)
 }
 
 // StartYandexPhoto is an explicit paid-discovery opt-in; ordinary manual
 // and automatic photo search never authorize this separate pilot.
 func (m *Map) StartYandexPhoto(city, id, user string, owner bool) (Detail, int, error) {
-	return m.startPhoto(city, id, user, owner, false, true)
+	return m.startPhoto(city, id, user, owner, false, true, false, nil)
 }
 
 // Legacy auto-photo requests are now read-only. An administrator must
 // explicitly add or publish a photo; a card open cannot do that.
 func (m *Map) StartAutomaticPhoto(city, id, user string) (Detail, int, error) {
-	return m.startPhoto(city, id, user, false, true, false)
+	return m.startPhoto(city, id, user, false, true, false, false, nil)
 }
-func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (Detail, int, error) {
+
+// Only the admin entry orchestrator may use this path. It has the existing
+// automatic single-attempt limits but never the legacy public auto route.
+func (m *Map) StartAutomaticOwnerPhoto(city, id, user string, owner bool, completion func()) (Detail, int, error) {
+	if owner && user != "" {
+		_, status := m.AutomaticApproximateCandidate(city, id)
+		if status != "photo_lookup_pending" {
+			d, ok := m.Detail(city, id)
+			if !ok {
+				return d, 404, nil
+			}
+			if status == "photo_searching" {
+				return d, 202, nil
+			}
+			return d, 200, nil
+		}
+	}
+	return m.startPhoto(city, id, user, owner, true, false, true, completion)
+}
+func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex, ownerEntry bool, completion func()) (Detail, int, error) {
 	d, ok := m.Detail(city, id)
 	if !ok {
 		return d, 404, nil
@@ -269,7 +288,7 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	}
 	// Authorization before any Commons health probe, reservation, worker
 	// or mutation. Even a free source can otherwise publish a new photo.
-	if automatic || !owner {
+	if (automatic && !ownerEntry) || !owner {
 		off := false
 		d.PhotoSearchAvailable = &off
 		d.AutoPhotoAvailable = &off
@@ -277,12 +296,12 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 		if d.PhotoStatus != "ready" {
 			d.PhotoReason = "owner_photo_required"
 		}
-		if automatic {
+		if automatic && !ownerEntry {
 			return d, 200, nil
 		}
 		return d, 403, nil
 	}
-	if d.City == NYCCityID && (automatic || yandex) {
+	if d.City == NYCCityID && ((automatic && !ownerEntry) || yandex) {
 		d.PhotoReason = "photo_search_disabled"
 		return d, 200, nil
 	}
@@ -321,7 +340,10 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 		return d, 403, nil
 	}
 
-	if automatic && (!autoPhotoEnabled() || d.AutoPhotoAvailable == nil || !*d.AutoPhotoAvailable) {
+	if automatic && !ownerEntry && (!autoPhotoEnabled() || d.AutoPhotoAvailable == nil || !*d.AutoPhotoAvailable) {
+		return d, 200, nil
+	}
+	if ownerEntry && d.PhotoStatus != "not_tried" {
 		return d, 200, nil
 	}
 	if !yandex && (d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable) {
@@ -472,7 +494,12 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 		return d, 500, err
 	}
 	r.mu.Unlock()
-	go r.runExplicitPhoto(k, req, automatic)
+	go func() {
+		r.runExplicitPhoto(k, req, automatic)
+		if ownerEntry && completion != nil {
+			completion()
+		}
+	}()
 	d, _ = m.Detail(city, id)
 	return d, 202, nil
 }
@@ -500,6 +527,9 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 	prior := r.readKey(k)
 	rec := record{Status: "not_found", Stage: "done", Reason: "no_matching_licensed_photo", At: now, PhotoCheckedAt: now, PhotoIdentity: photoIdentityFingerprint(req), AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
 	copyPhotoDiagnostics(&rec, prior)
+	rec.FreePhotoCompleted = res.PhotoAttempted && err == nil && res.PhotoFailure.Code == "" &&
+		!req.AllowYandexPhotoDiscovery && !req.YandexPhotoReserved
+
 	if err != nil {
 		rec.Status = "failed"
 		rec.Stage = "failed"
