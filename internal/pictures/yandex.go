@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/steria-team/steria/internal/citymap"
 	"io"
 	"net/http"
 	"strconv"
@@ -436,12 +437,49 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Api-Key "+yandex.Key)
 	request.Header.Set("OpenAI-Project", yandex.Folder)
-	response, err := yandex.client.Do(request)
+	// A unified research job may call only this bounded Flash extraction.
+	var finishCall func(citymap.UnifiedCallOutcome) error
+	if citymap.UnifiedProviderContext(ctx) {
+		params, ok := body.(map[string]any)
+		if !ok || operation != "chat" || params["model"] != "gpt://"+yandex.Folder+"/aliceai-llm-flash" || params["max_completion_tokens"] != 1500 || len(encoded) > 10000 {
+			return errors.New("unbounded unified provider request")
+		}
+		var meterErr error
+		finishCall, meterErr = citymap.ReserveUnifiedProviderCall(ctx, "flash_extract", 1300)
+		if meterErr != nil {
+			return meterErr
+		}
+	}
+	client := *yandex.client
+	if finishCall != nil {
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	response, err := client.Do(request)
 	if err != nil {
+		if finishCall != nil {
+			_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
+		}
 		return fmt.Errorf("%w: %w", err, &statusError{operation: operation})
 	}
 	defer response.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
+	if finishCall != nil {
+		usage := struct {
+			Usage struct {
+				Input  *int `json:"prompt_tokens"`
+				Output *int `json:"completion_tokens"`
+			} `json:"usage"`
+		}{}
+		if err == nil && len(answer) <= maxAnswer && response.StatusCode == http.StatusOK {
+			if e := json.Unmarshal(answer, &usage); e != nil {
+				usage.Usage.Input = nil
+				usage.Usage.Output = nil
+			}
+		}
+		if e := finishCall(citymap.UnifiedCallOutcome{HTTPStatus: response.StatusCode, Unknown: err != nil || len(answer) > maxAnswer, InputTokens: usage.Usage.Input, OutputTokens: usage.Usage.Output}); e != nil {
+			return e
+		}
+	}
 	if response.StatusCode != http.StatusOK {
 		failure := &statusError{code: response.StatusCode, operation: operation}
 		// If reading failed, the rejection body is not trustworthy: no retry.

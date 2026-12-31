@@ -85,6 +85,7 @@ type RetrievalIdentity struct {
 	Aliases                        []string
 }
 type ResearchRequest struct {
+	UnifiedFields           []string           `json:"-"`
 	NightExperiment         bool               `json:"-"`
 	AcceptedClaims          *map[string][]Fact `json:"-"`
 	City, ID, Name, Address string
@@ -1336,7 +1337,7 @@ func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *i
 		return m.metroFeed(city, offset, limit)
 	}
 	found := make([]houses.House, 0)
-	if city != "samui" || m.research == nil {
+	if city != "samui" || m.research == nil && m.unified == nil {
 		return found, 0, nil
 	}
 	type candidate struct {
@@ -1345,16 +1346,18 @@ func (m *Map) HouseFeed(city string, offset, limit int) ([]houses.House, int, *i
 	}
 	candidates := []candidate{}
 	r := m.research
-	r.mu.Lock()
-	for key, rec := range r.db.Records {
-		id, ok := strings.CutPrefix(key, "samui/")
-		if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly || rec.Refresh || len(rec.FactClaims) > 0) && (len(rec.Info) > 0 || len(rec.FactClaims) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
-			if f, exists := m.Feature(city, id); exists && (m.uniqueFeature(f) || rec.AnchorID != "" && m.validBuildingAnchor(city, id, rec.AnchorID, rec.AnchorVersion)) && (len(rec.Info) > 0 || len(rec.FactClaims) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
-				candidates = append(candidates, candidate{id, rec.At})
+	if r != nil {
+		r.mu.Lock()
+		for key, rec := range r.db.Records {
+			id, ok := strings.CutPrefix(key, "samui/")
+			if ok && (rec.Status == "partial" || rec.Status == "known" || rec.PhotoOnly || rec.Refresh || len(rec.FactClaims) > 0) && (len(rec.Info) > 0 || len(rec.FactClaims) > 0 || rec.Photo != nil && validLicensedPhoto(rec.Photo)) {
+				if f, exists := m.Feature(city, id); exists && (m.uniqueFeature(f) || rec.AnchorID != "" && m.validBuildingAnchor(city, id, rec.AnchorID, rec.AnchorVersion)) && (len(rec.Info) > 0 || len(rec.FactClaims) > 0 || photoNear(f.center[1], f.center[0], rec.Photo)) {
+					candidates = append(candidates, candidate{id, rec.At})
+				}
 			}
 		}
+		r.mu.Unlock()
 	}
-	r.mu.Unlock()
 	known := map[string]bool{}
 	for _, c := range candidates {
 		known[c.id] = true

@@ -109,6 +109,38 @@ func run(ctx context.Context) error {
 			}
 		}
 	}
+	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
+		perUser, e := count("MAP_UNIFIED_RESEARCH_PER_VISITOR", 5)
+		if e != nil {
+			return e
+		}
+		global, e := count("MAP_UNIFIED_RESEARCH_PER_DAY", 100)
+		if e != nil {
+			return e
+		}
+		budget, e := count("MAP_UNIFIED_RESEARCH_BUDGET_MILLI_RUB", 600000)
+		if e != nil {
+			return e
+		}
+		paid := os.Getenv("MAP_UNIFIED_BUILDING_RESEARCH_ENABLED") == "true"
+		var provider citymap.UnifiedProvider
+		if paid && drawings != nil && visitors != nil {
+			// Each additional host must pass operator rights review before being
+			// configured. The reader rechecks robots and public URL for every page.
+			hosts := strings.Split(os.Getenv("MAP_UNIFIED_RESEARCH_SOURCE_HOSTS"), ",")
+			if drawings.EnableUnifiedBuildingResearch(hosts) {
+				provider = drawings.ResearchUnifiedBuilding
+			} else {
+				paid = false
+				log.Print("unified paid research disabled: reviewed source hosts unavailable")
+			}
+		} else {
+			paid = false
+		}
+		if e = maps.EnableUnifiedResearch(dir, perUser, global, budget, paid, provider); e != nil {
+			log.Printf("unified research disabled: %v", e)
+		}
+	}
 	if drawings != nil {
 		if os.Getenv("MAP_NIGHT_EXPERIMENT_ENABLED") == "true" {
 			drawings.SetApproximateReservation(maps.ReserveNightDrawing, maps.FinishNightDrawing, citymap.NightExperimentDeadline())

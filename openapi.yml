@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.22.1
+  version: 0.24.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -53,6 +53,7 @@ paths:
                         photo_search_enabled: {type: boolean}
                         auto_photo_enabled: {type: boolean}
                         purpose_search_enabled: {type: boolean}
+                        building_research_enabled: {type: boolean, description: Unified read and explicit-search capability; individual paid availability is returned by the card endpoint}
 
   /v1/city/houses:
     get:
@@ -257,6 +258,109 @@ paths:
         '403': {description: Только владелец}
         '404': {description: Неизвестное здание или попытка}
         '503': {description: Журнал недоступен}
+
+  /v1/building-research/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+        description: Stable legacy SPb house ID or city-scoped feature ID; exact linked aliases share the same job.
+      - name: city
+        in: query
+        required: true
+        schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
+    get:
+      summary: Read-only facts, missing fields, current shared job and quota
+      responses:
+        '200':
+          description: Reads local sources and accepted persistent results only; never starts paid work
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '400': {description: Unsupported city}
+        '404': {description: Unknown building}
+    post:
+      summary: Explicit signed-in request for the missing fields, one shared durable attempt
+      parameters:
+        - name: X-Steria-Intent
+          in: header
+          required: true
+          schema: {type: string, enum: [explicit-search]}
+      responses:
+        '200':
+          description: Already known or terminal cached result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '202':
+          description: Accepted or existing shared job; use GET to recover
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '401': {description: Sign-in required}
+        '404': {description: Unknown building}
+        '409':
+          description: Explicit search unavailable for this identity/configuration
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '428': {description: Explicit user action required}
+        '429':
+          description: Daily quota, cost reservation or occupied worker
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '503': {description: Durable storage unavailable; no new external call admitted}
+
+  /v1/admin/building-research/usage:
+    get:
+      summary: Owner-only unified-search call ledger and conservative reserve totals (not invoiced charges)
+      parameters:
+        - name: day
+          in: query
+          schema: {type: string, format: date}
+          description: UTC day, defaults to today
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+      responses:
+        '200':
+          description: Job reservations and actual dispatched-call accounting, no account or prompt content
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [day, enabled, job_reserved_milli_rub, budget_milli_rub, observed_estimated_milli_rub, unknown_call_exposure_milli_rub, call_count, calls]
+                properties:
+                  day: {type: string, format: date}
+                  enabled: {type: boolean}
+                  job_reserved_milli_rub: {type: integer}
+                  budget_milli_rub: {type: integer}
+                  observed_estimated_milli_rub: {type: integer}
+                  unknown_call_exposure_milli_rub: {type: integer}
+                  call_count: {type: integer}
+                  calls:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        operation: {type: string, enum: [direct_web, flash_extract]}
+                        reserved_milli_rub: {type: integer}
+                        tariff_version: {type: string}
+                        reserved_at: {type: string, format: date-time}
+                        completed_at: {type: string, format: date-time}
+                        outcome: {type: string, enum: [reserved, observed, rejected, unknown]}
+                        http_status: {type: integer}
+                        input_tokens: {type: integer}
+                        output_tokens: {type: integer}
+                        estimated_milli_rub: {type: integer}
+        '403': {description: Owner authentication required}
+        '404': {description: Ledger unavailable or invalid day}
 
   /v1/feature/{id}:
     get:
@@ -1800,6 +1904,30 @@ components:
         global_remaining: {type: integer, minimum: 0}
         reset_at: {type: string, format: date-time, description: Следующая полночь UTC}
         busy: {type: boolean, description: Оба работника заняты}
+    UnifiedBuildingResearch:
+      type: object
+      required: [city, id, requested_id, status, search_available, missing_fields, found_fields, building_facts, quota]
+      properties:
+        city: {type: string}
+        id: {type: string, description: Canonical building/legacy ID}
+        requested_id: {type: string, description: Exact requested path ID}
+        status: {type: string, enum: [not_tried, queued, running, known, partial, not_found, failed, unknown]}
+        stage: {type: string, enum: [identify, free_sources, searching_web, reading_sources, extracting, checking_sources, saving]}
+        search_available: {type: boolean}
+        reason: {type: string}
+        missing_fields: {type: array, items: {type: string, enum: [years, architect, style, purpose, original_purpose]}}
+        found_fields: {type: array, items: {type: string, enum: [years, architect, style, purpose, original_purpose]}}
+        building_facts: {$ref: '#/components/schemas/BuildingFacts'}
+        job_id: {type: string}
+        quota:
+          type: object
+          properties:
+            daily_limit: {type: integer}
+            remaining: {type: integer}
+            global_remaining: {type: integer}
+            reset_at: {type: string, format: date-time}
+            owner: {type: boolean}
+            budget_remaining_milli_rub: {type: integer}
     BuildingFacts:
       type: object
       description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент.

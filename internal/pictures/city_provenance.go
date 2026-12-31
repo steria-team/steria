@@ -183,6 +183,10 @@ func addressAppears(target, evidence string) bool {
 }
 func cityMention(city, text string) bool {
 	text = cleanFeatureText(text)
+	if city == "nyc" {
+		norm := normalizeEvidence(text)
+		return (phraseContains(norm, "new york") || phraseContains(norm, "nyc")) && !phraseContains(norm, "new york state")
+	}
 	if city == "msk" {
 		text = normalizeEvidence(text)
 		return (phraseContains(text, "москва") || phraseContains(text, "москве") || phraseContains(text, "москвы") || phraseContains(text, "moscow")) && !phraseContains(text, "idaho") && !phraseContains(text, "айдахо")

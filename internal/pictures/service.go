@@ -65,6 +65,7 @@ type Service struct {
 	approximateFinish            func(city, id, kind string, success bool)
 	approximateDeadline          time.Time
 	managed                      *managedRetrieval
+	unifiedRetrieval             *managedRetrieval
 	moscow                       *managedRetrieval
 	purposeReader                *managedRetrieval
 	slots                        chan struct{}

@@ -45,10 +45,11 @@ type webSearcher interface {
 }
 
 type managedRetrieval struct {
-	search      webSearcher
-	sourceHosts map[string]bool
-	read        func(context.Context, string) (string, error)
-	wait        func(context.Context) error
+	unifiedPolicy bool
+	search        webSearcher
+	sourceHosts   map[string]bool
+	read          func(context.Context, string) (string, error)
+	wait          func(context.Context) error
 	// Serializes request starts across all research workers, not each job.
 	mu   sync.Mutex
 	next time.Time
@@ -276,8 +277,13 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 		return nil, e
 	}
 	defer func() { finish(err) }()
+	finishCall, meterErr := citymap.ReserveUnifiedProviderCall(ctx, "direct_web", 488)
+	if meterErr != nil {
+		return nil, meterErr
+	}
 	res, e := client.Do(req)
 	if e != nil {
+		_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -285,6 +291,9 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 	}
 	defer res.Body.Close()
 	raw, e := io.ReadAll(io.LimitReader(res.Body, retrievalMaxSearchAnswer+1))
+	if me := finishCall(citymap.UnifiedCallOutcome{HTTPStatus: res.StatusCode, Unknown: e != nil || len(raw) > retrievalMaxSearchAnswer}); me != nil {
+		return nil, me
+	}
 	if res.StatusCode != http.StatusOK {
 		return nil, &statusError{operation: "research", code: res.StatusCode, providerCode: safeProviderCode(raw), retryAfter: webRetryAfter(res.Header.Get("Retry-After"), time.Now())}
 	}
@@ -364,12 +373,18 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 		if res.StatusCode != http.StatusOK {
 			return "", errRetrievalUnavailable
 		}
+		if r.unifiedPolicy && !robots {
+			tag := strings.ToLower(res.Header.Get("X-Robots-Tag"))
+			if strings.Contains(tag, "noai") || strings.Contains(tag, "nosnippet") || strings.Contains(tag, "noindex") {
+				return "", errRetrievalPolicy
+			}
+		}
 		typ := strings.ToLower(res.Header.Get("Content-Type"))
 		if robots && !strings.Contains(typ, "text/plain") || !robots && !strings.Contains(typ, "text/html") && !strings.Contains(typ, "text/plain") {
 			return "", errRetrievalPolicy
 		}
 		b, e := io.ReadAll(io.LimitReader(res.Body, int64(limit+1)))
-		if e != nil || robots && len(b) > limit {
+		if e != nil || (robots || r.unifiedPolicy) && len(b) > limit {
 			return "", errRetrievalUnavailable
 		}
 		if len(b) > limit {
@@ -397,10 +412,19 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 		return text, nil
 	}
 	robots, e := get(u.Scheme+"://"+u.Host+"/robots.txt", 64<<10, true)
-	if e != nil || !robotsAllows(robots, u.EscapedPath()) {
+	// The unified flow must distinguish a genuine transport/source outage
+	// from an explicit policy refusal. Either way no source is fetched.
+	if r.unifiedPolicy && e != nil && !errors.Is(e, errRetrievalPolicy) {
+		return "", errRetrievalUnavailable
+	}
+	if e != nil || !robotsAllows(robots, u.EscapedPath()) || r.unifiedPolicy && unifiedRobotsContentDenied(robots) {
 		return "", errRetrievalPolicy
 	}
-	return get(u.String(), retrievalMaxPage, false)
+	limit := retrievalMaxPage
+	if r.unifiedPolicy {
+		limit = 1 << 20
+	} // Complete page only; never model the full page.
+	return get(u.String(), limit, false)
 }
 
 var (

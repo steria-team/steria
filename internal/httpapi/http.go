@@ -53,7 +53,11 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 			return
 		}
 		attribute(writer)
-		writeJSON(writer, http.StatusOK, describe(illustrator, purposes, house))
+		described := describe(illustrator, purposes, house)
+		if lookup.maps != nil {
+			described = lookup.maps.ProjectUnifiedLegacy(described)
+		}
+		writeJSON(writer, http.StatusOK, described)
 	})
 	mux.HandleFunc("GET /v1/suggest", func(writer http.ResponseWriter, request *http.Request) {
 		attribute(writer)
@@ -121,6 +125,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 
 	if len(maps) > 0 && maps[0] != nil {
 		addCityMap(mux, maps[0], illustrator, purposes, visitors)
+		addUnifiedResearch(mux, maps[0], index, purposes, visitors)
 	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")

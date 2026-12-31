@@ -13,8 +13,9 @@ type sharedFeedItem struct {
 	at time.Time
 }
 type sharedFeedCache struct {
-	revision uint64
-	items    []sharedFeedItem
+	revision        uint64
+	unifiedRevision uint64
+	items           []sharedFeedItem
 }
 
 // Only dynamically researched records are considered, never all map
@@ -22,42 +23,55 @@ type sharedFeedCache struct {
 // The old static feed is unchanged except a prefix of new saved cards.
 func (m *Map) additionalFeed(city string) []sharedFeedItem {
 	r := m.research
-	if r == nil {
+	if r == nil && m.unified == nil {
 		return nil
 	}
 	m.sharedFeedMu.Lock()
 	defer m.sharedFeedMu.Unlock()
-	r.mu.Lock()
-	revision := r.revision
-	if cached, ok := m.sharedFeeds[city]; ok && cached.revision == revision {
-		r.mu.Unlock()
+	unifiedRevision, unifiedCandidates := m.unifiedFeed(city)
+	revision := uint64(0)
+	if r != nil {
+		r.mu.Lock()
+		revision = r.revision
+	}
+	if cached, ok := m.sharedFeeds[city]; ok && cached.revision == revision && cached.unifiedRevision == unifiedRevision {
+		if r != nil {
+			r.mu.Unlock()
+		}
 		return cached.items
 	}
 	candidates := map[string]time.Time{}
-	for k, rec := range r.db.Records {
-		var id string
-		var ok bool
-		if id, ok = strings.CutPrefix(k, purposeKey(city, "")); ok {
-			if len(rec.Info) == 0 && len(rec.FactClaims) == 0 {
+	if r != nil {
+		for k, rec := range r.db.Records {
+			var id string
+			var ok bool
+			if id, ok = strings.CutPrefix(k, purposeKey(city, "")); ok {
+				if len(rec.Info) == 0 && len(rec.FactClaims) == 0 {
+					continue
+				}
+			} else if id, ok = strings.CutPrefix(k, photoKey(city, "")); ok {
+				if rec.Photo == nil || !validLicensedPhoto(rec.Photo) {
+					continue
+				}
+			} else if city == "msk" {
+				id, ok = strings.CutPrefix(k, key(city, ""))
+				if !ok || len(rec.Info) == 0 && len(rec.FactClaims) == 0 {
+					continue
+				}
+			} else {
 				continue
 			}
-		} else if id, ok = strings.CutPrefix(k, photoKey(city, "")); ok {
-			if rec.Photo == nil || !validLicensedPhoto(rec.Photo) {
-				continue
+			if rec.At.After(candidates[id]) {
+				candidates[id] = rec.At
 			}
-		} else if city == "msk" {
-			id, ok = strings.CutPrefix(k, key(city, ""))
-			if !ok || len(rec.Info) == 0 && len(rec.FactClaims) == 0 {
-				continue
-			}
-		} else {
-			continue
 		}
-		if rec.At.After(candidates[id]) {
-			candidates[id] = rec.At
+		r.mu.Unlock()
+	}
+	for id, at := range unifiedCandidates {
+		if at.After(candidates[id]) {
+			candidates[id] = at
 		}
 	}
-	r.mu.Unlock()
 	var output []sharedFeedItem
 	for id, at := range candidates {
 		f, ok := m.Feature(city, id)
@@ -93,6 +107,6 @@ func (m *Map) additionalFeed(city string) []sharedFeedItem {
 	if m.sharedFeeds == nil {
 		m.sharedFeeds = map[string]sharedFeedCache{}
 	}
-	m.sharedFeeds[city] = sharedFeedCache{revision, output}
+	m.sharedFeeds[city] = sharedFeedCache{revision: revision, unifiedRevision: unifiedRevision, items: output}
 	return output
 }

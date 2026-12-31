@@ -21,6 +21,7 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 	if !licensedCity(d.City) {
 		// HTTP describe can additionally attach SPB's shared legacy purpose cache.
 		h.BuildingFacts = houses.LegacyBuildingFacts(h)
+		h = m.ProjectUnifiedLegacy(h)
 		d.BuildingFacts = h.BuildingFacts
 		d.House = h
 		return d
@@ -172,6 +173,15 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 		claims[field] = append(claims[field], values...)
 	}
 	h.BuildingFacts = houses.BuildBuildingFacts(claims)
+	if m.unified != nil || m.unifiedFreeClaims != nil {
+		d.House = h
+		req, reason := m.photoIdentity(d)
+		identity := ""
+		if reason == "" {
+			identity = m.unifiedIdentity(d.City, d.ID, req)
+		}
+		h.BuildingFacts = m.unifiedProject(d.City, d.ID, identity, h.BuildingFacts)
+	}
 	d.BuildingFacts = h.BuildingFacts
 	d.House = h
 	return d
