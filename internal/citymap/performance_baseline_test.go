@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -175,8 +176,16 @@ func TestReadOnlyPerformanceBaseline(t *testing.T) {
 			}
 		}
 		fmt.Printf("SAMPLE %s bounds=%v zoom=17 count=%d meaningful=%d truncated=%v exact_id=%s legacy_id=%s\n", s.city, b, len(v.Features), known, v.Truncated, id, legacyID)
+		exactJSON, e := json.Marshal(v)
+		if e != nil {
+			t.Fatal(e)
+		}
+		fmt.Printf("VIEWPORT_JSON_SHA256 %s %x\n", s.city, sha256.Sum256(exactJSON))
 		measure(s.city, "viewport17", 30, func() any { return m.Features(s.city, b, 17) })
 		measure(s.city, "viewport14", 100, func() any { return m.Features(s.city, b, 14) })
+		if os.Getenv("PERF_VIEWPORT_ONLY") == "1" {
+			continue
+		}
 		if id != "" {
 			measure(s.city, "exact_detail", 100, func() any {
 				d, ok := m.Detail(s.city, id)
