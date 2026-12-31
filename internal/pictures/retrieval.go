@@ -360,7 +360,7 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 // host approval must include applicable terms and public-access authorization.
 func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, base *http.Client) (string, error) {
 	u, ok := safeRetrievalURL(target)
-	if !ok || restrictedDiscoveryHost(u.Hostname()) || !r.sourceHosts[strings.ToLower(u.Hostname())] {
+	if !ok || restrictedDiscoveryHost(u.Hostname()) || !r.sourceHosts[strings.ToLower(u.Hostname())] || r.unifiedPolicy && !unifiedSourcePathAllowed(u) {
 		return "", errRetrievalNotAllowed
 	}
 	client := *base
@@ -431,7 +431,11 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 	if r.unifiedPolicy && e != nil && !errors.Is(e, errRetrievalPolicy) {
 		return "", errRetrievalUnavailable
 	}
-	if e != nil || !robotsAllows(robots, u.EscapedPath()) || r.unifiedPolicy && unifiedRobotsContentDenied(robots) {
+	policy := robots
+	if r.unifiedPolicy {
+		policy = unifiedRobotsForHost(u.Hostname(), robots)
+	}
+	if e != nil || !robotsAllows(policy, u.EscapedPath()) || r.unifiedPolicy && unifiedRobotsContentDenied(robots) {
 		return "", errRetrievalPolicy
 	}
 	limit := retrievalMaxPage

@@ -384,7 +384,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				continue
 			}
 			u, ok := safeRetrievalURL(d.URL)
-			if !ok || !generalSnippetEligible(req, d.URL) {
+			if !ok || !generalSnippetEligible(req, d.URL) || !unifiedSourcePathAllowed(u) {
 				hostDiagnostic.Record("unsafe_url")
 				continue
 			}
@@ -427,12 +427,20 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				hostDiagnostic.Record("policy_denied")
 				continue
 			}
-			structured := unifiedMoscowRecordClaims(req, d.URL, page)
+			var structured map[string][]citymap.Fact
+			var windows []string
+			if strings.EqualFold(u.Hostname(), "um.mos.ru") {
+				// Catalogue-specific JSON-LD only; do not promote nearby cards,
+				// general prose or unqualified person links from this host.
+				structured = unifiedUMMoscowClaims(req, d.URL, page)
+			} else {
+				structured = unifiedMoscowRecordClaims(req, d.URL, page)
+				windows = unifiedPageWindows(req, page)
+			}
 			for field, facts := range structured {
 				out.Claims[field] = append(out.Claims[field], facts...)
 				diagnostics.StructuredClaims += len(facts)
 			}
-			windows := unifiedPageWindows(req, page)
 			if len(structured) == 0 && len(windows) == 0 {
 				diagnostics.NoExactEvidence++
 				hostDiagnostic.Record("no_exact_evidence")
@@ -549,7 +557,7 @@ func unifiedRobotsContentDenied(raw string) bool {
 func targetUnifiedQueries(req citymap.ResearchRequest, q []retrievalQuery, hosts map[string]bool) []retrievalQuery {
 	candidates := map[string][]string{
 		"spb":     {"www.gov.spb.ru", "ru.wikipedia.org", "en.wikipedia.org"},
-		"msk":     {"www.mos.ru", "mosculture.ru", "ru.wikipedia.org", "en.wikipedia.org"},
+		"msk":     {"www.mos.ru", "um.mos.ru", "mosculture.ru", "ru.wikipedia.org", "en.wikipedia.org"},
 		"samui":   {"en.wikipedia.org", "th.wikipedia.org"},
 		"bangkok": {"en.wikipedia.org", "th.wikipedia.org"},
 		"nyc":     {"www.nps.gov", "www.nyc.gov", "en.wikipedia.org"},
