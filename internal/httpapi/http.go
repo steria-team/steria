@@ -106,6 +106,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 	addMskPhotoExperiment(mux, illustrator, visitors, lookup.maps)
 	addMskPhotoExperimentV2(mux, illustrator, visitors, lookup.maps)
 	addMskSmartExperiment(mux, illustrator, visitors, lookup.maps)
+	addMskPhotoReview(mux, visitors, lookup.maps)
 	mux.HandleFunc("GET /v1/illustrations/stats", illustrationStats(illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/stats", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/mine", userIllustrations(lookup, illustrator, visitors))

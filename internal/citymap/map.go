@@ -114,6 +114,7 @@ type cityIndex struct {
 	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
 }
 type Map struct {
+	mskPhotoReview    *mskPhotoReview
 	unifiedConfigured bool
 	unified           *UnifiedResearch
 	unifiedFreeClaims UnifiedFreeClaims
@@ -238,6 +239,9 @@ func (idx *cityIndex) openSpool(dir string) error {
 	return nil
 }
 func (m *Map) Close() {
+	if m.mskPhotoReview != nil {
+		m.mskPhotoReview.close()
+	}
 	if m.unified != nil {
 		m.unified.close()
 	}
