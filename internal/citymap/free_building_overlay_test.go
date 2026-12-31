@@ -46,9 +46,9 @@ func assembleFreeSPB(t *testing.T, root, dir string) {
 	}
 }
 
-func assembleFreeMetroPacks(t *testing.T, root, dir string) {
+func assembleFreeMetroPacks(t *testing.T, root, dir string, cities ...string) {
 	t.Helper()
-	for _, city := range []string{"msk", "bangkok"} {
+	for _, city := range cities {
 		archivePath := filepath.Join(dir, city+".tar.gz")
 		archive, err := os.Create(archivePath)
 		if err != nil {
@@ -129,7 +129,7 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 			m.Close()
 		}
 	})
-	assembleFreeMetroPacks(t, root, dir)
+	assembleFreeMetroPacks(t, root, dir, "msk", "bangkok")
 	wg.Wait()
 	if err != nil {
 		t.Fatal(err)
