@@ -10,8 +10,10 @@ import (
 )
 
 func TestMskPhotoReviewPinnedQueueDecisions(t *testing.T) {
-	dir := assembleFreeSnapshots(t)
-	src := filepath.Join("..", "..", "map-data", "msk-wlm-photo-review-v1.json")
+	// All three journal opens need only the pinned Moscow pack.
+	root, dir := filepath.Join("..", "..", "map-data"), t.TempDir()
+	assembleFreeMetroPacks(t, root, dir, "msk")
+	src := filepath.Join(root, "msk-wlm-photo-review-v1.json")
 	raw, e := os.ReadFile(src)
 	if e != nil {
 		t.Fatal(e)

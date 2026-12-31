@@ -27,7 +27,7 @@ func (fake *fakeBiographer) Start(_ string, works []houses.House, _ bool) (*pict
 }
 
 func TestBiography(test *testing.T) {
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestBiography(test *testing.T) {
 }
 
 func TestBiographyWithOneWork(test *testing.T) {
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		test.Fatal(err)
 	}

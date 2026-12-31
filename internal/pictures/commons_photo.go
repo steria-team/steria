@@ -599,6 +599,16 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			}
 			fresh = append(fresh, p)
 		}
+		// Link discovery is separate from reuse rights. Screen exact subject
+		// and every coordinate before recording any public File page; do not
+		// inspect/download thumbnail, and never bypass media validation.
+		if explicit && req.PhotoReferenceSink != nil {
+			for _, p := range fresh[:min(12, len(fresh))] {
+				if ref := strictCommonsPhotoReference(req, p, identity); ref != nil {
+					req.PhotoReferenceSink(ref)
+				}
+			}
+		}
 		chosen, items := selectCommonsPhoto(req, fresh, identity, true, explicit)
 		baseIndex := len(decisions)
 		decisions = append(decisions, items...)
@@ -918,4 +928,29 @@ func sameCommonsFile(title, source, page string) bool {
 		actual = parts[len(parts)-2]
 	}
 	return canonical(actual) == filename
+}
+
+func strictCommonsPhotoReference(req citymap.ResearchRequest, p commonsPage, identity func(commonsPage) bool) *houses.PhotoReference {
+	if math.IsNaN(req.Lat) || math.IsNaN(req.Lon) || math.IsInf(req.Lat, 0) || math.IsInf(req.Lon, 0) || math.Abs(req.Lat) > 90 || math.Abs(req.Lon) > 180 {
+		return nil
+	}
+	if req.Scope != "building" || !req.PhotoOnly || !req.ExplicitPhoto || len(p.ImageInfo) != 1 || len(p.Coordinates) == 0 {
+		return nil
+	}
+	i := p.ImageInfo[0]
+	if i.MediaType != "BITMAP" || (i.MIME != "image/jpeg" && i.MIME != "image/png" && i.MIME != "image/webp" && i.MIME != "image/tiff") {
+		return nil
+	}
+	// Link-only still needs a legitimate exact file page, not a thumbnail,
+	// search result, guessed title or arbitrary external provider URL.
+	ref := houses.NewCommonsReference(p.Title, i.DescriptionURL, "strict_commons_identity_coordinates", "")
+	if ref == nil || !identity(p) {
+		return nil
+	}
+	for _, point := range p.Coordinates {
+		if math.IsNaN(point.Lat) || math.IsNaN(point.Lon) || math.IsInf(point.Lat, 0) || math.IsInf(point.Lon, 0) || math.Abs(point.Lat) > 90 || math.Abs(point.Lon) > 180 || distanceMeters(req.Lat, req.Lon, point.Lat, point.Lon) > 40 {
+			return nil
+		}
+	}
+	return ref
 }

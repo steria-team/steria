@@ -107,6 +107,24 @@ func (service *Service) provider(name string) (Provider, bool) {
 
 // Start returns the page of the provider to send the visitor to. The challenge
 // is the SHA-256 of the verifier in unpadded base64url.
+// OwnerProviderNames exposes only the already configured Yandex owner path.
+// Do not invent a new account or change the signing key.
+func (service *Service) OwnerProviderNames() []string {
+	if service.owner == "" {
+		return []string{}
+	}
+	if _, ok := service.provider("yandex"); !ok {
+		return []string{}
+	}
+	return []string{"yandex"}
+}
+func (service *Service) StartOwnerOnly(name, challenge string) (string, error) {
+	if name != "yandex" || len(service.OwnerProviderNames()) != 1 {
+		return "", ErrInvalid
+	}
+	return service.Start(name, challenge)
+}
+
 func (service *Service) Start(name, challenge string) (string, error) {
 	provider, ok := service.provider(name)
 	sum, err := base64.RawURLEncoding.DecodeString(challenge)
@@ -120,9 +138,18 @@ func (service *Service) Start(name, challenge string) (string, error) {
 // Finish handles the return from the provider. It always gives an address in
 // the app, with an error for the log if the visitor is not signed in.
 func (service *Service) Finish(ctx context.Context, query url.Values) (string, error) {
+	return service.finish(ctx, query, false)
+}
+func (service *Service) FinishOwnerOnly(ctx context.Context, query url.Values) (string, error) {
+	return service.finish(ctx, query, true)
+}
+func (service *Service) finish(ctx context.Context, query url.Values, onlyOwner bool) (string, error) {
 	started, err := service.verify(forState, query.Get("state"))
 	if err != nil {
 		return service.back("signin_error", "expired"), fmt.Errorf("state: %w", err)
+	}
+	if onlyOwner && (started.Provider != "yandex" || len(service.OwnerProviderNames()) != 1) {
+		return service.back("signin_error", "owner_required"), ErrInvalid
 	}
 	code := query.Get("code")
 	if code == "" {
@@ -143,6 +170,9 @@ func (service *Service) Finish(ctx context.Context, query url.Values) (string, e
 	if login != "" {
 		ticket.Login = service.login(provider.Name, login)
 	}
+	if onlyOwner && !service.ownerLogin(ticket.Login) {
+		return service.back("signin_error", "owner_required"), ErrInvalid
+	}
 	return service.back("signin", service.sign(forTicket, ticket, ticketLife)), nil
 }
 
@@ -156,9 +186,18 @@ func (service *Service) back(key, value string) string {
 
 // Exchange turns a ticket into a session.
 func (service *Service) Exchange(ticket, verifier string) (string, error) {
+	return service.exchange(ticket, verifier, false)
+}
+func (service *Service) ExchangeOwnerOnly(ticket, verifier string) (string, error) {
+	return service.exchange(ticket, verifier, true)
+}
+func (service *Service) exchange(ticket, verifier string, onlyOwner bool) (string, error) {
 	granted, err := service.verify(forTicket, ticket)
 	if err != nil {
 		return "", err
+	}
+	if onlyOwner && !service.ownerLogin(granted.Login) {
+		return "", ErrInvalid
 	}
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
@@ -178,7 +217,10 @@ func (service *Service) User(session string) (string, bool) {
 // at once, also for those who have already signed in.
 func (service *Service) Owner(session string) bool {
 	known, err := service.verify(forSession, session)
-	return err == nil && service.owner != "" && known.Login == service.login("yandex", service.owner)
+	return err == nil && known.User != "" && service.ownerLogin(known.Login)
+}
+func (service *Service) ownerLogin(login string) bool {
+	return service.owner != "" && subtle.ConstantTimeCompare([]byte(login), []byte(service.login("yandex", service.owner))) == 1
 }
 
 func (service *Service) login(provider, login string) string {

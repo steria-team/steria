@@ -117,7 +117,7 @@ func run(ctx context.Context) error {
 	// if the paid provider or durable journal is disabled.
 	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
-		if g, e := aiauto.Open(dir, os.Getenv("AUTO_AI_ENABLED") == "true", os.Getenv("AUTO_AI_INITIAL_ENABLED") == "true"); e == nil {
+		if g, e := aiauto.Open(dir, os.Getenv("OWNER_ONLY_ENABLED") == "true" && os.Getenv("AUTO_AI_ENABLED") == "true", os.Getenv("AUTO_AI_INITIAL_ENABLED") == "true"); e == nil {
 			maps.SetAutoAIGuard(g)
 			if drawings != nil {
 				drawings.SetAutoAIGuard(g)

@@ -103,10 +103,11 @@ type ResearchRequest struct {
 	Scope                   string
 	AnchorID                string
 	Accuracy                string
-	PhotoSourceURL          string `json:",omitempty"`
-	PhotoSnapshot           string `json:",omitempty"`
-	PhotoFootprintsSHA256   string `json:",omitempty"`
-	PhotoCandidateTitle     string `json:"-"` // discovery only, never a cached identity change
+	PhotoSourceURL          string                       `json:",omitempty"`
+	PhotoSnapshot           string                       `json:",omitempty"`
+	PhotoFootprintsSHA256   string                       `json:",omitempty"`
+	PhotoCandidateTitle     string                       `json:"-"` // discovery only, never a cached identity change
+	PhotoReferenceSink      func(*houses.PhotoReference) `json:"-"` // internal explicit free metadata-only candidate
 
 	AllowYandexPhotoDiscovery bool            `json:"-"` // owner explicit reserved attempt only
 	YandexPhotoReserved       bool            `json:"-"`
@@ -141,42 +142,44 @@ type ResearchResult struct {
 	Photo                  *LicensedPhoto
 	PhotoAttempted         bool
 	PhotoFailure           PhotoFailure
+	PhotoReference         *houses.PhotoReference
 }
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
 type record struct {
-	AutoPhotoAttempt      bool              `json:"auto_photo_attempt,omitempty"`
-	Status                string            `json:"status"`
-	Stage                 string            `json:"stage,omitempty"`
-	PhotoIdentity         string            `json:"photo_identity,omitempty"`
-	Photo                 *LicensedPhoto    `json:"photo,omitempty"`
-	PhotoCheckedAt        time.Time         `json:"photo_checked_at,omitzero"`
-	PhotoFailureCode      string            `json:"photo_failure_code,omitempty"`
-	PhotoFailureStatus    int               `json:"photo_failure_status,omitempty"`
-	PhotoFailureAt        time.Time         `json:"photo_failure_at,omitzero"`
-	PhotoFailureAPICode   string            `json:"photo_failure_api_code,omitempty"`
-	PhotoFailureOperation string            `json:"photo_failure_operation,omitempty"`
-	PhotoFailureDetail    string            `json:"photo_failure_detail,omitempty"`
-	PhotoFailureRetryAt   time.Time         `json:"photo_failure_retry_at,omitzero"`
-	PhotoAttemptOrigin    string            `json:"photo_attempt_origin,omitempty"`
-	PhotoAttemptCount     int               `json:"photo_attempt_count,omitempty"`
-	FreePhotoCompleted    bool              `json:"free_photo_completed,omitempty"`
-	PhotoOnly             bool              `json:"photo_only,omitempty"`
-	Refresh               bool              `json:"refresh,omitempty"`
-	AlgorithmVersion      int               `json:"research_algorithm_version,omitempty"`
-	FactClaims            map[string][]Fact `json:"fact_claims,omitempty"`
-	Info                  map[string]Fact   `json:"info,omitempty"`
-	At                    time.Time         `json:"at"`
-	Reason                string            `json:"reason,omitempty"`
-	AnchorVersion         int               `json:"anchor_version,omitempty"`
-	AnchorID              string            `json:"anchor_id,omitempty"`
-	ManagedAttempted      bool              `json:"managed_attempted,omitempty"`
-	ResearchAccuracy      string            `json:"research_accuracy,omitempty"`
-	ResearchAlgorithm     string            `json:"research_algorithm,omitempty"`
-	TraceRunID            string            `json:"trace_run_id,omitempty"`
-	TraceCommitted        bool              `json:"trace_committed,omitempty"`
-	TraceFinishedAt       time.Time         `json:"trace_finished_at,omitzero"`
-	TraceErrorStage       string            `json:"trace_error_stage,omitempty"`
+	AutoPhotoAttempt      bool                   `json:"auto_photo_attempt,omitempty"`
+	Status                string                 `json:"status"`
+	Stage                 string                 `json:"stage,omitempty"`
+	PhotoIdentity         string                 `json:"photo_identity,omitempty"`
+	Photo                 *LicensedPhoto         `json:"photo,omitempty"`
+	PhotoCheckedAt        time.Time              `json:"photo_checked_at,omitzero"`
+	PhotoFailureCode      string                 `json:"photo_failure_code,omitempty"`
+	PhotoFailureStatus    int                    `json:"photo_failure_status,omitempty"`
+	PhotoFailureAt        time.Time              `json:"photo_failure_at,omitzero"`
+	PhotoFailureAPICode   string                 `json:"photo_failure_api_code,omitempty"`
+	PhotoFailureOperation string                 `json:"photo_failure_operation,omitempty"`
+	PhotoFailureDetail    string                 `json:"photo_failure_detail,omitempty"`
+	PhotoFailureRetryAt   time.Time              `json:"photo_failure_retry_at,omitzero"`
+	PhotoAttemptOrigin    string                 `json:"photo_attempt_origin,omitempty"`
+	PhotoAttemptCount     int                    `json:"photo_attempt_count,omitempty"`
+	FreePhotoCompleted    bool                   `json:"free_photo_completed,omitempty"`
+	PhotoOnly             bool                   `json:"photo_only,omitempty"`
+	Refresh               bool                   `json:"refresh,omitempty"`
+	AlgorithmVersion      int                    `json:"research_algorithm_version,omitempty"`
+	FactClaims            map[string][]Fact      `json:"fact_claims,omitempty"`
+	Info                  map[string]Fact        `json:"info,omitempty"`
+	At                    time.Time              `json:"at"`
+	Reason                string                 `json:"reason,omitempty"`
+	AnchorVersion         int                    `json:"anchor_version,omitempty"`
+	AnchorID              string                 `json:"anchor_id,omitempty"`
+	ManagedAttempted      bool                   `json:"managed_attempted,omitempty"`
+	ResearchAccuracy      string                 `json:"research_accuracy,omitempty"`
+	ResearchAlgorithm     string                 `json:"research_algorithm,omitempty"`
+	TraceRunID            string                 `json:"trace_run_id,omitempty"`
+	TraceCommitted        bool                   `json:"trace_committed,omitempty"`
+	TraceFinishedAt       time.Time              `json:"trace_finished_at,omitzero"`
+	TraceErrorStage       string                 `json:"trace_error_stage,omitempty"`
+	PhotoReference        *houses.PhotoReference `json:"photo_reference,omitempty"`
 
 	YandexPhotoAttempted bool `json:"yandex_photo_attempted,omitempty"`
 }

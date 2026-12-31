@@ -12,7 +12,7 @@ import (
 )
 
 func TestLakhtaStudioProfile(t *testing.T) {
-	index, err := houses.Load()
+	index, err := loadHouses()
 	if err != nil {
 		t.Fatal(err)
 	}

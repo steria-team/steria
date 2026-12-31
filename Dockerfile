@@ -1,11 +1,18 @@
-FROM golang:1.26-alpine AS build
+FROM golang:1.26-alpine AS base
+
+FROM base AS build
 WORKDIR /src
-COPY go.mod go.sum main.go ./
+COPY go.mod go.sum ./
+RUN go mod download
+COPY main.go ./
 COPY internal ./internal
 # The build time is what GET /v1/version reports as the last update.
 RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X github.com/steria-team/steria/internal/httpapi.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     -o /steria .
+
+# Verify and unpack the snapshots independently of the Go sources.
+FROM base AS maps
 RUN mkdir /pictures
 COPY map-data /map-data
 RUN set -e; if ls /map-data/spb.geojson.gz.part* >/dev/null 2>&1; then \
@@ -24,12 +31,12 @@ RUN set -e; cd /map-data; for city in msk bangkok nyc; do \
 
 FROM scratch
 # Needed to load photos over HTTPS.
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=build /steria /steria
+COPY --from=base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 # Mount a volume here to keep the drawings of houses between releases.
-COPY --from=build --chown=65532:65532 /pictures /pictures
+COPY --from=maps --chown=65532:65532 /pictures /pictures
 # Prepared OSM snapshots are read-only and distinct from the persistent volume.
-COPY --from=build /map-data /map-data
+COPY --from=maps /map-data /map-data
+COPY --from=build /steria /steria
 ENV GOMEMLIMIT=300MiB
 ENV MAP_DATA_CACHE_DIR=/pictures/catalog
 ENV MAP_RESEARCH_DIR=/pictures/catalog

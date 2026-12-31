@@ -451,6 +451,10 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex, ownerE
 	}
 	pending := record{Status: "researching", Stage: "photos", PhotoOnly: true, At: now, PhotoIdentity: fingerprint, AutoPhotoAttempt: automatic, YandexPhotoAttempted: req.YandexPhotoReserved}
 	copyPhotoDiagnostics(&pending, historical)
+	if !stale && prior.PhotoIdentity == fingerprint && prior.PhotoReference.ValidDiscovery() {
+		pending.PhotoReference = prior.PhotoReference
+	}
+
 	origin := "manual"
 	if automatic {
 		origin = "automatic"
@@ -529,6 +533,12 @@ func (r *Research) runExplicitPhoto(k string, req ResearchRequest, automatic boo
 	copyPhotoDiagnostics(&rec, prior)
 	rec.FreePhotoCompleted = res.PhotoAttempted && err == nil && res.PhotoFailure.Code == "" &&
 		!req.AllowYandexPhotoDiscovery && !req.YandexPhotoReserved
+	if prior.PhotoIdentity == rec.PhotoIdentity && prior.PhotoReference.ValidDiscovery() {
+		rec.PhotoReference = prior.PhotoReference
+	}
+	if res.PhotoReference.ValidDiscovery() {
+		rec.PhotoReference = res.PhotoReference
+	}
 
 	if err != nil {
 		rec.Status = "failed"

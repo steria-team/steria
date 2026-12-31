@@ -1,0 +1,36 @@
+name: Restore map snapshots
+description: Complete a sparse checkout using the committed snapshot parts
+runs:
+  using: composite
+  steps:
+    - id: parts
+      shell: bash
+      run: |
+        digest=$(git ls-files --stage -- 'map-data/*.part*' | git hash-object --stdin)
+        echo "key=map-parts-v1-$digest" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/map-parts
+        key: ${{ steps.parts.outputs.key }}
+    - shell: bash
+      run: |
+        # Seed Git's object store, never copy cached bytes into the worktree.
+        # Git checks out the blobs named by HEAD and fetches any missing ones,
+        # even if a cache entry was incomplete or contained the wrong data.
+        if [[ -d "$RUNNER_TEMP/map-parts" ]]; then
+          find "$RUNNER_TEMP/map-parts" -type f -name '*.part*' \
+            -exec git -c core.compression=0 hash-object -w --no-filters {} + >/dev/null
+        fi
+        git sparse-checkout disable
+    # A single writer per run, before running any project code.
+    - if: github.job == 'image' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/map-parts"
+        cp map-data/*.part* "$RUNNER_TEMP/map-parts/"
+    - if: github.job == 'image' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/map-parts
+        key: ${{ steps.parts.outputs.key }}
