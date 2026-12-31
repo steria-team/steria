@@ -118,7 +118,7 @@ func aiExpenseWorkflow(ctx context.Context) string {
 
 func validAIExpenseWorkflow(s string) bool {
 	switch s {
-	case "drawing_classic", "drawing_beta", "drawing_approximate", "drawing_night_approximate", "drawing_night_geometry", "purpose", "biography", "city_purpose", "city_research", "managed_research", "moscow_pilot", "msk_photo_experiment", "photo_discovery", "unified_research", "unspecified":
+	case "drawing_classic", "drawing_beta", "drawing_approximate", "drawing_night_approximate", "drawing_night_geometry", "purpose", "biography", "city_purpose", "city_research", "managed_research", "moscow_pilot", "msk_photo_experiment", "msk_photo_experiment_v2", "photo_discovery", "unified_research", "unspecified":
 		return true
 	}
 	return false

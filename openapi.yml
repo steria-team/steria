@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.4
+  version: 0.25.5
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1627,6 +1627,44 @@ paths:
         '429': {description: Новые платные запросы приостановлены}
         '503': {description: Эксперимент выключен или журнал недоступен}
 
+  /v1/admin/msk-photo-experiment-v2:
+    get:
+      summary: Закрытый эксперимент поиска источников фото (только владелец)
+      description: Без платных запросов. Первый эксперимент должен быть полностью завершён. Независимый резерв 4 ₽. Кандидаты ещё не проверены; не использовать для показа фотографий или генерации.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Доступность, разрешённые ID, резерв и попытки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MskPhotoExperimentV2Status'
+        '403': {description: Требуется сессия владельца}
+        '503': {description: Журнал недоступен}
+  /v1/admin/msk-photo-experiment-v2/{id}/{variant}:
+    post:
+      summary: Один явный поиск по одному из четырёх ID неудачных результатов первой выборки
+      description: Точное адресное выражение в кавычках, вариант 2, только четыре утверждённых адреса. Тело и параметры запроса запрещены. Повтор, неизвестный результат и превышение пожизненного лимита блокируются.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-search]}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: variant, in: path, required: true, schema: {type: integer, enum: [2]}}
+      responses:
+        '200':
+          description: Результат зарезервированной попытки; кандидаты не проверены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MskPhotoExperimentV2Status'
+        '400': {description: Неверные параметры}
+        '403': {description: Требуется владелец и фиксированный ID}
+        '409': {description: Дубликат, неизвестный исход или исчерпан лимит}
+        '428': {description: Требуется явное действие}
+        '429': {description: Новые платные запросы приостановлены}
+        '503': {description: Эксперимент выключен или журнал недоступен}
+
   /v1/illustrations/stats:
     get:
       summary: Узнать, сколько зданий нарисовано
@@ -1907,6 +1945,51 @@ components:
                   properties:
                     commons_title: {type: string}
                     source_page: {type: string}
+    MskPhotoExperimentV2Status:
+      type: object
+      required: [version, enabled, reserved_milli_rub, max_milli_rub, attempts]
+      properties:
+        version: {type: integer, enum: [2]}
+        enabled: {type: boolean}
+        allowed_ids:
+          type: array
+          maxItems: 4
+          items: {type: string}
+        max_variant: {type: integer, enum: [2]}
+        reserved_milli_rub: {type: integer, minimum: 0, maximum: 4000}
+        max_milli_rub: {type: integer, enum: [4000]}
+        attempts:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [id, variant, at, state]
+            properties:
+              id: {type: string}
+              variant: {type: integer, enum: [2]}
+              at: {type: string, format: date-time}
+              state: {type: string, enum: [reserved, complete_unverified, unknown]}
+              unverified_candidates:
+                type: array
+                maxItems: 20
+                items:
+                  type: object
+                  properties:
+                    commons_title: {type: string}
+                    source_page: {type: string}
+              diagnostics:
+                type: object
+                description: Только агрегированные счётчики завершённой выдачи; непроверенные ссылки не являются найденными фото.
+                required: [returned_hits, inspected_hits, retained_candidates, duplicate_candidates, filtered_unsafe, filtered_host, filtered_identity_hint, truncated_hits]
+                properties:
+                  returned_hits: {type: integer, minimum: 0}
+                  inspected_hits: {type: integer, minimum: 0, maximum: 20}
+                  retained_candidates: {type: integer, minimum: 0, maximum: 20}
+                  duplicate_candidates: {type: integer, minimum: 0, maximum: 20}
+                  filtered_unsafe: {type: integer, minimum: 0, maximum: 20}
+                  filtered_host: {type: integer, minimum: 0, maximum: 20}
+                  filtered_identity_hint: {type: integer, minimum: 0, maximum: 20}
+                  truncated_hits: {type: integer, minimum: 0}
     AIExpenseSummary:
       type: object
       required: [day, currency, coverage_started_at, historical_complete, call_count, reserved_milli_rub, estimated_milli_rub, actual_milli_rub, unknown_exposure_milli_rub, unpriced_call_count, by_operation, calls, next_offset]
