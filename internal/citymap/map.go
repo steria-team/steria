@@ -114,20 +114,22 @@ type cityIndex struct {
 	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
 }
 type Map struct {
-	mskPhotoReview    *mskPhotoReview
-	unifiedConfigured bool
-	unified           *UnifiedResearch
-	unifiedFreeClaims UnifiedFreeClaims
-	unifiedPaidReady  func() bool
-	sharedFeedMu      sync.Mutex
-	sharedFeeds       map[string]sharedFeedCache
-	cities            []City
-	indexes           map[string]*cityIndex
-	research          *Research
-	samuiSearch       *searchIndex
-	samuiHouses       map[string]string
-	osm               *osmEnrichment
-	metro             map[string]*diskCity
+	ownerLocalPhotos         *ownerLocalPhotoStore
+	ownerLocalPhotoAdmission sync.Mutex
+	mskPhotoReview           *mskPhotoReview
+	unifiedConfigured        bool
+	unified                  *UnifiedResearch
+	unifiedFreeClaims        UnifiedFreeClaims
+	unifiedPaidReady         func() bool
+	sharedFeedMu             sync.Mutex
+	sharedFeeds              map[string]sharedFeedCache
+	cities                   []City
+	indexes                  map[string]*cityIndex
+	research                 *Research
+	samuiSearch              *searchIndex
+	samuiHouses              map[string]string
+	osm                      *osmEnrichment
+	metro                    map[string]*diskCity
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -239,6 +241,9 @@ func (idx *cityIndex) openSpool(dir string) error {
 	return nil
 }
 func (m *Map) Close() {
+	if m.ownerLocalPhotos != nil {
+		m.ownerLocalPhotos.close()
+	}
 	if m.mskPhotoReview != nil {
 		m.mskPhotoReview.close()
 	}

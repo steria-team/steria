@@ -6,6 +6,8 @@ import (
 	"os"
 	"sort"
 	"time"
+
+	"github.com/steria-team/steria/internal/houses"
 )
 
 // One fixed, owner-approved experiment. Never move this deadline from env or
@@ -344,6 +346,10 @@ func (m *Map) StartNightPhoto(city, id, user string, owner bool) (Detail, int, e
 	return m.startNightPhoto(city, id, user, owner, "")
 }
 func (m *Map) startNightPhoto(city, id, user string, owner bool, batchID string) (Detail, int, error) {
+	if m.ownerLocalPhotos != nil && city == "msk" {
+		m.ownerLocalPhotoAdmission.Lock()
+		defer m.ownerLocalPhotoAdmission.Unlock()
+	}
 	d, ok := m.Detail(city, id)
 	if !ok {
 		return d, 404, nil
@@ -353,6 +359,9 @@ func (m *Map) startNightPhoto(city, id, user string, owner bool, batchID string)
 	}
 	if !owner {
 		return d, 403, nil
+	}
+	if h, ok := d.House.(houses.House); ok && h.Photo != nil && h.Photo.LocalContentID != "" {
+		return d, 200, nil
 	}
 	r := m.research
 	if r == nil || city != "msk" || !moscowPhotoPilotEnabled() {

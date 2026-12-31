@@ -434,7 +434,7 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		if !ok {
 			return Detail{}, false
 		}
-		return m.canonicalDetail(m.attachPurpose(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, d.manifest.Snapshot))))), true
+		return m.canonicalDetail(m.attachPurpose(m.attachOwnerLocalPhoto(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, d.manifest.Snapshot)))))), true
 	}
 	if MetroCity(city) {
 		return Detail{}, false
@@ -1343,6 +1343,11 @@ func (m *Map) HouseByID(id string) (houses.House, bool) {
 	if !ok {
 		if pinned, exists := mskDatedPhotoFeatureByHouseID(id); exists {
 			city, feature, ok = "msk", pinned, true
+		}
+	}
+	if !ok {
+		if local, exists := m.ownerLocalFeatureByHouseID(id); exists {
+			city, feature, ok = "msk", local, true
 		}
 	}
 	if !ok {

@@ -30,6 +30,7 @@ type Photo struct {
 	// ID names the photo in the API of this server.
 	ID string `json:"-"`
 	// Source is a copy about 960 pixels wide on the servers of Wikimedia.
+	LocalContentID            string `json:"-"` // trusted published local content; never an external URL
 	Source                    string `json:"-"`
 	URL                       string `json:"url"`
 	Page                      string `json:"page"`
@@ -54,7 +55,7 @@ const PhotoDisplayOnly = "display_only"
 // even if the persisted usage flag is missing. Historical embedded SPB
 // rows have no CheckedAt/usage and are preserved pending separate migration.
 func (p *Photo) DisplayOnly() bool {
-	return p != nil && (p.Usage == PhotoDisplayOnly || p.GenerationEligible != nil && !*p.GenerationEligible ||
+	return p != nil && (p.LocalContentID != "" || p.Usage == PhotoDisplayOnly || p.GenerationEligible != nil && !*p.GenerationEligible ||
 		p.CheckedAt != "" && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(p.License)), "CC BY-SA"))
 }
 

@@ -260,6 +260,10 @@ func (m *Map) StartAutomaticPhoto(city, id, user string) (Detail, int, error) {
 	return m.startPhoto(city, id, user, false, true, false)
 }
 func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (Detail, int, error) {
+	if m.ownerLocalPhotos != nil && city == "msk" {
+		m.ownerLocalPhotoAdmission.Lock()
+		defer m.ownerLocalPhotoAdmission.Unlock()
+	}
 	d, ok := m.Detail(city, id)
 	if !ok {
 		return d, 404, nil
