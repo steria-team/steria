@@ -226,3 +226,89 @@ func TestCardEntryInterruptedFreeUnknownAndNoAutoReplay(t *testing.T) {
 	m.unified.cancel()
 	close(release)
 }
+
+func TestCardEntryPauseResumeInvalidatesPendingFreeAndFactImageContinuation(t *testing.T) {
+	dir := t.TempDir()
+	m := unifiedMap(t, 2)
+	defer m.Close()
+	g, e := aiauto.Open(dir, true, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	m.SetAutoAIGuard(g)
+	freeStarted, freeRelease := make(chan struct{}), make(chan struct{})
+	paidStarted, paidRelease := make(chan struct{}), make(chan struct{})
+	var free, physical, after atomic.Int32
+	m.SetUnifiedFreeProvider(func(context.Context, ResearchRequest, func(string)) (ResearchResult, error) {
+		free.Add(1)
+		close(freeStarted)
+		<-freeRelease
+		return ResearchResult{}, nil
+	})
+	if e = m.EnableUnifiedResearch(dir, 5, 100, 600000, true, func(ctx context.Context, r ResearchRequest, stage func(string)) (ResearchResult, error) {
+		finish, e := ReserveUnifiedProviderCall(ctx, "direct_web", 488)
+		if e != nil {
+			return ResearchResult{}, e
+		}
+		physical.Add(1)
+		close(paidStarted)
+		<-paidRelease
+		if e = finish(UnifiedCallOutcome{HTTPStatus: 200}); e != nil {
+			return ResearchResult{}, e
+		}
+		if _, e = ReserveUnifiedProviderCall(ctx, "direct_web", 488); e == nil {
+			t.Error("next paid dispatch admitted after pause/resume")
+		}
+		return ResearchResult{Claims: map[string][]Fact{"years": {uf("1920", "https://public.example/a")}}}, nil
+	}); e != nil {
+		t.Fatal(e)
+	}
+	callback := func() { after.Add(1) }
+	// First explicit owner open was enabled, the free worker has not yet
+	// completed. A second tab may observe it but cannot enqueue another.
+	if _, code, e := m.UnifiedEntry("samui", unifiedOne, "owner", true, nil, nil, callback); e != nil || code != 202 {
+		t.Fatal(code, e)
+	}
+	<-freeStarted
+	if _, code, e := m.UnifiedEntry("samui", unifiedOne, "owner", true, nil, nil, callback); e != nil || code != 202 {
+		t.Fatal(code, e)
+	}
+	if _, e = g.Configure(false, false); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = g.Configure(true, false); e != nil {
+		t.Fatal(e)
+	}
+	close(freeRelease)
+	m.unified.workers.Wait()
+	if free.Load() != 1 || physical.Load() != 0 || after.Load() != 0 {
+		t.Fatal("free continuation resurrected", free.Load(), physical.Load(), after.Load())
+	}
+	if s, e := g.Status(); e != nil || s.ReservedMilliRub != 0 {
+		t.Fatal("settings reserved", s, e)
+	}
+	// Only a fresh genuine owner open after resume can start facts.
+	if _, code, e := m.UnifiedEntry("samui", unifiedOne, "owner", true, nil, nil, callback); e != nil || code != 202 {
+		t.Fatal(code, e)
+	}
+	<-paidStarted
+	if _, code, e := m.UnifiedEntry("samui", unifiedOne, "owner", true, nil, nil, callback); e != nil || code != 202 {
+		t.Fatal(code, e)
+	}
+	// Existing admitted HTTP outcome may settle, but no further physical
+	// provider send or image callback may survive an intervening pause/resume.
+	if _, e = g.Configure(false, false); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = g.Configure(true, false); e != nil {
+		t.Fatal(e)
+	}
+	close(paidRelease)
+	m.unified.workers.Wait()
+	if physical.Load() != 1 || after.Load() != 0 {
+		t.Fatal("paid/image continuation after invalidation", physical.Load(), after.Load())
+	}
+	if s, e := g.Status(); e != nil || s.ReservedMilliRub != 3000 || s.FactsCount != 1 || s.ImageCount != 0 {
+		t.Fatal(s, e)
+	}
+}

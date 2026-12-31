@@ -33,11 +33,11 @@ func (f *cardImageMock) AutomaticApproximateStatus(h houses.House) string {
 	}
 	return "ineligible"
 }
-func (f *cardImageMock) StartAutomaticApproximate(h houses.House, user string) (pictures.Picture, error) {
+func (f *cardImageMock) StartAutomaticApproximate(h houses.House, user string, intent uint64) (pictures.Picture, error) {
 	if !h.AutoApproximateEligible || user == "" {
 		return pictures.Picture{Status: pictures.Unknown}, nil
 	}
-	if e := f.g.Reserve(h.CityID, h.FeatureID, "image", aiauto.JobMilliRub); e != nil {
+	if e := f.g.ReserveIntent(h.CityID, h.FeatureID, "image", aiauto.JobMilliRub, intent); e != nil {
 		return pictures.Picture{Status: pictures.Unknown}, nil
 	}
 	if !f.g.CanDispatch(h.CityID, h.FeatureID, "image") {
@@ -49,6 +49,15 @@ func (f *cardImageMock) StartAutomaticApproximate(h houses.House, user string) (
 	return pictures.Picture{Status: pictures.Ready}, nil
 }
 func TestCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t *testing.T) {
+	testCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t, false)
+}
+
+func TestActivatedPrivateCardEntryDefaultOnlyDeliberateOpen(t *testing.T) {
+	t.Setenv("OWNER_ONLY_EMERGENCY_OFF", "")
+	testCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t, true)
+}
+
+func testCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t *testing.T, private bool) {
 	dir := t.TempDir()
 	raw := `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-1","geometry":{"type":"Polygon","coordinates":[[[100,9.5],[100.001,9.5],[100.001,9.501],[100,9.501],[100,9.5]]]},"properties":{"name":"Exact Pavilion","address":"22 Shore Road","source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/way/1"}}]}`
 	if e := os.WriteFile(filepath.Join(dir, "samui.geojson"), []byte(raw), 0600); e != nil {
@@ -59,7 +68,7 @@ func TestCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer m.Close()
-	g, e := aiauto.Open(dir, true)
+	g, e := aiauto.Open(dir, true, private)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -99,6 +108,9 @@ func TestCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t *testing.T) {
 	owner, visitor := visitorSession(t, v, "owner"), visitorSession(t, v, "visitor")
 	fake := &cardImageMock{g: g}
 	app := New(nil, fake, nil, nil, "", v, m)
+	if private {
+		app = NewOwnerOnlyDefault(nil, fake, nil, nil, "", v, m)
+	}
 	do := func(method, path, token, intent, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		if token != "" {
@@ -118,16 +130,40 @@ func TestCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t *testing.T) {
 	if w := do("GET", budget, visitor, "", ""); w.Code != 403 {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := do("POST", budget+"/settings", owner, "explicit-setting", `{"enabled":true,"confirm":true}`); w.Code != 200 {
-		t.Fatal(w.Code, w.Body)
+	if private {
+		// The shipped initial preference and read-only status cause neither
+		// reservation nor any mocked provider or free lookup.
+		w := do("GET", budget, owner, "", "")
+		var state aiauto.State
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &state) != nil || !state.Configured || !state.Enabled || !state.OwnerEnabled || state.ReservedMilliRub != 0 || free.Load() != 0 || paid.Load() != 0 || photo.Load() != 0 || fake.calls.Load() != 0 {
+			t.Fatal(w.Code, w.Body)
+		}
+		if w = do("POST", entry, visitor, "card-open", ""); w.Code != 403 {
+			t.Fatal(w.Code, w.Body)
+		}
+		if w = do("POST", entry, "", "card-open", ""); w.Code != 401 {
+			t.Fatal(w.Code, w.Body)
+		}
+		if w = do("POST", budget+"/settings", owner, "explicit-setting", `{"enabled":false,"confirm":true}`); w.Code != 200 {
+			t.Fatal(w.Code, w.Body)
+		}
+	} else {
+		if w := do("POST", budget+"/settings", owner, "explicit-setting", `{"enabled":true,"confirm":true}`); w.Code != 200 {
+			t.Fatal(w.Code, w.Body)
+		}
 	}
+
 	if w := do("GET", get, owner, "", ""); w.Code != 200 || free.Load() != 0 || paid.Load() != 0 || photo.Load() != 0 || fake.calls.Load() != 0 {
 		t.Fatal(w.Code, w.Body)
 	}
 	if w := do("POST", entry, owner, "", ""); w.Code != 428 {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := do("POST", entry, visitor, "card-open", ""); w.Code != 202 {
+	caller := visitor
+	if private {
+		caller = owner
+	}
+	if w := do("POST", entry, caller, "card-open", ""); w.Code != 202 {
 		t.Fatal(w.Code, w.Body)
 	}
 	wait := func(f func(citymap.UnifiedDetail) bool) {
@@ -144,7 +180,25 @@ func TestCardEntryHTTPGenuineIntentAndCombinedOwnerOnly(t *testing.T) {
 	}
 	wait(func(d citymap.UnifiedDetail) bool { return d.FreeStatus == "not_found" })
 	if paid.Load() != 0 || photo.Load() != 0 || fake.calls.Load() != 0 {
-		t.Fatal("visitor escalation")
+		t.Fatal("visitor or paused owner escalation")
+	}
+	if private {
+		if w := do("POST", budget+"/settings", owner, "explicit-setting", `{"enabled":true,"confirm":true}`); w.Code != 200 {
+			t.Fatal(w.Code, w.Body)
+		}
+		// Simulate status polling, accuracy switch, restore and enabled setting:
+		// none is an admission. The already settled free attempt is read-only.
+		for _, path := range []string{get, get, base + "?city=samui&accuracy=strict", get, budget} {
+			if w := do("GET", path, owner, "", ""); w.Code != 200 {
+				t.Fatal(w.Code, w.Body)
+			}
+		}
+		if paid.Load() != 0 || photo.Load() != 0 || fake.calls.Load() != 0 || free.Load() != 1 {
+			t.Fatal("read-only path dispatched after resume")
+		}
+		if s, e := g.Status(); e != nil || !s.Enabled || s.ReservedMilliRub != 0 {
+			t.Fatal(s, e)
+		}
 	}
 	w := do("POST", entry, owner, "card-open", "")
 	if w.Code != 202 {

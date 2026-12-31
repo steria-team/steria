@@ -58,13 +58,17 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 					return
 				}
 				var after func()
+				var intent uint64
 				if owner {
+					intent = m.AutoAIGuard().Intent()
+				}
+				if intent != 0 {
 					if card, ok := m.UnifiedRead(city, id, user, owner, index, purpose); ok {
 						canonicalID := card.ID
-						after = func() { entry.startImage(city, canonicalID, user) }
+						after = func() { entry.startImage(city, canonicalID, user, intent) }
 					}
 				}
-				d, status, e := m.UnifiedEntry(city, id, user, owner, index, purpose, after)
+				d, status, e := m.UnifiedEntry(city, id, user, owner, index, purpose, after, intent)
 				if e != nil {
 					writeError(w, 503, "card entry unavailable")
 					return
@@ -76,10 +80,10 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 				// A source identity may be unsupported while the immutable physical
 				// contour is exact. Only the independently checked geometry-only
 				// image candidate can progress in this case; no fact provider.
-				if owner && status == 409 && (d.Reason == "unidentified_building" || d.Reason == "ambiguous_building") {
+				if owner && m.AutoAIGuard().IntentValid(intent) && status == 409 && (d.Reason == "unidentified_building" || d.Reason == "ambiguous_building") {
 					d2 := entry.decorate(d, owner)
 					if d2.EntryAvailable {
-						entry.startImage(city, d.ID, user)
+						entry.startImage(city, d.ID, user, intent)
 						status = 202
 					}
 				}
