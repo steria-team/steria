@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.9
+  version: 0.25.10
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1808,7 +1808,7 @@ paths:
       summary: Узнать, через что можно войти
       responses:
         '200':
-          description: Пустой список значит, что вход не нужен
+          description: Доступные провайдеры. В приватном режиме пустой список означает недоступный вход, а не открытый доступ.
           content:
             application/json:
               schema:
@@ -1820,6 +1820,37 @@ paths:
                     items:
                       type: string
                       enum: [google, yandex]
+                  owner_only: {type: boolean, description: Present when server-side owner-only enforcement is enabled}
+
+  /v1/auth/owner:
+    get:
+      summary: Verify the current configured owner session for the private app
+      description: Read-only bootstrap, available before enforcement. Exactly one canonical Authorization Bearer session is required; never a query token. In enabled owner-only mode every project data/media route also requires the owner, with private no-store responses. Existing OAuth ticket/verifier flow is preserved for the owner.
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Verified current owner; no token or identity returned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [owner]
+                properties:
+                  owner: {type: boolean, enum: [true]}
+        '401':
+          description: Missing, malformed, duplicate, invalid or expired session (reason owner_session_required)
+          headers:
+            X-Steria-Owner-Gate:
+              schema: {type: string, enum: [denied]}
+        '403':
+          description: Valid non-owner session (reason owner_access_denied)
+          headers:
+            X-Steria-Owner-Gate:
+              schema: {type: string, enum: [denied]}
 
   /v1/auth/start:
     get:

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"os"
 	"sync"
 
 	"github.com/steria-team/steria/internal/auth"
@@ -16,6 +17,12 @@ import (
 // code of the owner allows to remove all drawings. Without visitors anyone can
 // start a drawing.
 func New(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
+	// Default off during coordinated UI rollout. Unexpected nonempty values
+	// fail private, rather than accidentally exposing project data.
+	flag := os.Getenv("OWNER_ONLY_ENABLED")
+	return newAPI(index, illustrator, biographer, purposes, ownerCode, visitors, flag != "" && flag != "false", maps...)
+}
+func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner bool, maps ...*citymap.Map) http.Handler {
 	mux := http.NewServeMux()
 	lookup := houseLookup{legacy: index}
 	if len(maps) > 0 {
@@ -115,7 +122,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 	mux.HandleFunc("POST "+purposePath+"{id}", startPurpose(index, purposes, visitors))
 	mux.HandleFunc("OPTIONS "+purposePath+"{id}", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
-	addAuth(mux, visitors)
+	addAuth(mux, visitors, onlyOwner)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
@@ -134,7 +141,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 		addCityMap(mux, maps[0], illustrator, purposes, visitors)
 		addUnifiedResearch(mux, maps[0], index, purposes, visitors)
 	}
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	handler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")
 		switch request.URL.Path {
 		case "/v1/house", "/v1/suggest", "/v1/house/nearby", "/v1/architect", "/v1/architect/biography":
@@ -209,6 +216,12 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 		}
 		mux.ServeHTTP(writer, request)
 	})
+	if onlyOwner {
+		return ownerOnlyHandler(handler, visitors)
+	}
+	// During staged deployment, existing owner-authenticated requests must
+	// already stop populating browser/CDN public caches.
+	return ownerPrivacyCompatibility(handler, visitors)
 }
 
 type houseByID interface {
