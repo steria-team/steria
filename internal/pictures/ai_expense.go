@@ -13,6 +13,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/steria-team/steria/internal/citymap"
 )
 
 // The persistent store accounts for provider HTTP dispatches, not successful
@@ -32,6 +34,7 @@ type AIExpenseCall struct {
 	ID                   string     `json:"id"`
 	Operation            string     `json:"operation"`
 	Workflow             string     `json:"workflow"`
+	UnifiedJobID         string     `json:"unified_job_id,omitempty"`
 	TariffVersion        string     `json:"tariff_version"`
 	StartedAt            time.Time  `json:"started_at"`
 	FinishedAt           *time.Time `json:"finished_at,omitempty"`
@@ -145,6 +148,12 @@ func validAIExpenseCall(c AIExpenseCall) bool {
 	id, e := hex.DecodeString(c.ID)
 	if e != nil || len(id) != 16 || c.StartedAt.IsZero() || !validAIExpenseOperation(c.Operation) || !validAIExpenseWorkflow(c.Workflow) || c.TariffVersion == "" || len(c.TariffVersion) > 40 || !validAIExpenseResult(c.Result) {
 		return false
+	}
+	if c.UnifiedJobID != "" {
+		jobID, err := hex.DecodeString(c.UnifiedJobID)
+		if err != nil || len(jobID) != 16 || c.Workflow != "unified_research" {
+			return false
+		}
 	}
 	if c.ActualMilliRub != nil { // no authoritative per-request billing response exists yet
 		return false
@@ -268,7 +277,7 @@ func (l *AIExpenseLedger) reload() error {
 			}
 			l.order = append(l.order, c.ID)
 		case "finish":
-			if !exists || old.Outcome != "reserved" || c.Outcome == "reserved" || old.Operation != c.Operation || old.Workflow != c.Workflow || old.TariffVersion != c.TariffVersion || !old.StartedAt.Equal(c.StartedAt) || !sameExpenseNumber(old.ReservedMilliRub, c.ReservedMilliRub) {
+			if !exists || old.Outcome != "reserved" || c.Outcome == "reserved" || old.Operation != c.Operation || old.Workflow != c.Workflow || old.UnifiedJobID != c.UnifiedJobID || old.TariffVersion != c.TariffVersion || !old.StartedAt.Equal(c.StartedAt) || !sameExpenseNumber(old.ReservedMilliRub, c.ReservedMilliRub) {
 				return ErrAIExpenseUnavailable
 			}
 		default:
@@ -365,6 +374,13 @@ func (l *AIExpenseLedger) begin(ctx context.Context, spec aiExpenseSpec) (aiExpe
 		return nil, ErrAIExpenseUnavailable
 	}
 	c := AIExpenseCall{ID: id, Operation: spec.operation, Workflow: aiExpenseWorkflow(ctx), TariffVersion: aiExpenseTariffVersion, StartedAt: at, Outcome: "reserved", Result: "pending", PriceStatus: "reserved", ReservedMilliRub: copyExpenseNumber(spec.reserved)}
+	if jobID := citymap.UnifiedJobID(ctx); jobID != "" {
+		c.UnifiedJobID = jobID
+		c.Workflow = "unified_research"
+	}
+	if !validAIExpenseCall(c) {
+		return nil, ErrAIExpenseUnavailable
+	}
 	if err := l.append(aiExpenseEvent{Kind: "begin", Call: &c}); err != nil {
 		return nil, err
 	}

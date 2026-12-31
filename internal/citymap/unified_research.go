@@ -41,6 +41,9 @@ type UnifiedQuota struct {
 	BudgetRemainingMilliRub int       `json:"budget_remaining_milli_rub"`
 }
 type UnifiedDetail struct {
+	Accuracy        string                         `json:"accuracy"`
+	FilteredFields  []string                       `json:"filtered_fields"`
+	Diagnostics     *UnifiedDiagnostics            `json:"diagnostics,omitempty"`
 	City            string                         `json:"city"`
 	ID              string                         `json:"id"`
 	RequestedID     string                         `json:"requested_id"`
@@ -68,19 +71,20 @@ type UnifiedCall struct {
 	EstimatedMilliRub *int       `json:"estimated_milli_rub,omitempty"`
 }
 type unifiedJob struct {
-	At              time.Time         `json:"at"`
-	ID              string            `json:"id"`
-	Identity        string            `json:"identity"`
-	Day             string            `json:"day"`
-	UserHash        string            `json:"user_hash,omitempty"`
-	Owner           bool              `json:"owner"`
-	ReserveMilliRub int               `json:"reserve_milli_rub"`
-	Status          string            `json:"status"`
-	Stage           string            `json:"stage,omitempty"`
-	Reason          string            `json:"reason,omitempty"`
-	Missing         []string          `json:"missing"`
-	Claims          map[string][]Fact `json:"claims,omitempty"`
-	Calls           []UnifiedCall     `json:"calls"`
+	Diagnostics     *UnifiedDiagnostics `json:"diagnostics,omitempty"`
+	At              time.Time           `json:"at"`
+	ID              string              `json:"id"`
+	Identity        string              `json:"identity"`
+	Day             string              `json:"day"`
+	UserHash        string              `json:"user_hash,omitempty"`
+	Owner           bool                `json:"owner"`
+	ReserveMilliRub int                 `json:"reserve_milli_rub"`
+	Status          string              `json:"status"`
+	Stage           string              `json:"stage,omitempty"`
+	Reason          string              `json:"reason,omitempty"`
+	Missing         []string            `json:"missing"`
+	Claims          map[string][]Fact   `json:"claims,omitempty"`
+	Calls           []UnifiedCall       `json:"calls"`
 }
 type unifiedJournal struct {
 	Version int                   `json:"version"`
@@ -186,6 +190,9 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 	return nil
 }
 func validUnifiedJob(k string, j unifiedJob) bool {
+	if !validUnifiedDiagnostics(j.Diagnostics) {
+		return false
+	}
 	if !strings.Contains(k, "/") || len(k) > 180 || len(j.ID) != 32 || len(j.Identity) != 64 || j.ReserveMilliRub != UnifiedJobReserveMilliRub || len(j.Calls) > 4 {
 		return false
 	}
@@ -474,6 +481,7 @@ func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) U
 		out.Stage = j.Stage
 		out.Reason = j.Reason
 		out.JobID = j.ID
+		out.Diagnostics = j.Diagnostics
 		out.BuildingFacts = mergeMissing(t.facts, j.Claims)
 		out.MissingFields = targetFields(out.BuildingFacts)
 		for _, field := range j.Missing {
@@ -664,6 +672,7 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 	}
 	j.Stage = ""
 	j.At = u.now().UTC()
+	j.Diagnostics = result.UnifiedDiagnostics
 	unknown := false
 	for _, c := range j.Calls {
 		if c.Outcome == "reserved" || c.Outcome == "unknown" {
@@ -806,6 +815,15 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 		}
 		return nil
 	}, nil
+}
+
+// UnifiedJobID correlates the common paid dispatch journal with this durable
+// admission, without exposing account identity or provider inputs.
+func UnifiedJobID(ctx context.Context) string {
+	if met, ok := ctx.Value(unifiedMeterKey{}).(unifiedMeterContext); ok {
+		return met.id
+	}
+	return ""
 }
 func UnifiedProviderContext(ctx context.Context) bool {
 	_, ok := ctx.Value(unifiedMeterKey{}).(unifiedMeterContext)

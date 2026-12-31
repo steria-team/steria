@@ -560,7 +560,14 @@ func robotsAllows(text, path string) bool {
 			g.agents = append(g.agents, strings.ToLower(v))
 			continue
 		}
-		if k == "sitemap" {
+		// These are metadata, not access-control directives. In particular
+		// mos.ru publishes Clean-param before the first User-agent and
+		// Host within groups. Do not use either to rewrite/follow URLs;
+		// all matching Allow/Disallow and separate AI signals still apply.
+		if k == "sitemap" || k == "clean-param" || k == "host" {
+			if v == "" {
+				return false
+			}
 			continue
 		}
 		if len(g.agents) == 0 {

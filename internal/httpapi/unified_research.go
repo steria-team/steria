@@ -22,6 +22,11 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 	serve := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		city, id := r.URL.Query().Get("city"), r.PathValue("id")
+		accuracy, validAccuracy := citymap.UnifiedAccuracy(r.URL.Query().Get("accuracy"))
+		if !validAccuracy {
+			writeError(w, 400, "unsupported accuracy")
+			return
+		}
 		if city == "" || !citymap.ValidCity(city) {
 			writeError(w, http.StatusBadRequest, "unsupported city")
 			return
@@ -53,7 +58,7 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 			if status == 202 {
 				w.Header().Set("Retry-After", "3")
 			}
-			writeJSON(w, status, d)
+			writeJSON(w, status, citymap.ProjectUnifiedAccuracy(d, accuracy))
 			return
 		}
 		d, ok := m.UnifiedRead(city, id, user, owner, index, purpose)
@@ -61,7 +66,7 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 			writeError(w, http.StatusNotFound, "building not found")
 			return
 		}
-		writeJSON(w, http.StatusOK, d)
+		writeJSON(w, http.StatusOK, citymap.ProjectUnifiedAccuracy(d, accuracy))
 	}
 	mux.HandleFunc("GET "+path, serve)
 	mux.HandleFunc("POST "+path, serve)

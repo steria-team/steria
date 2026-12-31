@@ -85,7 +85,7 @@ func TestUnifiedHTTPEqualForAllExplicitIntentOwnerUsage(t *testing.T) {
 	if rr = do("POST", path, one, ""); rr.Code != 428 || calls.Load() != 0 {
 		t.Fatal(rr.Code, rr.Body)
 	}
-	if rr = do("POST", path, one, explicitPaidIntent); rr.Code != 202 {
+	if rr = do("POST", path+"&accuracy=strict", one, explicitPaidIntent); rr.Code != 202 {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	deadline := time.Now().Add(3 * time.Second)
@@ -103,13 +103,27 @@ func TestUnifiedHTTPEqualForAllExplicitIntentOwnerUsage(t *testing.T) {
 	if d.BuildingFacts["style"].Value != "Modernism" || d.BuildingFacts["style"].Confidence != "ai_found" || d.SearchAvailable || calls.Load() != 1 {
 		t.Fatal(d)
 	}
+	job := d.JobID
+	rr = do("GET", path+"&accuracy=strict", two, "")
+	var strict citymap.UnifiedDetail
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &strict) != nil || strict.Accuracy != "strict" || strict.JobID != job || strict.BuildingFacts["style"].Confidence != "unknown" || strict.BuildingFacts["years"].Value != "1920" || len(strict.FilteredFields) != 1 || strict.FilteredFields[0] != "style" || calls.Load() != 1 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	rr = do("GET", path+"&accuracy=expanded", two, "")
+	var wide citymap.UnifiedDetail
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &wide) != nil || wide.Accuracy != "expanded" || wide.JobID != job || wide.BuildingFacts["style"].Value != "Modernism" || calls.Load() != 1 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	if rr = do("POST", path+"&accuracy=bogus", two, explicitPaidIntent); rr.Code != 400 || calls.Load() != 1 {
+		t.Fatal(rr.Code, rr.Body)
+	}
 	if rr = do("GET", "/v1/admin/building-research/usage", two, ""); rr.Code != 403 {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	if rr = do("GET", "/v1/admin/building-research/usage", owner, ""); rr.Code != 200 {
 		t.Fatal(rr.Code, rr.Body)
 	}
-	if rr = do("POST", path, two, explicitPaidIntent); rr.Code != 200 || calls.Load() != 1 {
+	if rr = do("POST", path+"&accuracy=expanded", two, explicitPaidIntent); rr.Code != 200 || calls.Load() != 1 {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	if rr = do("GET", "/v1/building-research/samui-osm-way-1?city=spb", one, ""); rr.Code != 404 {

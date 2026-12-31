@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.24.3
+  version: 0.25.0
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -270,6 +270,10 @@ paths:
         in: query
         required: true
         schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
+      - name: accuracy
+        in: query
+        schema: {type: string, enum: [strict, balanced, expanded], default: balanced}
+        description: Visibility only; all modes share the same explicit job, quota, durable reservation and cache. Strict hides unverified enrichment; expanded additionally shows literal qualified fields. Existing authoritative source-reported facts and map identity remain.
     get:
       summary: Read-only facts, missing fields, current shared job and quota
       responses:
@@ -1912,6 +1916,7 @@ components:
         id: {type: string}
         operation: {type: string, enum: [drawing_image, vision_study, text_review, web_research, photo_search, web_search, flash_extract]}
         workflow: {type: string}
+        unified_job_id: {type: string, description: Opaque independently journaled unified admission ID; absent for legacy/unrelated calls}
         tariff_version: {type: string}
         started_at: {type: string, format: date-time}
         finished_at: {type: string, format: date-time}
@@ -2096,11 +2101,27 @@ components:
         busy: {type: boolean, description: Оба работника заняты}
     UnifiedBuildingResearch:
       type: object
-      required: [city, id, requested_id, status, search_available, missing_fields, found_fields, building_facts, quota]
+      required: [city, id, requested_id, status, search_available, missing_fields, found_fields, building_facts, quota, accuracy, filtered_fields]
       properties:
         city: {type: string}
         id: {type: string, description: Canonical building/legacy ID}
         requested_id: {type: string, description: Exact requested path ID}
+        accuracy: {type: string, enum: [strict, balanced, expanded]}
+        filtered_fields: {type: array, items: {type: string}, description: Fields omitted only by the selected visibility mode; no additional paid attempt needed}
+        diagnostics:
+          type: object
+          description: Bounded safe candidate funnel counts; older jobs have no diagnostics
+          properties:
+            search_queries: {type: integer, minimum: 0}
+            candidate_results: {type: integer, minimum: 0}
+            pdf_candidates: {type: integer, minimum: 0}
+            page_reads: {type: integer, minimum: 0}
+            policy_denied: {type: integer, minimum: 0}
+            read_failed: {type: integer, minimum: 0}
+            no_exact_evidence: {type: integer, minimum: 0}
+            structured_claims: {type: integer, minimum: 0}
+            extract_attempts: {type: integer, minimum: 0}
+            extracted_claims: {type: integer, minimum: 0}
         status: {type: string, enum: [not_tried, queued, running, known, partial, not_found, failed, unknown]}
         stage: {type: string, enum: [identify, free_sources, searching_web, reading_sources, extracting, checking_sources, saving]}
         search_available: {type: boolean}
