@@ -1,0 +1,101 @@
+city,subject_id,name,address,years,architect,style,purpose,original_purpose,identity_hint,physical_scope,baseline_scope,review,search_state
+msk,msk-osm-way-28684104,ВНИИ Эталон,"1-я улица Ямского Поля, 19 с1",1958,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-relation-2669507,,"Столешников переулок, 12",2000,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-927010832,,"Зверево, Таманская улица, 17",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-98673243,Крон,"Ленинградское шоссе, 61 с4",1917,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-28276176,,"1-й Лихачёвский переулок, 6",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-949404932,,"Мостовское, 76Б",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-1106326685,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-951918481,,"Горожанкина, 23 к2",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-1443458424,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-803015287,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-relation-9608191,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-101218922,,"Аминьевское шоссе, 15",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-1558909238,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-800795600,,"квартал 42Б, 171 с1",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-223469247,,"НПСК «Харино», 9",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-218856485,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-relation-14696114,,"улица Бориса Пастернака, 7",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-1093796740,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-52673169,,"Рождественский бульвар, 22/23",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+msk,msk-osm-way-221146035,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1187605278,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1103537982,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1432459575,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1354137885,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-897399179,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1457994327,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-208100922,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1284652246,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-234719464,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1547867515,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-900228131,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1359259672,,"203/3, ซอยโปลิศสภา, 10100",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1466727412,,"88/2, ถนนศิริพงษ์, 10200",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1103566291,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1534280866,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1528537968,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1211567226,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-1225049533,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-900228146,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+bangkok,bangkok-osm-way-905227250,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-239905,,"1840 Lexington Ave, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-731421,,"19 W 89 St, Manhattan",1894 - 1895,Gilbert A. Schellenger,Renaissance Revival,,Residential,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-1159116,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-475007,,"78 E 127 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-1257115,,"50 W 36 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-670791,,"24 Cooper St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-455281,,"450 Broome St, Manhattan",1894 - 1895,John T. Williams,,,"Commercial, warehouse",address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-218574,,"26 Rutgers St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-1268481,,"535 W 52 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-187335,The Ross Building,"99 Bank St, Manhattan",1890,D. & J. Jardine,,,"Commercial, lofts",address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-146311,,"514 Broadway, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-295735,,"141 W 116 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-389371,,"200 W 91 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-369138,,"3816 9 Ave, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-737186,,"115 Vermilyea Ave, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-379121,,"234 W 138 St, Manhattan",1891,James Brown Lord,Georgian Derivative,,Residential,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-35248,,"227 E 11 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-164984,Ameritania (Bryant Hotel),"1701 Broadway, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-372766,,"101 St Marks Pl, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+nyc,nyc-oti-1273017,,"312 W 112 St, Manhattan",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-462569930,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-201808890,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-381756090,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-528378408,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-169741911,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-532746226,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-528354967,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-462775771,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-1534881968,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-671562692,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-528060390,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-462702911,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-1333366789,,"122, Peace Resort",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-1483921620,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-169779959,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-1156049910,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-169750211,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-1232532298,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-693658895,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+samui,samui-osm-way-693658398,,,,,,,,no_name_or_address_in_snapshot,review_required,pinned_static_data_only,pending,unrun
+spb,2ac62edb3bc462ed,,"191040, г.Санкт-Петербург, улица Черняховского, дом 63-65, литера Е",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,0f047b45c1fd12c7,Доходный дом,"190000, г.Санкт-Петербург, 12-я Красноармейская улица, дом 21, литера А",1876-1877,Трусов Н. В.,Эклектика,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,e0622d0a353990d0,,"195267, г.Санкт-Петербург, проспект Просвещения, дом 84, корпус 3, литера А",1971,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,53ec11966229dc71,Жилой дом,"г.Санкт-Петербург, Горелово, 1-й проезд, дом 5, литера А",1962,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,e94a2c45e1818451,,"198205, г.Санкт-Петербург, Старо-Паново, Таллинское шоссе, дом 110, литера А",1990,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,4bfb0c44e813944f,Трансформаторная подстанция электросети,"г.Санкт-Петербург, Коломяжский проспект, дом 4, литера Р",1940,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,276cb33749d9f817,,"196158, г.Санкт-Петербург, Московское шоссе, дом 29",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,bdc770b9d297b97c,Котельная,"г.Санкт-Петербург, Большая Пушкарская улица, дом 4, корпус 2, литера Б",1958,,Рядовая застройка,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,07f4d47aff0a63e6,Многоквартирный дом,"199106, г.Санкт-Петербург, Среднегаванский проспект, дом 2/20, литера А",1961,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,911007cd39001c4c,Многоквартирный дом,"196240, г.Санкт-Петербург, Пулковское шоссе, дом 11, корпус 2, литера А",1980,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,0083cead824cda51,Индивидуальный жилой дом,"198320, Санкт-Петербург, город Красное Село, 2-й Купальный переулок, дом 4, литера А",1948,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,a0e203731f6c8d1b,Жилой дом,"Санкт-Петербург, посёлок Лисий Нос, Дмитриевская улица, дом 13, литера А",1971,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,e67d853350a876c3,Жилой дом,"194295, г.Санкт-Петербург, Северный проспект, дом 20, литера А",2004,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,55f2be936778f098,Индивидуальный жилой дом,"г.Санкт-Петербург, Горелово, Парковая улица, дом 14, литера А",2007,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,e5db97cf5748527a,,"198515, Санкт-Петербург, посёлок Стрельна, улица Лодыгина, дом 10/8, литера А",1967,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,5668a7474361b988,Доходный дом П. С. Прохорова,"199053, г.Санкт-Петербург, 4-я линия В.О., дом 21, литера А",1913-1914,Фомичев Д. Г.,Неоренессанс,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,6a150aac8aa7165b,Ангар,"198095, г.Санкт-Петербург, Балтийская улица, дом 51, литера Г",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,365a711239a13d5d,Доходный дом - Отдел вневедомственной охраны при Петроградском УВД,"г.Санкт-Петербург, Мончегорская улица, дом 4, литера Б",1883,,Эклектика,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,537bb9de041a93c6,Административный корпус,"189631, Санкт-Петербург, посёлок Металлострой, дорога на Металлострой, дом 6, литера А",1965,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun
+spb,abd119f37b99c0c4,Трансформаторная подстанция электросети,"193148, г.Санкт-Петербург, улица Седова, дом 31, литера Б",,,,,,address_or_name,review_required,pinned_static_data_only,pending,unrun

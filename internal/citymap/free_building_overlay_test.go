@@ -187,6 +187,50 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 			t.Fatalf("wrong place/known/unsupported city inherited free claims: %v", tc)
 		}
 	}
+	// Integration: the actual building card and unified GET get the same
+	// free source fields (including unresolved source disagreements).
+	// No paid provider or unified journal is installed for this check.
+	m.SetUnifiedFreeClaims(m.FreeBuildingClaims)
+	for _, tc := range []struct {
+		city, id, field, value string
+		conflict               bool
+	}{
+		{"spb", "3e7bb3794d43ee29", "style", "", true},
+		{"spb", "3e7bb3794d43ee29", "purpose", "Музей Фаберже", false},
+		{"msk", "msk-osm-way-30858316", "years", "1966", false},
+		{"msk", "msk-osm-way-128945764", "years", "", true},
+		{"bangkok", "bangkok-osm-way-32005418", "style", "", true},
+		{"bangkok", "bangkok-osm-way-32005418", "years", "1909–1918", false},
+	} {
+		t.Run("integration/"+tc.city+"/"+tc.id+"/"+tc.field, func(t *testing.T) {
+			d, ok := m.UnifiedRead(tc.city, tc.id, "", false, index, nil)
+			if !ok || d.SearchAvailable {
+				t.Fatalf("read-only unified projection unavailable: %+v", d)
+			}
+			f := d.BuildingFacts[tc.field]
+			if f.Value != tc.value || f.Conflict != tc.conflict || fieldIn(d.MissingFields, tc.field) {
+				t.Fatalf("unified free fact mismatch: %+v", f)
+			}
+			var ordinary map[string]houses.BuildingFact
+			if tc.city == "spb" {
+				h, ok := index.ByID(tc.id)
+				if !ok {
+					t.Fatal("legacy building missing")
+				}
+				ordinary = m.ProjectUnifiedLegacy(h).BuildingFacts
+			} else {
+				h, ok := m.Detail(tc.city, tc.id)
+				if !ok {
+					t.Fatal("map building missing")
+				}
+				ordinary = h.BuildingFacts
+			}
+			projected := ordinary[tc.field]
+			if projected.Value != f.Value || projected.Conflict != f.Conflict || len(projected.Sources) != len(f.Sources) {
+				t.Fatalf("ordinary and unified free facts diverged: ordinary=%+v unified=%+v", projected, f)
+			}
+		})
+	}
 	// Simulate the future map snapshot and explicit raw source version drift.
 	idx := m.indexes["spb"]
 	originalSHA := idx.freeTransportSHA256

@@ -34,23 +34,24 @@ func (b Bounds) intersects(a Bounds) bool {
 func (b Bounds) contains(x, y float64) bool { return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] }
 
 type City struct {
-	ID                   string  `json:"id"`
-	Name                 string  `json:"name"`
-	Lat                  float64 `json:"lat"`
-	Lon                  float64 `json:"lon"`
-	Zoom                 int     `json:"zoom"`
-	Bounds               Bounds  `json:"bounds"`
-	Footprints           bool    `json:"footprints"`
-	Coverage             string  `json:"coverage,omitempty"`
-	CoverageNote         string  `json:"coverage_note,omitempty"`
-	Snapshot             string  `json:"snapshot,omitempty"`
-	SiteCount            int     `json:"site_count,omitempty"`
-	BuildingCount        int     `json:"building_count,omitempty"`
-	ResearchEnabled      *bool   `json:"research_enabled,omitempty"`
-	PurposeSearchEnabled *bool   `json:"purpose_search_enabled,omitempty"`
-	AutoPhotoEnabled     *bool   `json:"auto_photo_enabled,omitempty"`
-	PhotoSearchEnabled   *bool   `json:"photo_search_enabled,omitempty"`
-	IllustrationEnabled  *bool   `json:"illustration_enabled,omitempty"`
+	BuildingResearchEnabled bool    `json:"building_research_enabled,omitempty"`
+	ID                      string  `json:"id"`
+	Name                    string  `json:"name"`
+	Lat                     float64 `json:"lat"`
+	Lon                     float64 `json:"lon"`
+	Zoom                    int     `json:"zoom"`
+	Bounds                  Bounds  `json:"bounds"`
+	Footprints              bool    `json:"footprints"`
+	Coverage                string  `json:"coverage,omitempty"`
+	CoverageNote            string  `json:"coverage_note,omitempty"`
+	Snapshot                string  `json:"snapshot,omitempty"`
+	SiteCount               int     `json:"site_count,omitempty"`
+	BuildingCount           int     `json:"building_count,omitempty"`
+	ResearchEnabled         *bool   `json:"research_enabled,omitempty"`
+	PurposeSearchEnabled    *bool   `json:"purpose_search_enabled,omitempty"`
+	AutoPhotoEnabled        *bool   `json:"auto_photo_enabled,omitempty"`
+	PhotoSearchEnabled      *bool   `json:"photo_search_enabled,omitempty"`
+	IllustrationEnabled     *bool   `json:"illustration_enabled,omitempty"`
 }
 
 var cityList = []City{{ID: "spb", Name: "Санкт-Петербург", Lat: 59.9343, Lon: 30.3351, Zoom: 12, Bounds: Bounds{29.3, 59.55, 31.2, 60.30}}, {ID: "samui", Name: "Самуи", Lat: 9.512, Lon: 100.005, Zoom: 12, Bounds: Bounds{99.89, 9.40, 100.13, 9.62}}}
@@ -113,15 +114,19 @@ type cityIndex struct {
 	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
 }
 type Map struct {
-	sharedFeedMu sync.Mutex
-	sharedFeeds  map[string]sharedFeedCache
-	cities       []City
-	indexes      map[string]*cityIndex
-	research     *Research
-	samuiSearch  *searchIndex
-	samuiHouses  map[string]string
-	osm          *osmEnrichment
-	metro        map[string]*diskCity
+	unifiedConfigured bool
+	unified           *UnifiedResearch
+	unifiedFreeClaims UnifiedFreeClaims
+	unifiedPaidReady  func() bool
+	sharedFeedMu      sync.Mutex
+	sharedFeeds       map[string]sharedFeedCache
+	cities            []City
+	indexes           map[string]*cityIndex
+	research          *Research
+	samuiSearch       *searchIndex
+	samuiHouses       map[string]string
+	osm               *osmEnrichment
+	metro             map[string]*diskCity
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -233,6 +238,9 @@ func (idx *cityIndex) openSpool(dir string) error {
 	return nil
 }
 func (m *Map) Close() {
+	if m.unified != nil {
+		m.unified.close()
+	}
 	for _, d := range m.metro {
 		d.close()
 	}
@@ -542,6 +550,7 @@ func inside(r [][]float64, x, y float64) bool {
 func (m *Map) Cities() []City {
 	result := append([]City(nil), m.cities...)
 	for i := range result {
+		result[i].BuildingResearchEnabled = m.unifiedConfigured
 		if licensedCity(result[i].ID) {
 			enabled := m.research != nil && m.research.photoBackfill
 			purposeEnabled := enabled && m.research.purposeEnabled && !(result[i].ID == "msk" && m.research.moscowEnabled)

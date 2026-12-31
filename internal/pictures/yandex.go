@@ -17,6 +17,8 @@ import (
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/steria-team/steria/internal/citymap"
 )
 
 const (
@@ -444,8 +446,26 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Api-Key "+yandex.Key)
 	request.Header.Set("OpenAI-Project", yandex.Folder)
+	// A unified research job may call only this bounded Flash extraction.
+	var finishCall func(citymap.UnifiedCallOutcome) error
+	if citymap.UnifiedProviderContext(ctx) {
+		params, ok := body.(map[string]any)
+		if !ok || operation != "chat" || params["model"] != "gpt://"+yandex.Folder+"/aliceai-llm-flash" || params["max_completion_tokens"] != 1500 || len(encoded) > 10000 {
+			return errors.New("unbounded unified provider request")
+		}
+		var meterErr error
+		finishCall, meterErr = citymap.ReserveUnifiedProviderCall(ctx, "flash_extract", 1300)
+		if meterErr != nil {
+			return meterErr
+		}
+	}
 	finishExpense, err := yandex.beginAIExpense(ctx, yandex.aiSpec(operation, body))
 	if err != nil {
+		if finishCall != nil {
+			if e := finishCall(citymap.UnifiedCallOutcome{NotDispatched: true}); e != nil {
+				return e
+			}
+		}
 		return err
 	}
 	// Never follow a redirect from a non-idempotent paid request. The
@@ -454,6 +474,9 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
 	if err != nil {
+		if finishCall != nil {
+			_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
+		}
 		if meterErr := finishExpense(0, nil, true); meterErr != nil {
 			return meterErr
 		}
@@ -462,7 +485,27 @@ func (yandex *Yandex) post(ctx context.Context, address string, body, reply any)
 	defer response.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
 	if meterErr := finishExpense(response.StatusCode, answer, err != nil || len(answer) > maxAnswer); meterErr != nil {
+		if finishCall != nil {
+			_ = finishCall(citymap.UnifiedCallOutcome{Unknown: true})
+		}
 		return meterErr
+	}
+	if finishCall != nil {
+		usage := struct {
+			Usage struct {
+				Input  *int `json:"prompt_tokens"`
+				Output *int `json:"completion_tokens"`
+			} `json:"usage"`
+		}{}
+		if err == nil && len(answer) <= maxAnswer && response.StatusCode == http.StatusOK {
+			if e := json.Unmarshal(answer, &usage); e != nil {
+				usage.Usage.Input = nil
+				usage.Usage.Output = nil
+			}
+		}
+		if e := finishCall(citymap.UnifiedCallOutcome{HTTPStatus: response.StatusCode, Unknown: err != nil || len(answer) > maxAnswer, InputTokens: usage.Usage.Input, OutputTokens: usage.Usage.Output}); e != nil {
+			return e
+		}
 	}
 	if response.StatusCode != http.StatusOK {
 		failure := &statusError{code: response.StatusCode, operation: operation}

@@ -56,6 +56,15 @@ ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
 ENV MAP_NIGHT_GEOMETRY_CANARY_ENABLED=false
 # Separate ordinary signed-in mode, no automatic AI action.
 ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
+# Owner approved 31 Dec: explicit signed-in building facts, paid guard.
+# Existing provider/auth and durable single-writer storage are required;
+# do not enable through card GET, illustration or legacy routes. Kill switch
+# stays independently configurable in the deployment environment.
+ENV MAP_UNIFIED_BUILDING_RESEARCH_ENABLED=true
+ENV MAP_UNIFIED_RESEARCH_SOURCE_HOSTS=ru.wikipedia.org,en.wikipedia.org,th.wikipedia.org,www.gov.spb.ru,www.mos.ru,www.nps.gov
+ENV MAP_UNIFIED_RESEARCH_PER_VISITOR=5
+ENV MAP_UNIFIED_RESEARCH_PER_DAY=100
+ENV MAP_UNIFIED_RESEARCH_BUDGET_MILLI_RUB=600000
 ENV PICTURES_DIR=/pictures
 USER 65532:65532
 EXPOSE 5000
