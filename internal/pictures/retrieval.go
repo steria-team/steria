@@ -361,45 +361,49 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, base *http.Client) (string, error) {
 	u, ok := safeRetrievalURL(target)
 	if !ok || restrictedDiscoveryHost(u.Hostname()) || !r.sourceHosts[strings.ToLower(u.Hostname())] || r.unifiedPolicy && !unifiedSourcePathAllowed(u) {
-		return "", errRetrievalNotAllowed
+		return "", sourceReadFailure(errRetrievalNotAllowed, "host_or_route")
 	}
 	client := *base
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	get := func(target string, limit int, robots bool) (string, error) {
+		fetchReason, statusReason, mimeReason := "page_fetch", "page_status", "page_mime"
+		if robots {
+			fetchReason, statusReason, mimeReason = "robots_fetch", "robots_fetch", "robots_invalid"
+		}
 		if r.wait != nil {
 			if e := r.wait(ctx); e != nil {
-				return "", e
+				return "", sourceReadFailure(e, fetchReason)
 			}
 		}
 		req, e := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 		if e != nil {
-			return "", errRetrievalUnavailable
+			return "", sourceReadFailure(errRetrievalUnavailable, fetchReason)
 		}
 		req.Header.Set("User-Agent", retrievalUserAgent)
 		res, e := client.Do(req)
 		if e != nil {
-			return "", errRetrievalUnavailable
+			return "", sourceReadFailure(errRetrievalUnavailable, fetchReason)
 		}
 		defer res.Body.Close()
 		if robots && res.StatusCode == http.StatusNotFound {
-			return "", errRetrievalPolicy
+			return "", sourceReadFailure(errRetrievalPolicy, statusReason)
 		}
 		if res.StatusCode != http.StatusOK {
-			return "", errRetrievalUnavailable
+			return "", sourceReadFailure(errRetrievalUnavailable, statusReason)
 		}
 		if r.unifiedPolicy && !robots {
 			tag := strings.ToLower(res.Header.Get("X-Robots-Tag"))
 			if strings.Contains(tag, "noai") || strings.Contains(tag, "nosnippet") || strings.Contains(tag, "noindex") {
-				return "", errRetrievalPolicy
+				return "", sourceReadFailure(errRetrievalPolicy, "page_header")
 			}
 		}
 		typ := strings.ToLower(res.Header.Get("Content-Type"))
 		if robots && !strings.Contains(typ, "text/plain") || !robots && !strings.Contains(typ, "text/html") && !strings.Contains(typ, "text/plain") {
-			return "", errRetrievalPolicy
+			return "", sourceReadFailure(errRetrievalPolicy, mimeReason)
 		}
 		b, e := io.ReadAll(io.LimitReader(res.Body, int64(limit+1)))
 		if e != nil || (robots || r.unifiedPolicy) && len(b) > limit {
-			return "", errRetrievalUnavailable
+			return "", sourceReadFailure(errRetrievalUnavailable, fetchReason)
 		}
 		if len(b) > limit {
 			b = b[:limit]
@@ -412,7 +416,7 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 			}
 		}
 		if !utf8.Valid(b) {
-			return "", errRetrievalUnavailable
+			return "", sourceReadFailure(errRetrievalUnavailable, fetchReason)
 		}
 		text := string(b)
 		// Discard incomplete active markup in a bounded prefix.
@@ -428,15 +432,31 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 	robots, e := get(u.Scheme+"://"+u.Host+"/robots.txt", 64<<10, true)
 	// The unified flow must distinguish a genuine transport/source outage
 	// from an explicit policy refusal. Either way no source is fetched.
-	if r.unifiedPolicy && e != nil && !errors.Is(e, errRetrievalPolicy) {
-		return "", errRetrievalUnavailable
+	if e != nil {
+		if r.unifiedPolicy {
+			if !errors.Is(e, errRetrievalPolicy) {
+				return "", sourceReadFailure(errRetrievalUnavailable, "robots_fetch")
+			}
+			return "", e
+		}
+		return "", errRetrievalPolicy
 	}
 	policy := robots
 	if r.unifiedPolicy {
 		policy = unifiedRobotsForHost(u.Hostname(), robots)
+		if unifiedRobotsContentDenied(robots) {
+			return "", sourceReadFailure(errRetrievalPolicy, "robots_content")
+		}
 	}
-	if e != nil || !robotsAllows(policy, u.EscapedPath()) || r.unifiedPolicy && unifiedRobotsContentDenied(robots) {
-		return "", errRetrievalPolicy
+	// The public URL gate still rejects query-bearing URLs. Match the full
+	// escaped path and query defensively, without rewriting or following it.
+	path := u.EscapedPath()
+	if u.ForceQuery || u.RawQuery != "" {
+		path += "?" + u.RawQuery
+	}
+	reason := robotsDecision(policy, path, r.unifiedPolicy && strings.EqualFold(u.Hostname(), "www.mos.ru"))
+	if reason != "" {
+		return "", sourceReadFailure(errRetrievalPolicy, reason)
 	}
 	limit := retrievalMaxPage
 	if r.unifiedPolicy {
@@ -450,6 +470,28 @@ var (
 	errRetrievalPolicy      = errors.New("source access policy unavailable or disallowed")
 	errRetrievalUnavailable = errors.New("source unavailable")
 )
+
+// A diagnostic cause contains only a fixed internal category and preserves
+// the original error identity for existing legacy callers.
+type sourceReadError struct {
+	cause  error
+	reason string
+}
+
+func (e *sourceReadError) Error() string { return e.cause.Error() }
+func (e *sourceReadError) Unwrap() error { return e.cause }
+
+func sourceReadFailure(cause error, reason string) error {
+	return &sourceReadError{cause: cause, reason: reason}
+}
+
+func sourceReadReason(err error) string {
+	var e *sourceReadError
+	if errors.As(err, &e) {
+		return e.reason
+	}
+	return "unknown"
+}
 
 // RFC 9309 path matching: most specific matching user-agent group, combined
 // same-token groups, longest matching allow/disallow, allow wins equal length.
@@ -493,9 +535,9 @@ func normalizeRobotsPath(s string) (string, bool) {
 	}
 	return out.String(), true
 }
-func robotsPattern(rule string) (*regexp.Regexp, int, bool) {
+func robotsPattern(rule string, reviewedLeadingWildcard bool) (*regexp.Regexp, int, bool) {
 	norm, ok := normalizeRobotsPath(rule)
-	if !ok || !strings.HasPrefix(norm, "/") {
+	if !ok || !strings.HasPrefix(norm, "/") && !(reviewedLeadingWildcard && strings.HasPrefix(norm, "*")) {
 		return nil, 0, false
 	}
 	terminal := strings.HasSuffix(norm, "$")
@@ -520,12 +562,19 @@ func robotsPattern(rule string) (*regexp.Regexp, int, bool) {
 	return compiled, length, e == nil
 }
 func robotsAllows(text, path string) bool {
+	return robotsDecision(text, path, false) == ""
+}
+
+// Empty reason means permitted; invalid or unsupported matching rules remain
+// fail-closed. The only leading-wildcard extension is a separately reviewed
+// publisher whose real wildcard patterns must all be evaluated, not skipped.
+func robotsDecision(text, path string, reviewedLeadingWildcard bool) string {
 	// A UTF-8 BOM is a file signature, not a robots directive. Strip only
 	// one leading signature; embedded BOMs and malformed lines still fail closed.
 	text = strings.TrimPrefix(text, "\uFEFF")
 	path, ok := normalizeRobotsPath(path)
 	if !ok {
-		return false
+		return "robots_invalid"
 	}
 	if path == "" {
 		path = "/"
@@ -550,7 +599,7 @@ func robotsAllows(text, path string) bool {
 		}
 		k, v, ok := strings.Cut(line, ":")
 		if !ok {
-			return false
+			return "robots_invalid"
 		}
 		k = strings.ToLower(strings.TrimSpace(k))
 		v = strings.TrimSpace(v)
@@ -559,7 +608,7 @@ func robotsAllows(text, path string) bool {
 				flush()
 			}
 			if v == "" {
-				return false
+				return "robots_invalid"
 			}
 			g.agents = append(g.agents, strings.ToLower(v))
 			continue
@@ -570,12 +619,12 @@ func robotsAllows(text, path string) bool {
 		// all matching Allow/Disallow and separate AI signals still apply.
 		if k == "sitemap" || k == "clean-param" || k == "host" {
 			if v == "" {
-				return false
+				return "robots_invalid"
 			}
 			continue
 		}
 		if len(g.agents) == 0 {
-			return false
+			return "robots_invalid"
 		}
 		g.rules = append(g.rules, rule{k, v})
 	}
@@ -597,7 +646,7 @@ func robotsAllows(text, path string) bool {
 		maxSpec = max(maxSpec, specificity(g))
 	}
 	if maxSpec < 0 {
-		return false
+		return "robots_invalid"
 	}
 	bestLen := -1
 	allow := true
@@ -611,9 +660,9 @@ func robotsAllows(text, path string) bool {
 				if r.v == "" {
 					continue
 				}
-				rx, length, ok := robotsPattern(r.v)
+				rx, length, ok := robotsPattern(r.v, reviewedLeadingWildcard)
 				if !ok {
-					return false
+					return "robots_invalid"
 				}
 				if rx.MatchString(path) && (length > bestLen || length == bestLen && r.k == "allow") {
 					bestLen = length
@@ -622,16 +671,19 @@ func robotsAllows(text, path string) bool {
 			case "crawl-delay":
 				delay, e := strconv.ParseFloat(r.v, 64)
 				if e != nil || delay < 0 || delay > 1 {
-					return false
+					return "robots_invalid"
 				}
 			case "request-rate":
-				return false
+				return "robots_invalid"
 			default:
-				return false
+				return "robots_invalid"
 			}
 		}
 	}
-	return allow
+	if !allow {
+		return "robots_disallow"
+	}
+	return ""
 }
 
 type managedSource struct {

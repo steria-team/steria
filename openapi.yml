@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.3
+  version: 0.25.4
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2143,6 +2143,22 @@ components:
         input_tokens: {type: integer, minimum: 0}
         output_tokens: {type: integer, minimum: 0}
         estimated_milli_rub: {type: integer, minimum: 0}
+    UnifiedReadReasons:
+      type: object
+      description: Optional counts refining denied or failed reads only; sum cannot exceed those reads, no raw errors. Omitted for old jobs.
+      additionalProperties: false
+      properties:
+        host_or_route: {type: integer, minimum: 1, maximum: 5}
+        robots_fetch: {type: integer, minimum: 1, maximum: 5}
+        robots_invalid: {type: integer, minimum: 1, maximum: 5}
+        robots_disallow: {type: integer, minimum: 1, maximum: 5}
+        robots_content: {type: integer, minimum: 1, maximum: 5}
+        page_fetch: {type: integer, minimum: 1, maximum: 5}
+        page_status: {type: integer, minimum: 1, maximum: 5}
+        page_mime: {type: integer, minimum: 1, maximum: 5}
+        page_header: {type: integer, minimum: 1, maximum: 5}
+        page_content: {type: integer, minimum: 1, maximum: 5}
+        unknown: {type: integer, minimum: 1, maximum: 5}
     UnifiedDiagnostics:
       type: object
       description: Owner-only bounded candidate funnel; no URL paths, raw provider text or account identifiers. Older jobs have no diagnostics.
@@ -2153,6 +2169,7 @@ components:
         page_reads: {type: integer, minimum: 0}
         policy_denied: {type: integer, minimum: 0}
         read_failed: {type: integer, minimum: 0}
+        read_reasons: {$ref: '#/components/schemas/UnifiedReadReasons'}
         no_exact_evidence: {type: integer, minimum: 0}
         structured_claims: {type: integer, minimum: 0}
         extract_attempts: {type: integer, minimum: 0}
@@ -2173,6 +2190,7 @@ components:
               read_limit: {type: integer, minimum: 0}
               policy_denied: {type: integer, minimum: 0}
               read_failed: {type: integer, minimum: 0}
+              read_reasons: {$ref: '#/components/schemas/UnifiedReadReasons'}
               no_exact_evidence: {type: integer, minimum: 0}
               accepted_evidence: {type: integer, minimum: 0}
     UnifiedBuildingResearch:

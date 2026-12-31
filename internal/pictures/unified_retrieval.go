@@ -412,6 +412,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			page, e := r.read(rc, d.URL)
 			done()
 			if e != nil {
+				diagnostics.RecordReadReason(hostDiagnostic, sourceReadReason(e))
 				if !errors.Is(e, errRetrievalPolicy) && !errors.Is(e, errRetrievalNotAllowed) {
 					readFailed = true
 					diagnostics.ReadFailed++
@@ -423,6 +424,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				continue
 			}
 			if !unifiedPageAllowed(page) {
+				diagnostics.RecordReadReason(hostDiagnostic, "page_content")
 				diagnostics.PolicyDenied++
 				hostDiagnostic.Record("policy_denied")
 				continue

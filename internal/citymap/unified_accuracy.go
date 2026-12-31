@@ -23,24 +23,26 @@ type UnifiedDiagnostics struct {
 	ExtractAttempts  int                     `json:"extract_attempts"`
 	ExtractedClaims  int                     `json:"extracted_claims"`
 	Hosts            []UnifiedHostDiagnostic `json:"hosts,omitempty"`
+	ReadReasons      map[string]int          `json:"read_reasons,omitempty"`
 }
 
 // Host diagnostics do not authorize access or resolve candidate names. They
 // intentionally omit every URL path, query, fragment, title and snippet. Only
 // syntactically public DNS names are retained (no IP/local/private pseudo-TLD).
 type UnifiedHostDiagnostic struct {
-	Host             string `json:"host"`
-	Results          int    `json:"results"`
-	NotApproved      int    `json:"not_approved"`
-	UnsafeURL        int    `json:"unsafe_url"`
-	Duplicate        int    `json:"duplicate"`
-	TitleConflict    int    `json:"title_conflict"`
-	PDF              int    `json:"pdf"`
-	ReadLimit        int    `json:"read_limit"`
-	PolicyDenied     int    `json:"policy_denied"`
-	ReadFailed       int    `json:"read_failed"`
-	NoExactEvidence  int    `json:"no_exact_evidence"`
-	AcceptedEvidence int    `json:"accepted_evidence"`
+	Host             string         `json:"host"`
+	Results          int            `json:"results"`
+	NotApproved      int            `json:"not_approved"`
+	UnsafeURL        int            `json:"unsafe_url"`
+	Duplicate        int            `json:"duplicate"`
+	TitleConflict    int            `json:"title_conflict"`
+	PDF              int            `json:"pdf"`
+	ReadLimit        int            `json:"read_limit"`
+	PolicyDenied     int            `json:"policy_denied"`
+	ReadFailed       int            `json:"read_failed"`
+	NoExactEvidence  int            `json:"no_exact_evidence"`
+	AcceptedEvidence int            `json:"accepted_evidence"`
+	ReadReasons      map[string]int `json:"read_reasons,omitempty"`
 }
 
 var unifiedDNSLabel = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -121,6 +123,48 @@ func (d *UnifiedHostDiagnostic) Record(reason string) {
 	}
 }
 
+// RecordReadReason refines a single already-recorded denied/failed page read.
+// Never store a dynamic error, URL, query or response. Unknown categories
+// remain a single bounded counter.
+func (d *UnifiedDiagnostics) RecordReadReason(host *UnifiedHostDiagnostic, reason string) {
+	if d == nil {
+		return
+	}
+	if !validUnifiedReadReason(reason) {
+		reason = "unknown"
+	}
+	if d.ReadReasons == nil {
+		d.ReadReasons = map[string]int{}
+	}
+	d.ReadReasons[reason]++
+	if host != nil {
+		if host.ReadReasons == nil {
+			host.ReadReasons = map[string]int{}
+		}
+		host.ReadReasons[reason]++
+	}
+}
+
+func validUnifiedReadReason(reason string) bool {
+	switch reason {
+	case "host_or_route", "robots_fetch", "robots_invalid", "robots_disallow", "robots_content",
+		"page_fetch", "page_status", "page_mime", "page_header", "page_content", "unknown":
+		return true
+	}
+	return false
+}
+
+func validUnifiedReadReasons(counts map[string]int, total int) bool {
+	sum := 0
+	for reason, n := range counts {
+		if !validUnifiedReadReason(reason) || n < 1 || n > 5 || n > total {
+			return false
+		}
+		sum += n
+	}
+	return sum <= total
+}
+
 func validUnifiedHostDiagnostics(rows []UnifiedHostDiagnostic, total int) bool {
 	if len(rows) > 15 {
 		return false
@@ -139,20 +183,35 @@ func validUnifiedHostDiagnostics(rows []UnifiedHostDiagnostic, total int) bool {
 			}
 			sum += n
 		}
-		if sum > h.Results {
+		if sum > h.Results || !validUnifiedReadReasons(h.ReadReasons, h.PolicyDenied+h.ReadFailed) {
 			return false
 		}
 		results += h.Results
 	}
 	return results <= total
 }
+func unifiedReadReasonHostTotals(d *UnifiedDiagnostics) bool {
+	totals := map[string]int{}
+	for _, host := range d.Hosts {
+		for reason, n := range host.ReadReasons {
+			totals[reason] += n
+		}
+	}
+	for reason, n := range totals {
+		if n > d.ReadReasons[reason] {
+			return false
+		}
+	}
+	return true
+}
+
 func validUnifiedDiagnostics(d *UnifiedDiagnostics) bool {
 	if d == nil {
 		return true
 	} // old journals
 	return d.SearchQueries >= 0 && d.SearchQueries <= 3 && d.CandidateResults >= 0 && d.CandidateResults <= 15 && d.PageReads >= 0 && d.PageReads <= 5 && d.PDFCandidates >= 0 && d.PDFCandidates <= d.CandidateResults &&
-		d.PolicyDenied >= 0 && d.ReadFailed >= 0 && d.NoExactEvidence >= 0 && d.PolicyDenied+d.ReadFailed+d.NoExactEvidence <= d.PageReads &&
-		d.StructuredClaims >= 0 && d.StructuredClaims <= 2000 && d.ExtractAttempts >= 0 && d.ExtractAttempts <= 1 && d.ExtractedClaims >= 0 && d.ExtractedClaims <= 15 && validUnifiedHostDiagnostics(d.Hosts, d.CandidateResults)
+		d.PolicyDenied >= 0 && d.ReadFailed >= 0 && d.NoExactEvidence >= 0 && d.PolicyDenied+d.ReadFailed+d.NoExactEvidence <= d.PageReads && validUnifiedReadReasons(d.ReadReasons, d.PolicyDenied+d.ReadFailed) &&
+		d.StructuredClaims >= 0 && d.StructuredClaims <= 2000 && d.ExtractAttempts >= 0 && d.ExtractAttempts <= 1 && d.ExtractedClaims >= 0 && d.ExtractedClaims <= 15 && validUnifiedHostDiagnostics(d.Hosts, d.CandidateResults) && unifiedReadReasonHostTotals(d)
 }
 func UnifiedAccuracy(raw string) (string, bool) {
 	switch raw {
