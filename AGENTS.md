@@ -144,3 +144,9 @@ These are requirements, not claims that every feature is already implemented. Wh
   по независимой фиксированной выборке 96, отдельно verified precision,
   verified recall, отказы, неоднозначности и ошибки; новый pointer или
   синтетический тест не считается верным фото.
+
+## Unified Yandex expense accounting (owner decision, 31 December 2026)
+
+- Every physical paid Yandex HTTP dispatch must have a durable pre-send event and safe terminal outcome in the common server-side AI expense journal. This covers existing classic/beta/paired/approximate/night drawing, vision/review, photo discovery, purpose, biography, legacy/managed/city and future unified research; no unmetered fallback and no automatic replay of unknown requests. Keep the existing single-flight, explicit intent and job/pilot/owner limits; reservations are not charges and their historical estimates must not be added to the new summary.
+- The owner-only settings API shows recorded tariff-based estimated charges, known unresolved exposure, unpriced/partial requests and historical coverage separately. A provider usage count is not an invoice: do not present known estimates, rejected calls or unknown outcomes as exact debit; never reconstruct pre-journal spend. Use the published tariff version, currency and rounding, preserve old records, no raw provider data, secrets, prompts, URLs or personal identities. Persistence or lock failure disables paid dispatch rather than silently dropping accounting.
+- Release the accounting server before enabling unified paid search; verify with mock transports for all provider endpoints, retries/unknown/restart/storage failures, owner authorization, exact CI, and read-only settings on the deployed UI. Do not execute paid production tests.

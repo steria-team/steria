@@ -30,6 +30,7 @@ func (service *Service) researchCityPurpose(ctx context.Context, req citymap.Res
 	if service.purposeReader == nil || req.Scope != "building" {
 		return citymap.ResearchResult{}, fmt.Errorf("purpose unavailable")
 	}
+	ctx = withAIExpenseWorkflow(ctx, "city_purpose")
 	stage("research")
 	identity, _ := json.Marshal(map[string]any{"name": req.Name, "address": req.Address, "city": Cities[req.City].Name, "lat": req.Lat, "lon": req.Lon})
 	j := &job{Studio: service.studio, safeNotes: true}

@@ -165,6 +165,7 @@ func (biographer *Biographer) run(name string, works []houses.House) {
 	defer func() { <-biographer.slots }()
 	ctx, cancel := context.WithTimeout(context.Background(), biographyTimeout)
 	defer cancel()
+	ctx = withAIExpenseWorkflow(ctx, "biography")
 	job := &job{Studio: biographer.drawings.studio}
 	found, reason, err := biographer.write(ctx, job, name, works)
 	if err == nil {
