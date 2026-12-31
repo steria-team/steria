@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "status": "reviewed candidates only, supplemental to 001d8f3fd7917a936a5a51d0ba5f68f8f912dc51; no runtime or cached data",
+  "review_date": "2026-12-31",
+  "third_batch_metadata_response_sha256": "3ca3228ca38a6e36c573f7e493e293e4b3c1f0ac3d509ce11f46f805a4cc13fc",
+  "visual_checks": 6,
+  "new_reviewed_candidates": [
+    {
+      "feature_id": "msk-osm-relation-5969167",
+      "name": "Дом Пашкова",
+      "address_or_locality": "Воздвиженка 3/5, стр. 1",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "full central exterior, wings context",
+      "source_page": "https://commons.wikimedia.org/wiki/File:7315._Moscow._Pashkov_House.jpg",
+      "commons_page_id": 129056879,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/f9/7315._Moscow._Pashkov_House.jpg",
+      "original_sha1": "869e3ac3a66536dbd2ab043df597251fabf26bee",
+      "original_bytes": 1719689,
+      "original_dimensions": [
+        3696,
+        2448
+      ],
+      "original_sha256": "5ebb090e6c22f9ce473befcc4ce4e160127c92ef7f15f68a6bad34bafe92f8f0",
+      "author": "GAlexandrova",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "capture_date_source_reported": "2019-08-12",
+      "metadata_response_sha256": "3ca3228ca38a6e36c573f7e493e293e4b3c1f0ac3d509ce11f46f805a4cc13fc",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    },
+    {
+      "feature_id": "nyc-oti-49507",
+      "name": "Grand Central Terminal",
+      "address_or_locality": "105 E 42 St",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "exact named 42nd Street facade and clock; adjacent towers context",
+      "source_page": "https://commons.wikimedia.org/wiki/File:GCT_exterior.jpg",
+      "commons_page_id": 75818136,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/01/GCT_exterior.jpg",
+      "original_sha1": "b893cf6b85489c875b6b146434c8bd8fa71c942c",
+      "original_bytes": 13453672,
+      "original_dimensions": [
+        6000,
+        4000
+      ],
+      "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/GCT_exterior.jpg/960px-GCT_exterior.jpg",
+      "rendition_sha1": "311d44e84533a946f4847dbf97081ac45535ae95",
+      "rendition_sha256": "4c8c9e61ceda16dbf01559ce4c95491579e908ed61e306e125d05968b08e9e75",
+      "rendition_bytes": 203055,
+      "rendition_dimensions": [
+        960,
+        640
+      ],
+      "author": "Ɱ",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "capture_date_source_reported": "2019-01-07",
+      "metadata_response_sha256": "a008206e846c2907605c8a3a6d998c9dd71ba1898fa09a9ada89a1e59295610a",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    },
+    {
+      "feature_id": "bangkok-osm-way-1434802191",
+      "name": "Rattanakosin Exhibition Hall",
+      "address_or_locality": "Ratchadamnoen Klang",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "exact rounded facade at night; neighbor/pavement context",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Nitas_Rattanakosin.jpg",
+      "commons_page_id": 67219284,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/d/d3/Nitas_Rattanakosin.jpg",
+      "original_sha1": "9b57c0bf91391ae2269c3676377354648a304614",
+      "original_bytes": 7432949,
+      "original_dimensions": [
+        4878,
+        3252
+      ],
+      "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Nitas_Rattanakosin.jpg/960px-Nitas_Rattanakosin.jpg",
+      "rendition_sha1": "e2bdf52c5b2e3ad9f9e776cbf23bbb8277f71df5",
+      "rendition_sha256": "fa98fb33ec89d83ba3c95d02b838c170f161b4dc7d6d3328e1b18c8b35abf110",
+      "rendition_bytes": 209666,
+      "rendition_dimensions": [
+        960,
+        640
+      ],
+      "author": "Supanut Arunoprayote",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "capture_date_source_reported": "2018-03-10",
+      "metadata_response_sha256": "3ca3228ca38a6e36c573f7e493e293e4b3c1f0ac3d509ce11f46f805a4cc13fc",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    }
+  ],
+  "rejected": [
+    {
+      "feature_id": "nyc-oti-556382",
+      "source_page": "https://commons.wikimedia.org/wiki/File:New_York_Public_Library_Main_Branch_Exterior.jpg",
+      "reason": "verified original exact file but overly narrow entrance detail; unsuitable for documentary homepage",
+      "original_sha256": "82a7c786e219fb8e0265efa5136288ee6bd5ef747c82b14b4402a9e09f932a62"
+    },
+    {
+      "feature_id": "bangkok-osm-relation-20710624",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Bangkok_NationalGallery1.jpg",
+      "reason": "verified bytes depict interior of gallery with artworks, not exterior physical building",
+      "original_sha256": "9fb993a8bdab59eee658522a22dc55662de1000e3e8e3fca2c2d2629843b36e6"
+    }
+  ],
+  "unresolved": [
+    {
+      "feature_id": "samui-osm-way-242668516",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Wat_Plai_Laem_Temple,_Ko_Samui,_Thailand_(54150965614).jpg",
+      "reason": "rendition depicts distinct island hall, exact physical footprint not yet confirmed; camera proximity insufficient",
+      "rendition_sha256": "b97c6216885f5b6d0b0dd544e1497c17bb4cf9ede1344bc0b31e2c2b8cabc0f3"
+    },
+    {
+      "feature_id": "msk-osm-relation-7314898",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Cathedral_of_Christ_the_Saviour_2024.jpg",
+      "reason": "metadata only, not visually reviewed"
+    },
+    {
+      "feature_id": "nyc-oti-401853",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Woolworth_Building_Aug_2022_46.jpg",
+      "reason": "metadata only, not visually reviewed"
+    }
+  ]
+}
