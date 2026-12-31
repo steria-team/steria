@@ -64,9 +64,12 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 		if lookup.maps != nil {
 			described = lookup.maps.ProjectUnifiedLegacy(described)
 		}
+		if ownerSessionStatus(visitors, request) == http.StatusOK {
+			described.PhotoReference = houses.PublishedPhotoReference(described.Photo)
+		}
 		writeJSON(writer, http.StatusOK, described)
 	})
-	mux.HandleFunc("GET /v1/house/id/{id}", exactLegacyHouse(index, illustrator, purposes, lookup.maps))
+	mux.HandleFunc("GET /v1/house/id/{id}", exactLegacyHouse(index, illustrator, purposes, lookup.maps, visitors))
 	mux.HandleFunc("OPTIONS /v1/house/id/{id}", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/suggest", func(writer http.ResponseWriter, request *http.Request) {
 		attribute(writer)
@@ -198,6 +201,9 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 								if h, ok := d.House.(houses.House); ok {
 									if candidate, yes := maps[0].ApproximateCandidate(d); yes {
 										h = candidate
+									}
+									if ownerSessionStatus(visitors, request) == http.StatusOK {
+										h.PhotoReference = maps[0].OwnerPhotoReference(d, h)
 									}
 									writeJSON(writer, 200, describe(illustrator, purposes, h))
 								} else {

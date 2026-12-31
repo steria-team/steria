@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/houses"
 )
 
 var fields = map[string]bool{"name": true, "architect": true, "years": true, "style": true, "purpose": true, "description": true}
@@ -63,6 +64,16 @@ func (service *Service) ResearchMapFeature(ctx context.Context, req citymap.Rese
 		photoCtx, scope := withCommonsGate(ctx, req)
 		var photo *citymap.LicensedPhoto
 		var photoErr error
+		if req.ExplicitPhoto && req.PhotoOnly && req.Scope == "building" {
+			// Only the existing explicit owner lookup may retain one safe
+			// metadata pointer; the selected media rights path is unchanged.
+			req.PhotoReferenceSink = func(p *houses.PhotoReference) {
+				if result.PhotoReference == nil && p.ValidDiscovery() {
+					result.PhotoReference = p
+				}
+			}
+		}
+
 		if req.ExplicitPhoto {
 			if req.AllowYandexPhotoDiscovery && req.City == "msk" {
 				photo, photoErr = findCommonsBuildingPhoto(photoCtx, req, publicClient(), func(ctx context.Context, query string) ([]WebPhoto, error) {
