@@ -1,0 +1,259 @@
+{
+  "checked_at": "2026-12-31",
+  "input_sha256": "850f479412a97a7dfe9982472446bce6e130b5966f008e8f38e494b17bbdbe49",
+  "legacy_csv_gzip_sha256": "c1496d0ed97c7bae0899a52b7a89fe7412a143319cc10a5e27617e7dee8f61a3",
+  "records": [
+    {
+      "city": "bangkok",
+      "claims": [
+        {
+          "field": "style",
+          "precision": "source_architectural_style_label",
+          "raw_value": "Q744373",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q2495658/rev-2586358943/P149/Q2495658$2C470B9F-704D-4208-AF06-1EA62451905C",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q2495658"
+          },
+          "value": "неороманский стиль"
+        },
+        {
+          "field": "style",
+          "precision": "source_exterior_mixed_style",
+          "raw_value": "Смешанный стиль; романский фасад",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "assumption-cathedral/architecture-facade",
+            "title": "Assumption Cathedral",
+            "url": "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+          },
+          "value": "Смешанный стиль; романский фасад"
+        },
+        {
+          "field": "years",
+          "precision": "source_construction_period_current_building",
+          "raw_value": "1909–1918",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "assumption-cathedral/history-current-1909-1918",
+            "title": "Assumption Cathedral",
+            "url": "https://www.assumption-cathedral.com/2012/05/23/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%A7%E0%B8%B1%E0%B8%95%E0%B8%B4%E0%B8%AD%E0%B8%B2%E0%B8%AA%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%B1%E0%B8%AA%E0%B8%AA%E0%B8%B1%E0%B8%A1/"
+          },
+          "value": "1909–1918"
+        },
+        {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Католический кафедральный собор",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "assumption-cathedral/architecture-purpose",
+            "title": "Assumption Cathedral",
+            "url": "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+          },
+          "value": "Католический кафедральный собор"
+        }
+      ],
+      "feature_id": "bangkok-osm-way-32005418",
+      "footprints_sha256": "edf8ffe0c066b7ea45f4f01a5afe669d3a82ee74ee88af74d0fa85f2b04ab4f1",
+      "geometry_sha256": "264f8e7ec4c8d8d932635f0adb1a153551892b6d90bd2a9ee21866b92cdd480c",
+      "identity_review": "Exact OSM way, equal complete frozen cathedral polygon and direct current Wikidata link; precise Wikidata point inside physical cathedral, not the parish or a district.",
+      "legacy": null,
+      "lookup_id": "bangkok-osm-way-32005418",
+      "map_snapshot": "2026-12-26T00:00:00Z",
+      "map_transport_sha256": "3f84e42f24dc355338c2081c98ff7d411abdc585fa7803fe5184e1ce298a9682",
+      "osm_address": "",
+      "osm_name": "",
+      "qid": "Q2495658",
+      "scope": "building",
+      "source_id": "way/32005418",
+      "source_url": "https://www.openstreetmap.org/way/32005418",
+      "source_version": 24,
+      "wikidata_point": {
+        "lat": 13.7231,
+        "lon": 100.5152,
+        "precision": 1e-05,
+        "statement_id": "q2495658$CA978FCE-F9D6-46AE-9521-F30AE4AC6BDD"
+      }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "years",
+          "precision": "source_building_start_period",
+          "raw_value": "late C17",
+          "source": {
+            "license": "ODbL-1.0",
+            "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "way/128945764/rev-8/start_date",
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/way/128945764"
+          },
+          "value": "конец XVII в."
+        },
+        {
+          "field": "years",
+          "precision": "source_register_creation_change_period",
+          "raw_value": "1680-е – начало XVIII в.",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "minkultury-1145-2024-06-14/row-25",
+            "title": "Минкультуры России: приказ №1145",
+            "url": "https://pravo.ppt.ru/prikaz/minkultury/n-1145-298894"
+          },
+          "value": "1680-е – начало XVIII в."
+        }
+      ],
+      "feature_id": "msk-osm-way-128945764",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "a86900d4efdce43edeadbfaf224e4b4f247452e164830f311744f54ee8aa047e",
+      "identity_review": "Exact OSM way and equal complete frozen polygon; exact numbered building address including structure 37 and distinctive name. Late C17 retained as period, not a fabricated year.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-128945764",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Новодевичий проезд, 1 с37",
+      "osm_name": "Казначейские палаты",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/128945764",
+      "source_url": "https://www.openstreetmap.org/way/128945764",
+      "source_version": 8,
+      "wikidata_point": null
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "years",
+          "precision": "source_building_start_year",
+          "raw_value": "1966",
+          "source": {
+            "license": "ODbL-1.0",
+            "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "way/30858316/rev-11/start_date",
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/way/30858316"
+          },
+          "value": "1966"
+        },
+        {
+          "field": "years",
+          "precision": "source_building_year",
+          "raw_value": "1966",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6",
+            "title": "Совет депутатов Нагатинского Затона",
+            "url": "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf#page=2"
+          },
+          "value": "1966"
+        }
+      ],
+      "feature_id": "msk-osm-way-30858316",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "db62c6a2fab4a13deb355b7b3c877b9aabd4961b233488f63dafbd7eb196dda7",
+      "identity_review": "Exact OSM way and equal complete frozen polygon; exact numbered residential apartment building address, source tag denotes building start, not independently confirmed.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-30858316",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Судостроительная улица, 12",
+      "osm_name": "",
+      "qid": "",
+      "scope": "building",
+      "source_id": "way/30858316",
+      "source_url": "https://www.openstreetmap.org/way/30858316",
+      "source_version": 11,
+      "wikidata_point": null
+    },
+    {
+      "city": "spb",
+      "claims": [
+        {
+          "field": "style",
+          "precision": "source_architectural_style_label",
+          "raw_value": "Q54111",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q4155887/rev-2255712437/P149/Q4155887$1c0e0e5a-4ce6-0aea-e554-8518ff670cdf",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q4155887"
+          },
+          "value": "архитектура неоклассицизма"
+        },
+        {
+          "field": "style",
+          "precision": "source_reconstruction_style",
+          "raw_value": "Неоренессанс (перестройка 1844 года)",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "faberge-palace-history/rebuild-1844",
+            "title": "Музей Фаберже",
+            "url": "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca"
+          },
+          "value": "Неоренессанс (перестройка 1844 года)"
+        },
+        {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Музей Фаберже",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "faberge-palace-history/current-museum",
+            "title": "Музей Фаберже",
+            "url": "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca"
+          },
+          "value": "Музей Фаберже"
+        }
+      ],
+      "feature_id": "spb-osm-relation-1484228",
+      "footprints_sha256": "819c2efb99d067ff8f35b2c9cdda121106c1c4ee8d4a605d79ef56030d3c9261",
+      "geometry_sha256": "d28131671b8ea82617128789f97dfa221e260e734e503a70a9cbe034d7129392",
+      "identity_review": "Unique legacy point inside the named Shuvalov Palace frozen contour, direct frozen OSM Wikidata ID, exact street and number plus distinctive palace name. Explicitly reviewed letter A, not a number-only parcel join.",
+      "legacy": {
+        "address": "191011, г.Санкт-Петербург, набережная реки Фонтанки, дом 21, литера А",
+        "id": "3e7bb3794d43ee29",
+        "lat": 59.934896,
+        "lon": 30.342599,
+        "name": "Дворец Нарышкиных - Дворец Шуваловых - Дом Дружбы и мира"
+      },
+      "lookup_id": "3e7bb3794d43ee29",
+      "map_snapshot": "2026-12-29T21:22:51Z",
+      "map_transport_sha256": "819c2efb99d067ff8f35b2c9cdda121106c1c4ee8d4a605d79ef56030d3c9261",
+      "osm_address": "21, набережная реки Фонтанки, Санкт-Петербург, 191023",
+      "osm_name": "Шуваловский Дворец",
+      "qid": "Q4155887",
+      "scope": "building",
+      "source_id": "relation/1484228",
+      "source_url": "https://www.openstreetmap.org/relation/1484228",
+      "source_version": 28,
+      "wikidata_point": {
+        "lat": 59.934694444444,
+        "lon": 30.343083333333,
+        "precision": 2.7777777777778e-05,
+        "statement_id": "Q4155887$49FCB556-6AB8-491F-886C-26085D990262"
+      }
+    }
+  ],
+  "version": "free-building-overlay-v1-2026-12-31"
+}

@@ -2,10 +2,10 @@
 # Deterministic transport of a verified, prebuilt city pack. No raw tarball
 # is left in the repository; Docker reconstructs and verifies it at build time.
 set -eu
-city=${1:?city msk or bangkok}
+city=${1:?city msk, bangkok or nyc}
 parent=${2:?directory containing city.pack}
 out=${3:?destination directory}
-case "$city" in msk|bangkok) ;; *) exit 2;; esac
+case "$city" in msk|bangkok|nyc) ;; *) exit 2;; esac
 test -f "$parent/$city.pack/manifest.json"
 mkdir -p "$out"
 tmp=$(mktemp -d)

@@ -4,6 +4,8 @@ package citymap
 import (
 	"bufio"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -106,7 +108,9 @@ type cityIndex struct {
 	geometry            *os.File
 	spool               *bufio.Writer
 	offset              int64
-	reviewedSamuiSource *samuiReviewedSourceBinding // one exact reviewed contour, not serialized
+	reviewedSamuiSource *samuiReviewedSourceBinding  // one exact reviewed contour, not serialized
+	freeTransportSHA256 string                       // exact validated compressed SPb source used for embedded facts
+	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
 }
 type Map struct {
 	sharedFeedMu sync.Mutex
@@ -159,11 +163,20 @@ func Load(dir string, legacy *houses.Index, cacheDirs ...string) (*Map, error) {
 		if os.IsNotExist(err) {
 			file, err = os.Open(path + ".gz")
 			if err == nil {
+				var compressed io.Reader = file
+				compressedHash := sha256.New()
+				if c.ID == "spb" {
+					compressed = io.TeeReader(file, compressedHash)
+				}
 				var stream *gzip.Reader
-				stream, err = gzip.NewReader(file)
+				stream, err = gzip.NewReader(compressed)
 				if err == nil {
 					err = readFeatures(stream, c, idx, legacy)
 					stream.Close()
+					if err == nil && c.ID == "spb" {
+						// Hash the exact transport while the existing decoder reads.
+						idx.freeTransportSHA256 = hex.EncodeToString(compressedHash.Sum(nil))
+					}
 				}
 				file.Close()
 			}
@@ -311,6 +324,21 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 					f.Properties = raw.Properties.Properties
 					if f.ID == samuiReviewedPagodaID {
 						idx.reviewedSamuiSource = raw.reviewedSource()
+					}
+				} else if c.ID == "spb" {
+					var raw freeInputFeature
+					if err := decoder.Decode(&raw); err != nil {
+						return err
+					}
+					f = raw.Feature
+					f.Properties = raw.Properties.Properties
+					if _, reviewed := freeBuildingOverlay.byFeature[c.ID+"/"+f.ID]; reviewed {
+						if binding, ok := raw.freeSource(); ok {
+							if idx.freeBindings == nil {
+								idx.freeBindings = make(map[string]freeSourceBinding)
+							}
+							idx.freeBindings[f.ID] = binding
+						}
 					}
 				} else if err := decoder.Decode(&f); err != nil {
 					return err

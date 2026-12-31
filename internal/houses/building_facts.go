@@ -103,6 +103,11 @@ func safeFactURL(raw string) bool {
 // frozen Bangkok source manifest. No generic query/fragment exception and no
 // AI-produced facts; scope, publisher, source ID, and evidence must all agree.
 func safeReviewedPackFactURL(f ResearchFact) bool {
+	// The independently reviewed municipal resolution links directly to its
+	// exact table page. Do not allow arbitrary fragment-bearing source URLs.
+	if f.Confidence == "source_reported" && f.Verified != nil && !*f.Verified && f.Evidence == "reviewed_public_facts" && f.Source.Match == "mapped physical building" && f.Source.SourceID == "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6" && f.Source.Title == "Совет депутатов Нагатинского Затона" && f.Value == "1966" && f.Precision == "source_building_year" && f.Source.License == "" && f.Source.LicenseURL == "" {
+		return f.Source.URL == "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf#page=2"
+	}
 	if f.Confidence != "source_reported" || f.Verified == nil || *f.Verified || f.Evidence != "public_source" || f.Source.Match != "mapped physical building" {
 		return false
 	}

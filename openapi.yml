@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.22.1
+  version: 0.23.0
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -36,7 +36,7 @@ paths:
                       type: object
                       required: [id, name, lat, lon, zoom, bounds, footprints]
                       properties:
-                        id: {type: string, enum: [spb, samui, msk, bangkok]}
+                        id: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
                         name: {type: string}
                         lat: {type: number}
                         lon: {type: number}
@@ -61,7 +61,7 @@ paths:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui, msk, bangkok]}
+          schema: {type: string, enum: [samui, msk, bangkok, nyc]}
         - name: offset
           in: query
           schema: {type: integer, minimum: 0, default: 0}
@@ -92,7 +92,7 @@ paths:
       parameters:
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc], default: spb}
         - name: bbox
           in: query
           required: true
@@ -268,7 +268,7 @@ paths:
           schema: {type: string}
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc], default: spb}
         - name: enrichment
           in: query
           description: 1 отображает статус последней/активной site-попытки; без параметра верхнеуровневый статус здания сохраняется
@@ -400,7 +400,7 @@ paths:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui, msk, bangkok]}
+          schema: {type: string, enum: [samui, msk, bangkok, nyc]}
       responses:
         '200':
           description: Результат либо сохранённое состояние
@@ -429,7 +429,7 @@ paths:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui, msk, bangkok]}
+          schema: {type: string, enum: [samui, msk, bangkok, nyc]}
         - name: discovery
           in: query
           description: Опциональный платный Яндекс discovery только для владельца в фиксированном пилоте; без параметра бесплатный Commons.
@@ -518,7 +518,7 @@ paths:
       parameters:
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc], default: spb}
         - name: address
           in: query
           required: true
@@ -580,10 +580,10 @@ paths:
           in: query
           schema:
             type: string
-            enum: [spb, samui, msk, bangkok]
+            enum: [spb, samui, msk, bangkok, nyc]
         - name: feature_id
           in: query
-          description: ID выбранного контура для samui, msk, bangkok; исключается из списка.
+          description: ID выбранного контура для samui, msk, bangkok, nyc; исключается из списка.
           schema:
             type: string
         - name: address
@@ -649,7 +649,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [spb, samui, msk, bangkok]
+            enum: [spb, samui, msk, bangkok, nyc]
         - name: name
           in: query
           required: true
@@ -700,7 +700,7 @@ paths:
         in: query
         schema:
           type: string
-          enum: [spb, samui, msk, bangkok]
+          enum: [spb, samui, msk, bangkok, nyc]
       - name: name
         in: query
         required: true
@@ -775,7 +775,7 @@ paths:
       parameters:
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui, msk, bangkok], default: spb}
+          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc], default: spb}
         - name: q
           in: query
           description: Введённый текст. Больше 100 символов подсказок не дают.
@@ -1028,7 +1028,7 @@ paths:
       - name: city
         in: query
         description: Обязателен для карты вне СПб
-        schema: {type: string, enum: [spb, samui, msk, bangkok]}
+        schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
       - name: feature_id
         in: query
         description: Точный ID контура вне СПб; сервер проверяет соответствие hash id
@@ -1085,7 +1085,7 @@ paths:
           schema: {type: string}
         - name: city
           in: query
-          schema: {type: string, enum: [spb, samui, msk, bangkok]}
+          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
         - name: feature_id
           in: query
           schema: {type: string}
@@ -1358,7 +1358,7 @@ paths:
                       required: [house_id, algorithm, edition, stage, category, status, first_at, last_at, count]
                       properties:
                         house_id: {type: string}
-                        city: {type: string, enum: [spb, samui, msk, bangkok]}
+                        city: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
                         algorithm: {type: string, enum: [classic, beta, approximate, geometry_canary]}
                         edition: {type: string}
                         stage: {type: string}
@@ -1841,7 +1841,7 @@ components:
       properties:
         building_facts: {$ref: "#/components/schemas/BuildingFacts"}
         id: {type: string}
-        city: {type: string, enum: [spb, samui, msk, bangkok]}
+        city: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
         district_id: {type: string}
         status: {type: string, enum: [known, metadata_only, researching, partial, not_found, failed]}
         stage: {type: string, enum: [identification, research, searching_web, reading_sources, extracting, checking_sources, photos, saving, done, failed]}
