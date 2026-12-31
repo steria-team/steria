@@ -884,7 +884,7 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 		d, _ = responseDetail(city, id)
 		return d, 202, nil
 	case "partial", "known":
-		photoOnly = !managed && d.City == "samui" && r.photoBackfill && rec.Photo == nil && rec.PhotoCheckedAt.IsZero() && r.db.Records[photoKey(city, id)].Status == ""
+		// Ordinary card research is text-only for every role. Photo addition requires an explicit admin workflow.
 		if !photoOnly && !refresh {
 			r.mu.Unlock()
 			d, _ = responseDetail(city, id)
@@ -985,7 +985,7 @@ func (m *Map) StartAlgorithmAccuracy(_ context.Context, city, id, user string, o
 		}
 	}
 
-	req := ResearchRequest{City: d.City, ID: d.ID, Name: reqName, Address: reqAddress, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, Managed: managed && !photoOnly, Accuracy: accuracy, SkipPhoto: !photoOnly && (r.db.Records[photoKey(city, id)].Status != "" || rec.Photo != nil || !rec.PhotoCheckedAt.IsZero() && !(managed && !rec.ManagedAttempted))}
+	req := ResearchRequest{City: d.City, ID: d.ID, Name: reqName, Address: reqAddress, Lat: d.Lat, Lon: d.Lon, PhotoOnly: photoOnly, Refresh: refresh, Managed: managed && !photoOnly, Accuracy: accuracy, SkipPhoto: true}
 	req.Scope = "building"
 	if anchor != nil {
 		req.AnchorID = anchor.SourceID
@@ -1078,6 +1078,13 @@ func (r *Research) run(id string, req ResearchRequest) {
 	r.setStage(id, "saving")
 	req.Trace.Stage("saving")
 	now := r.now().UTC()
+	// Defense in depth: a text-only request may never publish a
+	// provider-supplied photo even if a provider ignores SkipPhoto.
+	if req.SkipPhoto {
+		result.Photo = nil
+		result.PhotoAttempted = false
+		result.PhotoFailure = PhotoFailure{}
+	}
 	if result.Photo != nil && (!validLicensedPhoto(result.Photo) || !photoNear(req.Lat, req.Lon, result.Photo)) {
 		result.Photo = nil
 	}
@@ -1116,7 +1123,7 @@ func (r *Research) run(id string, req ResearchRequest) {
 			rec.Stage = "failed"
 			rec.Reason = "photo_search_failed"
 		}
-	} else if req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
+	} else if (req.Refresh && (len(old.Info) > 0 || old.Photo != nil)) || (req.SkipPhoto && old.Photo != nil) {
 		rec.Info = mergeResearchFacts(old.Info, result.Facts)
 		if len(rec.Info) == len(old.Info) && rec.Photo == old.Photo {
 			rec.At = old.At
@@ -1175,7 +1182,7 @@ func (r *Research) run(id string, req ResearchRequest) {
 			r.db.NightStoppedReason = "storage_failure"
 		}
 		rec.TraceCommitted = false
-		if req.PhotoOnly || req.Refresh && (len(old.Info) > 0 || old.Photo != nil) {
+		if req.PhotoOnly || req.Refresh && (len(old.Info) > 0 || old.Photo != nil) || req.SkipPhoto && old.Photo != nil {
 			rec.Status = "partial"
 			rec.Info = old.Info
 			rec.FactClaims = old.FactClaims

@@ -90,8 +90,8 @@ func TestNightOrdinaryCityPaidAdmissionAndFreePhoto(t *testing.T) {
 	if _, code, _ := m.StartNightResearch("samui", site, "owner", true, "strict"); code != 503 {
 		t.Fatal("stopped ledger was bypassed", code)
 	}
-	// Ordinary free photo remains eligible; no paid discovery permission.
-	if d, code, err := m.StartPhoto("samui", samui, "visitor", false); code != 202 || err != nil {
+	// Explicit owner free photo remains eligible; no paid discovery permission.
+	if d, code, err := m.StartPhoto("samui", samui, "owner", true); code != 202 || err != nil {
 		t.Fatal("free photo blocked", d, code, err)
 	}
 	select {

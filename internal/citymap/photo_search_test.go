@@ -3,6 +3,7 @@ package citymap
 import (
 	"context"
 	"github.com/steria-team/steria/internal/houses"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -47,17 +48,49 @@ func TestExplicitMetroPhotoDurabilityQuotaAndDedup(t *testing.T) {
 	if before.PhotoSearchAvailable == nil || !*before.PhotoSearchAvailable || h.Photo != nil {
 		t.Fatal(before)
 	}
-	if d, code, e := m.StartPhoto("msk", id, "visitor", false); e != nil || code != 202 || d.PhotoStatus != "searching" {
+	if d, code, e := m.StartPhoto("msk", id, "owner", true); e != nil || code != 202 || d.PhotoStatus != "searching" {
 		t.Fatal(d, code, e)
 	}
 	req := <-calls
 	if req.ID != id || req.City != "msk" {
 		t.Fatal(req)
 	}
-	if _, code, _ := m.StartPhoto("msk", id, "another", false); code != 202 {
+	// Capture the durable reservation before the blocked mock completes;
+	// a new process must not replay or claim a published photo.
+	crashDir := t.TempDir()
+	raw, e := os.ReadFile(filepath.Join(journalDir, "research.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(crashDir, "research.json"), raw, 0600); e != nil {
+		t.Fatal(e)
+	}
+	crashed, e := Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = crashed.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	if e = crashed.EnableFullResearch(crashDir, 1, 1, provider); e != nil {
+		t.Fatal(e)
+	}
+	recovered, _ := crashed.Detail("msk", id)
+	if recovered.PhotoStatus != "failed" || recovered.House.(houses.House).Photo != nil {
+		t.Fatal(recovered)
+	}
+	if d, code, e := crashed.StartPhoto("msk", id, "owner", true); e != nil || code != 200 || d.PhotoStatus != "failed" {
+		t.Fatal(d, code, e)
+	}
+	if len(calls) != 0 {
+		t.Fatal("replayed interrupted owner photo")
+	}
+	crashed.Close()
+
+	if _, code, _ := m.StartPhoto("msk", id, "owner", true); code != 202 {
 		t.Fatal(code)
 	}
-	if d, code, _ := m.StartPhoto("bangkok", "bangkok-osm-way-4", "visitor", false); code != 429 || d.PhotoReason != "daily_limit" {
+	if d, code, _ := m.StartPhoto("bangkok", "bangkok-osm-way-4", "visitor", false); code != 403 || d.PhotoReason != "owner_photo_required" {
 		t.Fatal(code, d)
 	}
 	close(release)
@@ -147,7 +180,7 @@ func TestPhotoFailureDiagnosticDurableAndNoRetryPolicyChange(t *testing.T) {
 	}
 	m := open()
 	id := "msk-osm-way-3"
-	if d, status, e := m.StartPhoto("msk", id, "visitor", false); status != 202 || e != nil {
+	if d, status, e := m.StartPhoto("msk", id, "owner", true); status != 202 || e != nil {
 		t.Fatal(d, status, e)
 	}
 	<-calls
@@ -166,7 +199,7 @@ func TestPhotoFailureDiagnosticDurableAndNoRetryPolicyChange(t *testing.T) {
 	if last.PhotoReason != "photo_search_failed" || last.PhotoFailureCode != "commons_maxlag" || last.PhotoFailureStatus != 200 || last.PhotoFailureAt == nil || last.PhotoRetryAt == nil || last.PhotoRetryAt.Sub(*last.PhotoFailureAt) != 10*time.Minute {
 		t.Fatal(last)
 	}
-	if d, status, e := m.StartPhoto("msk", id, "another", false); status != 200 || e != nil || d.PhotoFailureCode != "commons_maxlag" {
+	if d, status, e := m.StartPhoto("msk", id, "owner", true); status != 200 || e != nil || d.PhotoFailureCode != "commons_maxlag" {
 		t.Fatal(d, status, e)
 	}
 	m.Close()
@@ -222,7 +255,7 @@ func TestCommonsSharedGateBlocksOtherCardsAndAutomaticReplay(t *testing.T) {
 		return m
 	}
 	m := open()
-	if d, status, e := m.StartPhoto("msk", "msk-osm-way-3", "visitor", false); status != 202 || e != nil {
+	if d, status, e := m.StartPhoto("msk", "msk-osm-way-3", "owner", true); status != 202 || e != nil {
 		t.Fatal(d, status, e)
 	}
 	<-calls
@@ -247,7 +280,7 @@ func TestCommonsSharedGateBlocksOtherCardsAndAutomaticReplay(t *testing.T) {
 	if d.PhotoSearchAvailable == nil || *d.PhotoSearchAvailable || d.AutoPhotoAvailable == nil || *d.AutoPhotoAvailable || d.PhotoReason != "commons_backoff" {
 		t.Fatal(d)
 	}
-	if d, status, e := m.StartPhoto("msk", "msk-osm-way-4", "visitor", false); status != 429 || e != nil || d.PhotoReason != "commons_backoff" || len(calls) != 0 {
+	if d, status, e := m.StartPhoto("msk", "msk-osm-way-4", "owner", true); status != 429 || e != nil || d.PhotoReason != "commons_backoff" || len(calls) != 0 {
 		t.Fatal(d, status, e)
 	}
 	m.research.commons.now = func() time.Time { return time.Now().Add(20 * time.Minute) }
@@ -255,7 +288,7 @@ func TestCommonsSharedGateBlocksOtherCardsAndAutomaticReplay(t *testing.T) {
 	if d.PhotoSearchAvailable == nil || !*d.PhotoSearchAvailable || d.AutoPhotoAvailable == nil || *d.AutoPhotoAvailable {
 		t.Fatal(d)
 	}
-	if d, status, e := m.StartPhoto("msk", "msk-osm-way-4", "visitor", false); status != 202 || e != nil {
+	if d, status, e := m.StartPhoto("msk", "msk-osm-way-4", "owner", true); status != 202 || e != nil {
 		t.Fatal(d, status, e)
 	}
 	<-calls

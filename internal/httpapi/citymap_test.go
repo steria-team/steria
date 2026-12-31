@@ -222,6 +222,20 @@ func TestSamuiEnrichedCardAndFeedReadOnly(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+	if d, code, _ := m.StartPhoto("samui", "samui-osm-way-1", "owner", true); code != 202 {
+		t.Fatal(d, code)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for {
+		d, _ := m.Detail("samui", "samui-osm-way-1")
+		if d.PhotoStatus == "ready" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
 	r := request(app, "GET", "/v1/city/houses?city=samui&limit=1", "")
 	var page struct {
 		Houses []houses.House
@@ -249,7 +263,7 @@ func TestSamuiEnrichedCardAndFeedReadOnly(t *testing.T) {
 	if r := request(app, "GET", "/v1/city/houses?city=samui&offset=1&limit=1", ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"houses":[]`) {
 		t.Fatal(r.Code, r.Body)
 	}
-	if calls != 1 {
+	if calls != 2 {
 		t.Fatal("GET triggered research", calls)
 	}
 }
