@@ -59,6 +59,8 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 		}
 		writeJSON(writer, http.StatusOK, described)
 	})
+	mux.HandleFunc("GET /v1/house/id/{id}", exactLegacyHouse(index, illustrator, purposes, lookup.maps))
+	mux.HandleFunc("OPTIONS /v1/house/id/{id}", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/suggest", func(writer http.ResponseWriter, request *http.Request) {
 		attribute(writer)
 		// The dataset only changes with a new version of the server.

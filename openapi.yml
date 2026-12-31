@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.24.0
+  version: 0.24.1
   description: |
     Поиск зданий Санкт-Петербурга. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -614,6 +614,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MapDetail'
+
+  /v1/house/id/{id}:
+    get:
+      summary: Открыть конкретное здание Петербурга по стабильному идентификатору
+      description: Только чтение публичной карточки, без поиска адреса, подмены зданием из другого города и запуска AI.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[0-9a-f]{16}$'}
+        - name: city
+          in: query
+          schema: {type: string, enum: [spb]}
+      responses:
+        '200':
+          description: Карточка с точным идентификатором legacy_id
+          headers:
+            X-Data-Attribution:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/House'
+                  - type: object
+                    required: [legacy_id]
+                    properties:
+                      legacy_id: {type: string, pattern: '^[0-9a-f]{16}$'}
+        '404':
+          description: Идентификатор неизвестен, неверен или относится к другому городу
 
   /v1/house:
     get:
