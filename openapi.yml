@@ -2751,6 +2751,8 @@ components:
           example: 30.32587
         photo:
           $ref: '#/components/schemas/Photo'
+        photo_reference:
+          $ref: '#/components/schemas/PhotoReference'
         illustration:
           type: string
           description: |
@@ -2804,6 +2806,24 @@ components:
         stage:
           type: string
           enum: [queued, searching, studying, reviewing, painting]
+    PhotoReference:
+      type: object
+      description: Only on exact authenticated owner cards. External source-page link, never photo bytes or display/AI permission. Metadata candidate is not visual verification.
+      required: [source_page, source_title, subject_status, license_status, evidence, discovery_only]
+      properties:
+        source_page: {type: string, format: uri}
+        source_title: {type: string}
+        subject_status: {type: string, enum: [published, metadata_exact_unverified_visual]}
+        license_status: {type: string, enum: [recorded, unverified]}
+        capture_date: {type: string, format: date}
+        author: {type: string}
+        license: {type: string}
+        source_revision_url: {type: string, format: uri}
+        source_attribution_license: {type: string, description: WLM source database metadata license, not photo file rights}
+        source_attribution_license_url: {type: string, format: uri}
+        evidence: {type: string, enum: [existing_published_photo, strict_commons_identity_coordinates, wlm_exact_address_point]}
+        discovery_only: {type: boolean}
+
     Photo:
       type: object
       description: |

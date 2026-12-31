@@ -166,6 +166,9 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			if candidate, yes := m.ApproximateCandidate(d); yes {
 				h = candidate
 			}
+			if ownerSessionStatus(visitors, r) == http.StatusOK {
+				h.PhotoReference = m.OwnerPhotoReference(d, h)
+			}
 			d.House = describe(illustrator, purposes, h)
 		}
 		if status == 202 {
@@ -364,6 +367,9 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			if h, ok := detail.House.(houses.House); ok {
 				if candidate, yes := m.ApproximateCandidate(detail); yes {
 					h = candidate
+				}
+				if ownerSessionStatus(visitors, r) == http.StatusOK {
+					h.PhotoReference = m.OwnerPhotoReference(detail, h)
 				}
 				described := describe(illustrator, purposes, h)
 				detail.House = described
