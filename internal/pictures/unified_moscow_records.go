@@ -182,7 +182,7 @@ func unifiedMoscowRecordClaims(req citymap.ResearchRequest, sourceURL, page stri
 	var matches []map[string][]citymap.Fact
 	page = unifiedRecordComments.ReplaceAllString(scripts.ReplaceAllString(page, " "), " ")
 	for _, table := range unifiedRecordTable.FindAllStringSubmatch(page, -1) {
-		if unifiedRecordHidden.MatchString(table[1]) || unifiedNestedTable.MatchString(table[2]) || wiki && !unifiedWikiInfobox(table[1]) || len(table[2]) > 48<<10 {
+		if strings.Contains(table[2], reviewedGap) || unifiedRecordHidden.MatchString(table[1]) || unifiedNestedTable.MatchString(table[2]) || wiki && !unifiedWikiInfobox(table[1]) || len(table[2]) > 48<<10 {
 			continue
 		}
 		rows := map[string][]string{}

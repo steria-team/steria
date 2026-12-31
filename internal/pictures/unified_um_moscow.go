@@ -147,16 +147,16 @@ func umMoscowAddress(raw string) (moscowAddress, bool) {
 	return a, ok
 }
 
-func unifiedUMMoscowClaims(req citymap.ResearchRequest, sourceURL, page string) map[string][]citymap.Fact {
+func unifiedUMMoscowIdentity(req citymap.ResearchRequest, sourceURL, page string) (*umBuildingRecord, citymap.Source, bool) {
 	u, ok := safeRetrievalURL(sourceURL)
 	if !ok || !strings.EqualFold(u.Hostname(), "um.mos.ru") || !unifiedSourcePathAllowed(u) ||
 		req.City != "msk" || req.Scope != "building" || req.UnifiedContainsPoint == nil ||
 		!unifiedPageAllowed(page) || !strings.Contains(strings.ToLower(page), "creative commons attribution 3.0") {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	target, _, ok := unifiedMoscowRecordAddress(req.Address)
 	if !ok {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	// Only the publisher's one explicit LandmarksOrHistoricalBuildings
 	// object, never related cards, breadcrumb list, article prose or photos.
@@ -165,14 +165,14 @@ func unifiedUMMoscowClaims(req citymap.ResearchRequest, sourceURL, page string) 
 		raw := []byte(match[1])
 		if !uniqueUMJSON(raw) {
 			if bytes.Contains(raw, []byte("LandmarksOrHistoricalBuildings")) {
-				return nil
+				return nil, citymap.Source{}, false
 			}
 			continue
 		}
 		var rec umBuildingRecord
 		if json.Unmarshal(raw, &rec) != nil {
 			if bytes.Contains(raw, []byte("LandmarksOrHistoricalBuildings")) {
-				return nil
+				return nil, citymap.Source{}, false
 			}
 			continue
 		}
@@ -182,30 +182,38 @@ func unifiedUMMoscowClaims(req citymap.ResearchRequest, sourceURL, page string) 
 		records = append(records, rec)
 	}
 	if len(records) != 1 {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	rec := records[0]
 	if rec.Context != "https://schema.org" || !unifiedRecordPhysical(rec.Name) || rec.Address.Type != "PostalAddress" ||
 		!unifiedRecordCity(rec.Address.City) || (rec.Address.Country != "Россия" && rec.Address.Country != "RU") ||
 		rec.Geo.Type != "GeoCoordinates" || rec.Geo.Lat == nil || rec.Geo.Lon == nil || len(rec.Properties) > 32 {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	addr, addrOK := umMoscowAddress(rec.Address.Street)
 	if !addrOK || addr != target {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	lat, lon := *rec.Geo.Lat, *rec.Geo.Lon
 	if math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lat, 0) || math.IsInf(lon, 0) || !req.UnifiedContainsPoint(lon, lat) {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	// Fingerprint only the parsed factual record (no article prose or images).
 	// Retain a stable evidence identifier rather than raw response content.
 	recordBytes, err := json.Marshal(rec)
 	if err != nil {
-		return nil
+		return nil, citymap.Source{}, false
 	}
 	recordHash := sha256.Sum256(recordBytes)
 	source := citymap.Source{URL: u.String(), Title: "Узнай Москву (Правительство Москвы)", SourceID: "um-jsonld-sha256:" + hex.EncodeToString(recordHash[:]), Match: "exact_public_building", License: "CC BY 3.0", LicenseURL: "https://creativecommons.org/licenses/by/3.0/"}
+	return &rec, source, true
+}
+
+func unifiedUMMoscowClaims(req citymap.ResearchRequest, sourceURL, page string) map[string][]citymap.Fact {
+	rec, source, ok := unifiedUMMoscowIdentity(req, sourceURL, page)
+	if !ok {
+		return nil
+	}
 	makeFact := func(value, precision string) citymap.Fact {
 		return citymap.Fact{Value: value, Source: source, CheckedAt: time.Now().UTC().Format(time.RFC3339), Precision: precision}.WithProvenance(false)
 	}

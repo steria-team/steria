@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/steria-team/steria/internal/citymap"
+	html5 "golang.org/x/net/html"
 )
 
 // EnableUnifiedBuildingResearch accepts only operator-reviewed exact hosts.
@@ -254,12 +255,7 @@ func unifiedPageAllowed(raw string) bool {
 	if strings.Contains(low, "<meta") && (strings.Contains(low, "noai") || strings.Contains(low, "nosnippet") || strings.Contains(low, "noindex")) {
 		return false
 	}
-	for _, bad := range []string{`"isaccessibleforfree":false`, `"isaccessibleforfree": false`, "subscribe to continue reading", "sign in to continue reading", "подпишитесь, чтобы продолжить чтение"} {
-		if strings.Contains(low, bad) {
-			return false
-		}
-	}
-	return true
+	return unifiedPaywallAllowed(raw)
 }
 func unifiedPageWindows(req citymap.ResearchRequest, raw string) []string {
 	if !unifiedPageAllowed(raw) {
@@ -275,6 +271,9 @@ func unifiedPageWindows(req citymap.ResearchRequest, raw string) []string {
 		return "\x1e"
 	})
 	for _, block := range strings.Split(raw, "\x1e") {
+		if strings.Contains(block, reviewedGap) {
+			continue
+		}
 		text := cleanFeatureText(block)
 		clauses := unifiedClauses(text)
 		for i, c := range clauses {
@@ -423,7 +422,14 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				}
 				continue
 			}
-			if !unifiedPageAllowed(page) {
+			policyOK := false
+			var reviewedRoot *html5.Node
+			if req.City == "msk" && reviewedHTMLHost(strings.ToLower(u.Hostname())) {
+				page, reviewedRoot, policyOK = reviewedHTML(page)
+			} else {
+				policyOK = unifiedPageAllowed(page)
+			}
+			if !policyOK {
 				diagnostics.RecordReadReason(hostDiagnostic, "page_content")
 				diagnostics.PolicyDenied++
 				hostDiagnostic.Record("policy_denied")
@@ -432,12 +438,21 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			var structured map[string][]citymap.Fact
 			var windows []string
 			if strings.EqualFold(u.Hostname(), "um.mos.ru") {
-				// Catalogue-specific JSON-LD only; do not promote nearby cards,
-				// general prose or unqualified person links from this host.
+				// Exact catalogue JSON-LD identity anchors optional reviewed
+				// intro paragraphs; never promote related cards, general
+				// prose or unqualified person links.
 				structured = unifiedUMMoscowClaims(req, d.URL, page)
+			} else if reviewedRoot != nil && strings.EqualFold(u.Hostname(), "ru.wikipedia.org") {
+				// Reviewed wiki path uses visible exact infobox and
+				// scoped article only; never give the model generic
+				// page content, hidden elements or navigation text.
+				structured = reviewedWikiStructured(req, d.URL, reviewedRoot)
 			} else {
 				structured = unifiedMoscowRecordClaims(req, d.URL, page)
 				windows = unifiedPageWindows(req, page)
+			}
+			for field, facts := range scopedMoscowClaims(req, d.URL, page, reviewedRoot, structured) {
+				structured[field] = append(structured[field], facts...)
 			}
 			for field, facts := range structured {
 				out.Claims[field] = append(out.Claims[field], facts...)
