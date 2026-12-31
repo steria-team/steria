@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.8
+  version: 0.25.9
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1961,8 +1961,128 @@ paths:
         '413':
           description: Тело запроса больше 1 МиБ
 
+  /v1/admin/msk-photo-review:
+    get:
+      summary: Очередь кандидатов московских фотографий (только владелец)
+      description: Не публикует фотографии, не загружает внешние медиа. Стабильный порядок; права конкретного файла не подтверждены.
+      parameters:
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 1214, default: 0}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: Очередь и счётчики
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MskPhotoReviewPage'}
+        '403': {description: Только владелец}
+        '503': {description: Очередь недоступна}
+  /v1/admin/msk-photo-review/{id}:
+    get:
+      summary: Точный кандидат для проверки
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
+      responses:
+        '200':
+          description: Кандидат и проверенный контур при наличии
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MskPhotoReviewCandidate'}
+        '403': {description: Только владелец}
+        '404': {description: Кандидат не найден}
+        '503': {description: Очередь недоступна}
+  /v1/admin/msk-photo-review/{id}/preview:
+    get:
+      summary: Предпросмотр подтверждённых лицензированных файлов
+      description: В первой версии индивидуальные права не проверены, предпросмотр недоступен, внешняя загрузка не выполняется.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
+      responses:
+        '403': {description: Только владелец}
+        '404': {description: Проверенный предпросмотр отсутствует}
+  /v1/admin/msk-photo-review/{id}/decision:
+    post:
+      summary: Явное решение владельца по кандидату
+      description: Отказ или отложенная неизвестная проверка сохраняется в отдельный журнал; принятие запрещено до проверки лицензии и изображения. Не публикует фото.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-review]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, confirm]
+              additionalProperties: false
+              properties:
+                decision: {type: string, enum: [accept, reject, skip]}
+                confirm: {type: boolean}
+                reason: {type: string, enum: [wrong_building, unclear_identity, license_unverified, poor_quality, duplicate, other]}
+                visual_confirmed: {type: boolean}
+                rights_confirmed: {type: boolean}
+      responses:
+        '200':
+          description: Сохранённое решение и обновлённые счётчики
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidate, total, pending, accepted, rejected, unknown]
+                properties:
+                  candidate: {$ref: '#/components/schemas/MskPhotoReviewCandidate'}
+                  total: {type: integer}
+                  pending: {type: integer}
+                  accepted: {type: integer}
+                  rejected: {type: integer}
+                  unknown: {type: integer}
+        '400': {description: Некорректное решение}
+        '403': {description: Только владелец}
+        '404': {description: Кандидат не найден}
+        '409': {description: Принятие недоступно или решение окончательное}
+        '428': {description: Требуется явное действие владельца}
+        '503': {description: Очередь или журнал недоступны}
 components:
   schemas:
+    MskPhotoReviewPage:
+      type: object
+      required: [version, enabled, total, pending, accepted, rejected, unknown, offset, next_offset, frame_count, pointer_count, category_only_count, candidates]
+      properties:
+        version: {type: integer, enum: [1]}
+        enabled: {type: boolean}
+        total: {type: integer}
+        pending: {type: integer}
+        accepted: {type: integer}
+        rejected: {type: integer}
+        unknown: {type: integer}
+        offset: {type: integer}
+        next_offset: {type: integer, nullable: true}
+        frame_count: {type: integer}
+        pointer_count: {type: integer}
+        category_only_count: {type: integer}
+        candidates: {type: array, items: {$ref: '#/components/schemas/MskPhotoReviewCandidate'}}
+    MskPhotoReviewCandidate:
+      type: object
+      required: [candidate_id, city, building_id, address, building_point, source_title, source_page, source_point, identity_state, priority, geometry_verified, license_state, preview_allowed, decision]
+      properties:
+        candidate_id: {type: string}
+        city: {type: string, enum: [msk]}
+        building_id: {type: string}
+        address: {type: string}
+        building_point: {type: object, properties: {lat: {type: number}, lon: {type: number}}}
+        building_geometry: {type: object}
+        source_title: {type: string}
+        source_page: {type: string, format: uri}
+        source_point: {type: object, properties: {lat: {type: number}, lon: {type: number}}}
+        source_revision_url: {type: string, format: uri}
+        source_attribution_license: {type: string}
+        identity_state: {type: string, enum: [exact_unique]}
+        priority: {type: string, enum: [exact_filename_address, exact_wlm_address_point]}
+        geometry_verified: {type: boolean}
+        license_state: {type: string, enum: [unverified]}
+        preview_allowed: {type: boolean, enum: [false]}
+        decision: {type: string, enum: [pending, rejected, unknown]}
+        reason: {type: string}
+        reviewed_at: {type: string, format: date-time}
     MskPhotoExperimentStatus:
       type: object
       required: [version, enabled, reserved_milli_rub, max_milli_rub, attempts]

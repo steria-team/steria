@@ -116,6 +116,9 @@ func run(ctx context.Context) error {
 	// if the paid provider or durable journal is disabled.
 	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
+		if e := maps.EnableMskPhotoReview(os.Getenv("MAP_DATA_DIR"), dir); e != nil {
+			log.Printf("Moscow photo review unavailable: %v", e)
+		}
 		perUser, e := count("MAP_UNIFIED_RESEARCH_PER_VISITOR", 5)
 		if e != nil {
 			return e
