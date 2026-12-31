@@ -121,28 +121,32 @@ func TestCanonicalHTTPSharedAcrossSignedInUsers(t *testing.T) {
 			t.Fatal(r.Code, r.Body)
 		}
 	}
-	if r := do("GET", photoPath+"&auto_photo=1", one); r.Code != 200 {
-		t.Fatal(r.Code, r.Body)
-	}
-	<-photos
-	if r := do("GET", photoPath+"&auto_photo=1", two); r.Code != 200 || len(photos) != 0 {
-		t.Fatal(r.Code, r.Body)
-	}
-	close(releasePhoto)
-	deadline = time.Now().Add(3 * time.Second)
-	for {
-		r := do("GET", photoPath, two)
-		var d citymap.Detail
-		if r.Code == 200 && json.Unmarshal(r.Body.Bytes(), &d) == nil && d.PhotoStatus == "not_found" {
-			break
-		}
-		if time.Now().After(deadline) {
+	for _, token := range []string{one, two} {
+		r := do("GET", photoPath+"&auto_photo=1", token)
+		if r.Code != 200 || len(photos) != 0 || len(calls) != 0 {
 			t.Fatal(r.Code, r.Body)
 		}
-		time.Sleep(time.Millisecond)
+		var d citymap.Detail
+		if json.Unmarshal(r.Body.Bytes(), &d) != nil || d.PhotoStatus != "not_tried" || d.AutoPhotoAvailable == nil || *d.AutoPhotoAvailable || d.PhotoSearchAvailable == nil || *d.PhotoSearchAvailable {
+			t.Fatal(d)
+		}
+		if p := do("POST", "/v1/feature/samui-osm-way-2/photo?city=samui", token); p.Code != 403 {
+			t.Fatal(p.Code, p.Body)
+		}
 	}
-	if r := do("GET", photoPath+"&auto_photo=1", one); r.Code != 200 || len(photos) != 0 || len(calls) != 0 {
+	owner := sign("owner")
+	if r := do("GET", photoPath+"&auto_photo=1", owner); r.Code != 200 || len(photos) != 0 {
 		t.Fatal(r.Code, r.Body)
 	}
+	if r := do("POST", "/v1/feature/samui-osm-way-2/photo?city=samui", owner); r.Code != 428 {
+		t.Fatal(r.Code, r.Body)
+	}
+	if r := do("POST", "/v1/feature/samui-osm-way-2/photo?city=samui", ""); r.Code != 401 {
+		t.Fatal(r.Code, r.Body)
+	}
+	if len(photos) != 0 {
+		t.Fatal("photo dispatched without explicit owner intent")
+	}
+	close(releasePhoto)
 
 }

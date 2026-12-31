@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"os"
 	"strings"
 	"time"
 
@@ -130,7 +129,9 @@ func photoRetryDelay(rec record) time.Duration {
 	}
 	return 0
 }
-func autoPhotoEnabled() bool { return os.Getenv("MAP_AUTO_PHOTO_ENABLED") != "false" }
+
+// Publication is owner-only; card GET never adds a photo.
+func autoPhotoEnabled() bool { return false }
 
 func (m *Map) attachPhoto(d Detail) Detail {
 	if !licensedCity(d.City) {
@@ -241,8 +242,8 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	return d
 }
 
-// StartPhoto is explicit, authenticated, globally and personally limited for
-// visitors, single-flight per building across text and photo research.
+// StartPhoto requires explicit owner action, single-flight per building.
+// Previously published photos remain readable independently of this gate.
 func (m *Map) StartPhoto(city, id, user string, owner bool) (Detail, int, error) {
 	return m.startPhoto(city, id, user, owner, false, false)
 }
@@ -253,8 +254,8 @@ func (m *Map) StartYandexPhoto(city, id, user string, owner bool) (Detail, int, 
 	return m.startPhoto(city, id, user, owner, false, true)
 }
 
-// AutomaticPhoto is explicit opt-in at the actual signed-in card open. It
-// reserves a separate free-source budget, never the paid text/drawing quota.
+// Legacy auto-photo requests are now read-only. An administrator must
+// explicitly add or publish a photo; a card open cannot do that.
 func (m *Map) StartAutomaticPhoto(city, id, user string) (Detail, int, error) {
 	return m.startPhoto(city, id, user, false, true, false)
 }
@@ -265,6 +266,21 @@ func (m *Map) startPhoto(city, id, user string, owner, automatic, yandex bool) (
 	}
 	if user == "" {
 		return d, 401, nil
+	}
+	// Authorization before any Commons health probe, reservation, worker
+	// or mutation. Even a free source can otherwise publish a new photo.
+	if automatic || !owner {
+		off := false
+		d.PhotoSearchAvailable = &off
+		d.AutoPhotoAvailable = &off
+		d.YandexPhotoSearchAvailable = &off
+		if d.PhotoStatus != "ready" {
+			d.PhotoReason = "owner_photo_required"
+		}
+		if automatic {
+			return d, 200, nil
+		}
+		return d, 403, nil
 	}
 	if d.City == NYCCityID && (automatic || yandex) {
 		d.PhotoReason = "photo_search_disabled"
