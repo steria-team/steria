@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/steria-team/steria/internal/houses"
@@ -33,10 +34,8 @@ func copyFreeParts(t *testing.T, pattern string, dest io.Writer) {
 	}
 }
 
-func assembleFreeSnapshots(t *testing.T) string {
+func assembleFreeSPB(t *testing.T, root, dir string) {
 	t.Helper()
-	root := filepath.Join("..", "..", "map-data")
-	dir := t.TempDir()
 	spb, err := os.Create(filepath.Join(dir, "spb.geojson.gz"))
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +44,10 @@ func assembleFreeSnapshots(t *testing.T) string {
 	if err := spb.Close(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func assembleFreeMetroPacks(t *testing.T, root, dir string) {
+	t.Helper()
 	for _, city := range []string{"msk", "bangkok"} {
 		archivePath := filepath.Join(dir, city+".tar.gz")
 		archive, err := os.Create(archivePath)
@@ -96,23 +99,41 @@ func assembleFreeSnapshots(t *testing.T) string {
 		archive.Close()
 		os.Remove(archivePath)
 	}
-	return dir
 }
 
 func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 	if !freeBuildingOverlayOK || len(freeBuildingOverlay.Records) != 15 {
 		t.Fatal("embedded reviewed overlay invalid")
 	}
-	dir := assembleFreeSnapshots(t)
-	index, err := houses.Load()
+	root := filepath.Join("..", "..", "map-data")
+	dir, cache := t.TempDir(), t.TempDir()
+	assembleFreeSPB(t, root, dir)
+
+	// Load reads only the base cities. The separate metro packs are first
+	// opened by EnableMetropolises, so unpack them while indexing Petersburg.
+	var (
+		wg    sync.WaitGroup
+		index *houses.Index
+		m     *Map
+		err   error
+	)
+	wg.Go(func() {
+		index, err = houses.Load()
+		if err == nil {
+			m, err = Load(dir, index, cache)
+		}
+	})
+	t.Cleanup(func() {
+		wg.Wait() // Also join on a fatal error during unpacking.
+		if m != nil {
+			m.Close()
+		}
+	})
+	assembleFreeMetroPacks(t, root, dir)
+	wg.Wait()
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := Load(dir, index, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(m.Close)
 	if err = m.EnableMetropolises(dir); err != nil {
 		t.Fatal(err)
 	}
