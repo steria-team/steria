@@ -19,6 +19,9 @@ copy the running server database or media. Example:
 d=$(mktemp -d)
 cat map-data/spb.geojson.gz.part* > "$d/spb.geojson.gz"
 cp map-data/samui.geojson.gz map-data/samui-osm-enrichment.json "$d/"
+printf '%s  %s\n' \
+  819c2efb99d067ff8f35b2c9cdda121106c1c4ee8d4a605d79ef56030d3c9261 "$d/spb.geojson.gz" \
+  eac57166562f761659371531989a03845a412baf627e63cd8f92c5b12355ed51 "$d/samui.geojson.gz" | sha256sum -c - || exit 1
 cp map-data/{bangkok,msk,nyc}-architects.json \
   map-data/msk-hoith-photo-candidates.json map-data/msk-wlm-photo-review-v1.json \
   map-data/curated-landmark-pins-v1.json "$d/"
@@ -69,7 +72,7 @@ map load/legacy index, not photo bytes. Independent trial sharing existing
 immutable legacy House pointers saved less than 0.4 MiB live heap,
 SPB viewport p95 494ms vs 303–386 baseline, total 132.49s; **discarded**.
 
-## Decode-buffer candidate (first trial; independent repeat pending)
+## Decode-buffer candidate (independent interleaved repeat completed)
 
 Same 300 MiB, identical fixed bounds/feature counts/meaningful flags and
 serialized payload sizes. Reuse the city pack decoded scratch buffers
@@ -78,21 +81,32 @@ two retained buffers per metro, each ≤64 KiB; never retain oversized
 buffers, and never share returned JSON bytes or strings. Gzip CRC, decoded
 512 KiB limit, identity checks and errors unchanged.
 
-| operation | baseline p50 / p95 range ms | candidate p50 / p95 ms | baseline/candidate allocation MB per op |
-| --- | --- | --- | --- |
-| SPB viewport | 183–191 / 303–386 | 162 / 293 | 2.22–2.24 / 2.22 |
-| Moscow viewport | 65.5–72.6 / 162–165 | 41.9 / 106 | .822–.827 / .672 |
-| NYC viewport | 416–460 / 571–642 | 371 / 641 | 5.73–5.78 / 4.88 |
-| Bangkok viewport | 274–339 / 475–687 | 257 / 367 | 3.23–3.29 / 2.92 |
-| Samui viewport (18 contours) | 3.0–4.3 / 20.5–23.4 | 3.7 / 14.0 | .062–.067 / .063 |
-| Moscow first page + featured | 257–277 / 433–443 | 252 / 371 | 3.42–3.43 / 2.57 |
-| NYC first page + featured | 319–461 / 553–852 | 264 / 509 | 4.84–4.88 / 3.25 |
-| Bangkok first page + featured | 181–224 / 345–390 | 147 / 220 | 2.02–2.08 / 1.42 |
-| Samui first page + featured (empty local ordinary cache) | 2.1–2.7 / 10–20 | .67 / 8.6 | .043–.044 / .043 |
+On 300 MiB we now have three baseline runs (121.75, 131.17, 153.69s)
+and two decode-only runs (109.78, 124.85s), with an immediate interleaved
+baseline3→candidate2. The last pair has no total-time improvement; do not
+claim universal speedup from cloud CPU variation. All runs passed and
+recorded zero provider calls; decoded data and JSON bytes are identical.
+Live heap 262.5–262.7 MiB and RSS 332–334 MiB for baseline and candidate.
 
-Full candidate trial 109.78s, live heap 262.51 MiB, RSS 332.8 MiB.
-No stable claim of improved NYC viewport p95 from this trial. No change to
-memory configuration, auth, AI quotas, fact visibility or media retrieval.
+| operation | baseline p50 / p95 range ms | candidate p50 / p95 range ms | mean allocation change |
+| --- | --- | --- | --- |
+| SPB viewport | 166.5–191.4 / 284.9–385.6 | 161.6–191.6 / 292.7–431.2 | +1.0%, untouched path |
+| Moscow viewport | 52.1–72.6 / 126.0–165.2 | 41.9–46.0 / 106.3–117.2 | −17.2% |
+| NYC viewport | 376.6–460.0 / 570.9–641.7 | 370.9–381.0 / 516.6–640.6 | −15.4% |
+| Bangkok viewport | 270.3–339.2 / 474.7–686.5 | 256.8–328.5 / 367.2–478.3 | −10.1% |
+| Samui viewport (18 contours) | 2.4–4.3 / 20.5–23.4 | 2.0–3.7 / 14.0–21.2 | −3.2%, untouched path |
+| Moscow first page + featured | 248.0–277.2 / 406.1–443.3 | 208.0–251.9 / 370.7–528.3 | −25.5% |
+| NYC first page + featured | 319.0–461.2 / 471.5–852.3 | 264.2–308.1 / 508.7–635.0 | −32.7% |
+| Bangkok first page + featured | 158.0–224.1 / 230.1–389.8 | 147.0–176.2 / 220.3–327.6 | −30.0% |
+| Samui first page + featured (empty local ordinary cache) | 0.7–2.7 / 9.1–19.9 | 0.6–0.7 / 8.6–16.4 | −0.5%, untouched path |
+
+Canonical status allocation reduction: Moscow −28.6%, NYC −41.0%,
+Bangkok −12.3%; SPB/Samui unaffected. P95 ranges overlap for several
+operations, especially NYC viewport and home feeds; no guaranteed lower
+production tail latency claim. Stable effect is lower transient allocation,
+with repeatably lower Moscow viewport median/p95 and lower NYC feed median.
+No change to memory configuration, auth, AI quotas, fact visibility, source
+or media retrieval.
 
 Offline gzip level1 ratios (not enabled): NYC viewport 196496→44136 B,
 BKK 217880→25968 B, NYC first page 199594→13023 B, Moscow 106748→8722 B.
