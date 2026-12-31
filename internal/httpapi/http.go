@@ -16,12 +16,26 @@ import (
 // have photos and what their names tell, and architects only have works. The
 // code of the owner allows to remove all drawings. Without visitors anyone can
 // start a drawing.
+// New is retained for the explicit compatibility/staged path and its
+// regression tests. The production binary must use NewOwnerOnlyDefault.
 func New(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
 	// Default off during coordinated UI rollout. Unexpected nonempty values
 	// fail private, rather than accidentally exposing project data.
 	flag := os.Getenv("OWNER_ONLY_ENABLED")
 	return newAPI(index, illustrator, biographer, purposes, ownerCode, visitors, flag != "" && flag != "false", maps...)
 }
+
+// OwnerOnlyEnabled is shared with production feature admission. In
+// break-glass compatibility mode automatic owner-only paid work must be off.
+func OwnerOnlyEnabled() bool { return auth.OwnerOnlyEnabled() }
+
+// NewOwnerOnlyDefault is the actual production constructor. Default private
+// without requiring Railway variable access; only explicit emergency off
+// restores the prior compatible data API. Existing owner sessions stay valid.
+func NewOwnerOnlyDefault(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
+	return newAPI(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled(), maps...)
+}
+
 func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner bool, maps ...*citymap.Map) http.Handler {
 	mux := http.NewServeMux()
 	lookup := houseLookup{legacy: index}
