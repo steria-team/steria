@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/pictures"
 )
@@ -25,6 +26,7 @@ func describe(illustrator Illustrator, purposes Purposes, house houses.House) ho
 	if house.RequiresLicensedPhoto() {
 		return illustrate(illustrator, house)
 	}
+	house = citymap.LegacyApproximateCandidate(house)
 	house.Purpose = house.KnownPurpose()
 	if purposes != nil {
 		found, status := purposes.Look(house)

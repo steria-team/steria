@@ -313,7 +313,7 @@ func metroCells(b Bounds) (int, int, int, int) {
 	const step = .005
 	return int(math.Floor(b[0] / step)), int(math.Floor(b[1] / step)), int(math.Floor(b[2] / step)), int(math.Floor(b[3] / step))
 }
-func (d *diskCity) features(b Bounds, zoom int) FeatureCollection {
+func (d *diskCity) features(b Bounds, zoom int, retainMetadata ...bool) FeatureCollection {
 	out := FeatureCollection{Type: "FeatureCollection", Features: []Feature{}}
 	if zoom < 15 || !b.Valid() {
 		return out
@@ -377,10 +377,12 @@ func (d *diskCity) features(b Bounds, zoom int) FeatureCollection {
 			out.Truncated = true
 			break
 		}
-		f.Properties.Reported = nil
-		f.Properties.SiteReported = nil
-		f.Properties.SiteIdentity = nil
-		f.Properties.Aliases = nil
+		if len(retainMetadata) == 0 || !retainMetadata[0] {
+			f.Properties.Reported = nil
+			f.Properties.SiteReported = nil
+			f.Properties.SiteIdentity = nil
+			f.Properties.Aliases = nil
+		}
 		out.Features = append(out.Features, *f)
 	}
 	return out

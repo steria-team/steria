@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/steria-team/steria/internal/aiauto"
 	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
@@ -116,6 +117,14 @@ func run(ctx context.Context) error {
 	// if the paid provider or durable journal is disabled.
 	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
+		if g, e := aiauto.Open(dir, auth.OwnerOnlyEnabled() && os.Getenv("AUTO_AI_ENABLED") == "true", os.Getenv("AUTO_AI_INITIAL_ENABLED") == "true"); e == nil {
+			maps.SetAutoAIGuard(g)
+			if drawings != nil {
+				drawings.SetAutoAIGuard(g)
+			}
+		} else {
+			log.Print("automatic card budget unavailable")
+		}
 		if e := maps.EnableMskPhotoReview(os.Getenv("MAP_DATA_DIR"), dir); e != nil {
 			log.Printf("Moscow photo review unavailable: %v", e)
 		}
@@ -133,7 +142,7 @@ func run(ctx context.Context) error {
 		}
 		paid := os.Getenv("MAP_UNIFIED_BUILDING_RESEARCH_ENABLED") == "true"
 		var provider citymap.UnifiedProvider
-		if paid && drawings != nil && visitors != nil {
+		if drawings != nil && visitors != nil {
 			// Unified admission is dynamically gated by the mandatory
 			// common provider journal. Its lock can become available after
 			// a rolling deploy without any paid probe.
@@ -142,10 +151,15 @@ func run(ctx context.Context) error {
 			// configured. The reader rechecks robots and public URL for every page.
 			hosts := strings.Split(os.Getenv("MAP_UNIFIED_RESEARCH_SOURCE_HOSTS"), ",")
 			if drawings.EnableUnifiedBuildingResearch(hosts) {
-				provider = drawings.ResearchUnifiedBuilding
+				if paid {
+					provider = drawings.ResearchUnifiedBuilding
+				}
 			} else {
 				paid = false
 				log.Print("unified paid research disabled: reviewed source hosts unavailable")
+			}
+			if drawings.UnifiedFreeReady() {
+				maps.SetUnifiedFreeProvider(drawings.ResearchUnifiedFreeBuilding)
 			}
 		} else {
 			paid = false

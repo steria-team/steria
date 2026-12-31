@@ -258,13 +258,13 @@ func TestExplicitCommonsBuildingCities(t *testing.T) {
 			}
 			req.Scope = "site"
 			calls = nil
-			if p, e = findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e != nil || len(calls) != 0 {
+			if p, e = findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e == nil || len(calls) != 0 {
 				t.Fatal(p, e, calls)
 			}
 			req.Scope = "building"
 			req.RetrievalIdentity.Scope = "site"
 			calls = nil
-			if p, e = findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e != nil || len(calls) != 0 {
+			if p, e = findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e == nil || len(calls) != 0 {
 				t.Fatal(p, e, calls)
 			}
 		})
@@ -318,7 +318,7 @@ func TestExplicitCommonsAddressOnly(t *testing.T) {
 	for _, address := range []string{"Манежная площадь", "Moo 3", "Koh Samui 84310", "Bangkok 10500", "корпус 1"} {
 		req.Address = address
 		calls = nil
-		if p, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e != nil || len(calls) != 0 {
+		if p, e := findCommonsBuildingPhoto(context.Background(), req, commonsMock(t, nil, &calls)); p != nil || e == nil || len(calls) != 0 {
 			t.Fatal(p, e, calls)
 		}
 	}
