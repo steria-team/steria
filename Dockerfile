@@ -55,6 +55,9 @@ ENV MAP_YANDEX_PHOTO_DISCOVERY_ENABLED=true
 ENV MAP_MSK_PHOTO_EXPERIMENT_ENABLED=true
 ENV MAP_MSK_PHOTO_EXPERIMENT_IDS=msk-osm-way-31251336,msk-osm-way-39690142,msk-osm-way-503287431,msk-osm-relation-15540951,msk-osm-way-31793990
 ENV MAP_MSK_PHOTO_EXPERIMENT_MAX_VARIANT=1
+# Paired controlled strategy on the four previously unresolved targets only.
+# Owner must explicitly dispatch; v1 must be entirely terminal; 4 RUB lifetime cap.
+ENV MAP_MSK_PHOTO_EXPERIMENT_V2_ENABLED=true
 # Explicitly approved fixed night cohort; server refuses after UTC21:10 30 Dec.
 ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
 # Canary start intentionally disabled; the owner can read historical status.

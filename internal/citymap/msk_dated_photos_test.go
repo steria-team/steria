@@ -62,8 +62,8 @@ func TestMskDatedPhotosActualPack(t *testing.T) {
 	if m.metro["msk"] == nil {
 		t.Skip("Moscow pack absent")
 	}
-	checked, _ := time.Parse(time.RFC3339, mskDatedPhotoCheckedAt)
 	for _, pin := range mskDatedPhotoPins {
+		checked, _ := time.Parse(time.RFC3339, pin.importCheckedAt())
 		f, ok := m.Feature("msk", pin.ID)
 		if !ok {
 			t.Fatal(pin.ID)

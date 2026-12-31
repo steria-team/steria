@@ -13,10 +13,10 @@ const mskDatedPhotoSnapshot = "2026-12-29T00:11:00Z"
 const mskDatedPhotoCheckedAt = "2026-12-31T06:03:00Z"
 
 // MskDatedPhotoPin contains independently reviewed physical-building exterior
-// evidence, never a generalized photo search relaxation. Only the two exact
+// evidence, never a generalized photo search relaxation. Only the three exact
 // immutable Moscow pack contours may use these dated original photos in display-only mode.
 type MskDatedPhotoPin struct {
-	ID, Address, SourceURL                                                                                                string
+	ID, Address, SourceURL, ImportCheckedAt                                                                               string
 	Lat, Lon                                                                                                              float64
 	Bounds                                                                                                                Bounds
 	Title, Page, Image, FileSHA1, PreviewSHA256, Author, License, LicenseURL, CaptureDate, RawDate, Description, Category string
@@ -65,6 +65,17 @@ var mskDatedPhotoPins = []MskDatedPhotoPin{
 		Lat:           55.75284245, Lon: 37.64984265, Bounds: Bounds{37.6495548, 55.7526999, 37.6501305, 55.752985},
 		PageID: 74571428, Revision: 1080954271,
 	},
+	{
+		ID: "msk-osm-way-31251336", ImportCheckedAt: "2026-12-31T06:45:00Z", Address: "Дегтярный переулок, 6 с1", SourceURL: "https://www.openstreetmap.org/way/31251336",
+		Title:    "File:Дегтярный пер, 6.jpg",
+		Page:     "https://commons.wikimedia.org/wiki/File:%D0%94%D0%B5%D0%B3%D1%82%D1%8F%D1%80%D0%BD%D1%8B%D0%B9_%D0%BF%D0%B5%D1%80,_6.jpg",
+		Image:    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/%D0%94%D0%B5%D0%B3%D1%82%D1%8F%D1%80%D0%BD%D1%8B%D0%B9_%D0%BF%D0%B5%D1%80%2C_6.jpg/960px-%D0%94%D0%B5%D0%B3%D1%82%D1%8F%D1%80%D0%BD%D1%8B%D0%B9_%D0%BF%D0%B5%D1%80%2C_6.jpg",
+		FileSHA1: "380731c0dff27651cae8084301206b227c29c0ac", PreviewSHA256: "3b51cd83e1529aa033dc9e3a791d18fd6207e0d59a08051d13b16de83d202553",
+		Author: "AKfounder", License: "CC BY-SA 4.0", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+		CaptureDate: "2015-07-30", RawDate: "2015-07-30 17:48:37", Description: "Доходный дом В. С. Баскакова построен в 1910 году по проекту архитектора О. Г. Пиотровича",
+		Category: "Category:Degtyarny Lane", Lat: 55.76854865, Lon: 37.603625300000004, Bounds: Bounds{37.6030283, 55.7683217, 37.6042223, 55.7687756},
+		PageID: 41974841, Revision: 1184863705,
+	},
 }
 
 func FindMskDatedPhotoPin(id string) (MskDatedPhotoPin, bool) {
@@ -76,6 +87,12 @@ func FindMskDatedPhotoPin(id string) (MskDatedPhotoPin, bool) {
 	return MskDatedPhotoPin{}, false
 }
 
+func (p MskDatedPhotoPin) importCheckedAt() string {
+	if p.ImportCheckedAt != "" {
+		return p.ImportCheckedAt
+	}
+	return mskDatedPhotoCheckedAt
+}
 func (p MskDatedPhotoPin) Matches(req ResearchRequest) bool {
 	return req.City == "msk" && req.ID == p.ID && req.Scope == "building" && req.ExplicitPhoto &&
 		req.Address == p.Address && req.PhotoSourceURL == p.SourceURL && req.PhotoSnapshot == mskDatedPhotoSnapshot &&
@@ -159,7 +176,7 @@ func (m *Map) attachMskDatedPhoto(d Detail, h houses.House, now time.Time) (Deta
 	if strings.TrimSpace(h.Address) != p.Address {
 		return d, false
 	}
-	checked, e := time.Parse(time.RFC3339, mskDatedPhotoCheckedAt)
+	checked, e := time.Parse(time.RFC3339, p.importCheckedAt())
 	if e != nil || checked.After(now.Add(time.Minute)) || now.Sub(checked) > 30*24*time.Hour {
 		return d, false
 	}

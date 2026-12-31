@@ -64,3 +64,21 @@ func TestMskPhotoExperimentOwnerAdmission(t *testing.T) {
 		t.Fatal(summary)
 	}
 }
+
+func TestMskPhotoExperimentV2OwnerOnly(t *testing.T) {
+	mux := http.NewServeMux()
+	addMskPhotoExperimentV2(mux, nil, nil, nil)
+	for _, method := range []string{"GET", "POST"} {
+		path := "/v1/admin/msk-photo-experiment-v2"
+		if method == "POST" {
+			path += "/msk-osm-way-39690142/2"
+		}
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set(paidIntentHeader, explicitPaidIntent)
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		if rr.Code != 403 || rr.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal(rr.Code)
+		}
+	}
+}

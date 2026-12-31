@@ -12,7 +12,7 @@ import (
 )
 
 func TestMskDatedExplicitRefresh(t *testing.T) {
-	for _, id := range []string{"msk-osm-relation-368313", "msk-osm-relation-2861679"} {
+	for _, id := range []string{"msk-osm-relation-368313", "msk-osm-relation-2861679", "msk-osm-way-31251336"} {
 		p, ok := citymap.FindMskDatedPhotoPin(id)
 		if !ok {
 			t.Fatal(id)

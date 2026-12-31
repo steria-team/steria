@@ -27,11 +27,12 @@ type MskPhotoCandidate struct {
 	SourcePage   string `json:"source_page,omitempty"`
 }
 type MskPhotoAttempt struct {
-	ID         string              `json:"id"`
-	Variant    int                 `json:"variant"`
-	At         time.Time           `json:"at"`
-	State      string              `json:"state"`
-	Candidates []MskPhotoCandidate `json:"unverified_candidates,omitempty"`
+	ID          string               `json:"id"`
+	Variant     int                  `json:"variant"`
+	At          time.Time            `json:"at"`
+	State       string               `json:"state"`
+	Candidates  []MskPhotoCandidate  `json:"unverified_candidates,omitempty"`
+	Diagnostics *MskPhotoDiagnostics `json:"diagnostics,omitempty"`
 }
 type MskPhotoExperimentStatus struct {
 	Version          int               `json:"version"`
@@ -146,7 +147,7 @@ func mskPhotoExperimentLoad(dir string) (MskPhotoExperimentStatus, error) {
 	pairs := map[string]bool{}
 	for i, a := range s.Attempts {
 		key := fmt.Sprintf("%s/%d", a.ID, a.Variant)
-		if citymap.MoscowPhotoDevAddress(a.ID) == "" || a.Variant != 1 || a.At.IsZero() || pairs[key] || (a.State != "reserved" && a.State != "complete_unverified" && a.State != "unknown") || (a.State != "complete_unverified" && (len(a.Candidates) > 0 || i != len(s.Attempts)-1)) || len(a.Candidates) > 20 {
+		if a.Diagnostics != nil || citymap.MoscowPhotoDevAddress(a.ID) == "" || a.Variant != 1 || a.At.IsZero() || pairs[key] || (a.State != "reserved" && a.State != "complete_unverified" && a.State != "unknown") || (a.State != "complete_unverified" && (len(a.Candidates) > 0 || i != len(s.Attempts)-1)) || len(a.Candidates) > 20 {
 			return s, ErrMskPhotoExperimentUnavailable
 		}
 		for _, c := range a.Candidates {
@@ -163,6 +164,10 @@ func mskPhotoExperimentLoad(dir string) (MskPhotoExperimentStatus, error) {
 	return s, nil
 }
 func mskPhotoExperimentSave(dir string, s MskPhotoExperimentStatus) error {
+	return mskPhotoExperimentSaveFile(dir, "msk-photo-experiment-v1.ledger", s)
+}
+
+func mskPhotoExperimentSaveFile(dir, filename string, s MskPhotoExperimentStatus) error {
 	// Exclude runtime configuration; durable records are lifetime reservations.
 	s.Enabled = false
 	s.AllowedIDs = nil
@@ -186,7 +191,7 @@ func mskPhotoExperimentSave(dir string, s MskPhotoExperimentStatus) error {
 	if e != nil {
 		return e
 	}
-	if e = os.Rename(f.Name(), filepath.Join(dir, "msk-photo-experiment-v1.ledger")); e != nil {
+	if e = os.Rename(f.Name(), filepath.Join(dir, filename)); e != nil {
 		return e
 	}
 	d, e := os.Open(dir)
