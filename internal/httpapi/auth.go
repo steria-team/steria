@@ -16,22 +16,49 @@ const CallbackPath = "/v1/auth/callback"
 
 // addAuth serves the sign-in. Without a service there are no providers and
 // everything is open.
-func addAuth(mux *http.ServeMux, visitors *auth.Service) {
+func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
 	mux.HandleFunc("GET /v1/auth", func(writer http.ResponseWriter, request *http.Request) {
 		names := []string{}
 		if visitors != nil {
 			names = visitors.Providers()
 		}
+		if onlyOwner {
+			names = []string{}
+			if visitors != nil {
+				names = visitors.OwnerProviderNames()
+			}
+			privateOwnerHeaders(writer.Header())
+			writeJSON(writer, http.StatusOK, map[string]any{"providers": names, "owner_only": true})
+			return
+		}
 		writer.Header().Set("Cache-Control", "no-cache")
 		writeJSON(writer, http.StatusOK, map[string]any{"providers": names})
 	})
 	mux.HandleFunc("OPTIONS /v1/auth", preflight("GET, HEAD, OPTIONS"))
+	// Availability is independent of the rollout flag: the client can
+	// verify an existing owner session before the server is made private.
+	mux.HandleFunc("GET /v1/auth/owner", func(w http.ResponseWriter, r *http.Request) {
+		privateOwnerHeaders(w.Header())
+		if status := ownerSessionStatus(visitors, r); status != http.StatusOK {
+			writeOwnerGateDenied(w, status)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"owner": true})
+	})
+	mux.HandleFunc("OPTIONS /v1/auth/owner", preflight("GET, HEAD, OPTIONS"))
+
 	if visitors == nil {
 		return
 	}
 	mux.HandleFunc("GET /v1/auth/start", func(writer http.ResponseWriter, request *http.Request) {
 		query := request.URL.Query()
-		page, err := visitors.Start(query.Get("provider"), query.Get("challenge"))
+		var page string
+		var err error
+		if onlyOwner {
+			page, err = visitors.StartOwnerOnly(query.Get("provider"), query.Get("challenge"))
+		} else {
+			page, err = visitors.Start(query.Get("provider"), query.Get("challenge"))
+		}
 		if err != nil {
 			writeError(writer, http.StatusBadRequest, "Expected a provider and a challenge")
 			return
@@ -39,7 +66,13 @@ func addAuth(mux *http.ServeMux, visitors *auth.Service) {
 		redirect(writer, page)
 	})
 	mux.HandleFunc("GET "+CallbackPath, func(writer http.ResponseWriter, request *http.Request) {
-		page, err := visitors.Finish(request.Context(), request.URL.Query())
+		var page string
+		var err error
+		if onlyOwner {
+			page, err = visitors.FinishOwnerOnly(request.Context(), request.URL.Query())
+		} else {
+			page, err = visitors.Finish(request.Context(), request.URL.Query())
+		}
 		if err != nil {
 			log.Printf("sign-in: %v", err)
 		}
@@ -52,7 +85,13 @@ func addAuth(mux *http.ServeMux, visitors *auth.Service) {
 			writeError(writer, http.StatusBadRequest, "Expected JSON with a ticket and a verifier")
 			return
 		}
-		session, err := visitors.Exchange(body.Ticket, body.Verifier)
+		var session string
+		var err error
+		if onlyOwner {
+			session, err = visitors.ExchangeOwnerOnly(body.Ticket, body.Verifier)
+		} else {
+			session, err = visitors.Exchange(body.Ticket, body.Verifier)
+		}
 		if err != nil {
 			writeError(writer, http.StatusForbidden, "The ticket is not valid")
 			return
