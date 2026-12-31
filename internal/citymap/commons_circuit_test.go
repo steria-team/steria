@@ -107,3 +107,17 @@ func TestCommonsCircuitMigrationAndSanitization(t *testing.T) {
 		t.Fatal(f)
 	}
 }
+
+func TestCommonsSearchCodeKeepsOnlyKnownShapes(t *testing.T) {
+	for code, want := range map[string]string{
+		"cirrussearch-too-busy-error":          "cirrussearch-too-busy-error",
+		"internal_api_error_DBQueryError":      "internal_api_error_DBQueryError",
+		"cirrussearch-<b>token</b>":            "other",
+		"private-secret":                       "other",
+		"cirrussearch-too-busy-error\nTOKEN=1": "other",
+	} {
+		if f := sanitizePhotoFailure(PhotoFailure{Code: "commons_api_error", APICode: code}); f.APICode != want {
+			t.Errorf("%q: got %q", code, f.APICode)
+		}
+	}
+}

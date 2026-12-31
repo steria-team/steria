@@ -422,6 +422,28 @@ func parseAnswer(answer string, value any) error {
 	return nil
 }
 
+// parseFacts reads {"facts": [...]}. Models also answer with the bare list,
+// most often with an empty one when they have found nothing, which is an
+// answer and not a failure.
+func parseFacts(answer string) ([]proposedFact, error) {
+	if _, after, ok := strings.Cut(answer, "</think>"); ok {
+		answer = after
+	}
+	if list := strings.Index(answer, "["); list >= 0 {
+		if object := strings.Index(answer, "{"); object < 0 || list < object {
+			var facts []proposedFact
+			if json.NewDecoder(strings.NewReader(answer[list:])).Decode(&facts) == nil {
+				return facts, nil
+			}
+		}
+	}
+	var response struct {
+		Facts []proposedFact `json:"facts"`
+	}
+	err := parseAnswer(answer, &response)
+	return response.Facts, err
+}
+
 // check tidies up what a model answered.
 func (facts *Facts) check() error {
 	// Models like to repeat the explanation: «high — известен вид».

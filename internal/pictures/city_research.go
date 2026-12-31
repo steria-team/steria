@@ -305,7 +305,8 @@ func verifyFeatureFactsTrace(ctx context.Context, city, name, address, answer st
 	var response struct {
 		Facts []proposedFact `json:"facts"`
 	}
-	if err := parseAnswer(answer, &response); err != nil {
+	var err error
+	if response.Facts, err = parseFacts(answer); err != nil {
 		return nil, err
 	}
 	retain := func(field string, f citymap.Fact) {

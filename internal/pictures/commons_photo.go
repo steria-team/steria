@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -151,6 +152,9 @@ func commonsAPIFailure(raw json.RawMessage, status int) citymap.PhotoFailure {
 		api = e.Code
 	case "badvalue", "missingparam", "invalidparammix", "invalidtitle", "unknown_action", "paramvalidator-badvalue":
 		code = "commons_request_invalid"
+		api = e.Code
+	}
+	if citymap.CommonsSearchCode(e.Code) {
 		api = e.Code
 	}
 	return citymap.PhotoFailure{Code: code, Status: status, APICode: api, Detail: "api_code"}
@@ -396,6 +400,10 @@ type CommonsPhotoHints struct {
 	Scope         string // building or site, empty means canonical imported label only
 }
 
+// commonsWideLimit is how many files around a building are looked through when
+// Commons cannot search by text. The usual number is 8.
+const commonsWideLimit = "50"
+
 var commonsQID = regexp.MustCompile(`^Q[1-9][0-9]{0,15}$`)
 
 // The managed pipeline starts with the geographical API, then tries an exact
@@ -549,7 +557,10 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			return nil, err
 		}
 		limit := 4
-		if query.Get("generator") == "geosearch" {
+		wide := query.Get("ggslimit") == commonsWideLimit
+		if wide {
+			limit = len(pages)
+		} else if query.Get("generator") == "geosearch" {
 			limit = 8
 		}
 		var fresh []commonsPage
@@ -567,6 +578,11 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 				continue
 			}
 			seen[p.Title] = true
+			// The selection below looks at twelve files at most: of a wide
+			// search it gets only those that show the building.
+			if wide && (len(p.ImageInfo) != 1 || !identity(p)) {
+				continue
+			}
 			fresh = append(fresh, p)
 		}
 		chosen, items := selectCommonsPhoto(req, fresh, identity, true, explicit)
@@ -607,11 +623,26 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			budget = 0
 		}
 	}
-	for _, query := range queries[:min(budget, len(queries))] {
+	var searchErr error
+	for n := 0; n < min(budget, len(queries)); n++ {
+		query := queries[n]
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		chosen, err := process(query)
+		if err != nil && searchErr == nil && citymap.PhotoFailureFor(err).SearchOnly() {
+			// Only the text search is out of order. Another search would fail
+			// too, so spend one of the requests that are left on more files
+			// around the building. The same checks apply to them.
+			searchErr = err
+			if n+1 < budget {
+				around := base()
+				maps.Copy(around, geosearch)
+				around.Set("ggslimit", commonsWideLimit)
+				queries = append(queries[:n+1:n+1], around)
+			}
+			continue
+		}
 		if err != nil {
 			// Provider busy/permission/maxlag: stop all further requests.
 			// A validated display photo already collected is safe to keep.
@@ -627,6 +658,11 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 	if display != nil {
 		return display, nil
 	} // no paid request just to replace a valid display photo
+	if searchErr != nil {
+		// Not «no such photo»: the search did not run to its end, so the
+		// visitor may try again soon, and no paid search takes its place.
+		return nil, searchErr
+	}
 	if allowYandex && ctx.Err() == nil {
 		// Search provider results are discovery-only. Never load returned
 		// image or thumbnail URLs. Re-query exact safe Commons file pages.
