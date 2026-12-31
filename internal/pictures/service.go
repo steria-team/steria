@@ -312,7 +312,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 	// A previous failed paint may have cached beta evidence without geometry.
 	// Only an explicit beta start can refresh that incomplete record. Ready
 	// images returned above and interrupted jobs resumed by the queue stay intact.
-	if beta && kindOf(house) == building && known != nil && known.BetaEvidenceRevision < betaEvidenceRevision {
+	if beta && kindOf(house) == building && known != nil && known.BetaEvidenceRevision < betaGeometryRevision {
 		known = nil
 	}
 	if !unlimited {
@@ -342,7 +342,7 @@ func (service *Service) start(house houses.House, user string, unlimited, beta, 
 		// counterpart. Never trigger a migrated/cached beta negative merely
 		// because the visitor requested the other algorithm.
 		if queueOther {
-			if prior, err := service.recall(otherID); err != nil || prior != nil && (prior.Facts.Confidence == None || !beta && kindOf(house) == building && prior.BetaEvidenceRevision < betaEvidenceRevision) {
+			if prior, err := service.recall(otherID); err != nil || prior != nil && (prior.Facts.Confidence == None || !beta && kindOf(house) == building && prior.BetaEvidenceRevision < betaGeometryRevision) {
 				queueOther = false
 			}
 		}
