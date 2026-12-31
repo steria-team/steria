@@ -35,6 +35,15 @@ The UI paths in the following reference refer to the sister repository `steria-u
 - Drawing scene ticker easing ~5 s approaches but never completes the current visual building stage before backend advances it; this is decorative, not measured progress. Caption segments reflect server stage, not elapsed time; managed highlights current only because optional stages may skip. Unknown stage uses an indeterminate track, static under Reduce Motion. The common cat and scene animate only while active and system/app motion is enabled; scene stays readable in a static frame with live semantics for current title.
 - The backend owns accepted work. Closing card/app cancels only local timer/ticker; reopen reads status before any new work. Drawing variant uses GET then authorized start only if absent, polls every 3 s (up to 400 checks; not a completion promise), then «Рисунок ещё готовится» / «Проверить состояние» read-only. Research starts explicitly once, shows pending immediately, polls accepted server state every 3 s up to 100 checks, keeps one loader instance across stages, and after uncertain response/error or polling timeout only checks status until a new authorized attempt is safe. No retry on unknown paid outcome, no charge on GET. Keep error/auth/quota presentation adjacent and clear; trace details remain in separate owner view. Fast cached/read-only actions do not need the large scene or artificial wait.
 
+## How to write about a new version (owner, 31 December 2026)
+
+«Чтобы всегда о новых версиях писалось кратко, и по кнопке можно было посмотреть все изменения; об изменениях писать с точки зрения пользовательского пути». This applies to every release, server-only ones included.
+
+- The user-facing text lives in `lib/data/releases.dart` of steria-ui: 1–4 short `highlights` first, the full list in `notes` behind the button «Все изменения». The complete rules and an example are in AGENTS.md of steria-ui.
+- Write from the user's path: where the person is in the app, what they do and what they now get. Requests, endpoints, HTTP codes, caches and tests belong in the PR, not in the announcement. If a server change is invisible to users, say so in one plain sentence.
+- Limits that affect the user (beta, cost, daily limit, accuracy, city coverage) stay in the short text.
+- The message to the owner after a release follows the same rules, with version numbers and a link to the full list.
+
 ## Release and QA workflow
 
 1. Inspect existing code and tests first; use small, well-scoped PRs. Avoid races between simultaneous releases; keep unrelated changes and pre-existing user work intact.
