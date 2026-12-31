@@ -3,6 +3,7 @@ package citymap
 import (
 	"context"
 	"github.com/steria-team/steria/internal/houses"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -54,6 +55,38 @@ func TestExplicitMetroPhotoDurabilityQuotaAndDedup(t *testing.T) {
 	if req.ID != id || req.City != "msk" {
 		t.Fatal(req)
 	}
+	// Capture the durable reservation before the blocked mock completes;
+	// a new process must not replay or claim a published photo.
+	crashDir := t.TempDir()
+	raw, e := os.ReadFile(filepath.Join(journalDir, "research.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(crashDir, "research.json"), raw, 0600); e != nil {
+		t.Fatal(e)
+	}
+	crashed, e := Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = crashed.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	if e = crashed.EnableFullResearch(crashDir, 1, 1, provider); e != nil {
+		t.Fatal(e)
+	}
+	recovered, _ := crashed.Detail("msk", id)
+	if recovered.PhotoStatus != "failed" || recovered.House.(houses.House).Photo != nil {
+		t.Fatal(recovered)
+	}
+	if d, code, e := crashed.StartPhoto("msk", id, "owner", true); e != nil || code != 200 || d.PhotoStatus != "failed" {
+		t.Fatal(d, code, e)
+	}
+	if len(calls) != 0 {
+		t.Fatal("replayed interrupted owner photo")
+	}
+	crashed.Close()
+
 	if _, code, _ := m.StartPhoto("msk", id, "owner", true); code != 202 {
 		t.Fatal(code)
 	}
