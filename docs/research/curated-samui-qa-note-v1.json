@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "status": "research-only QA note; no new pin, no data change",
+  "review_date": "2026-12-31",
+  "wat_plai_laem": {
+    "photo": "https://commons.wikimedia.org/wiki/File:Wat_Plai_Laem_Temple,_Ko_Samui,_Thailand_(54150965614).jpg",
+    "prior_reviewed_rendition_sha256": "b97c6216885f5b6d0b0dd544e1497c17bb4cf9ede1344bc0b31e2c2b8cabc0f3",
+    "visual_subject": "Distinct ordination hall on pink lotus-shaped island platform; not statue.",
+    "corroboration": [
+      {
+        "url": "https://blog.bangkokair.com/en/wat-plai-laem-travel-guide/",
+        "evidence": "Identifies the temple alias Wat Laem Suwannaram and the ordination hall on lotus base between the two statues; campus founded 1880, not evidence of hall construction."
+      },
+      {
+        "url": "https://www.palanla.com/th/domesticLocation/detail/1373",
+        "evidence": "Independent Thai account confirms principal ordination hall in lake between statues."
+      }
+    ],
+    "feature_id": "samui-osm-way-242668516",
+    "geometry_bbox_lonlat": [
+      100.0669863,
+      9.5712459,
+      100.0672887,
+      9.57148
+    ],
+    "geometry_sha256": "abc8cd6eb090747f47d57056faa7c328abf192ad8ed8144567aa4b50dae39e90",
+    "decision": "Reject for production: four-corner rotated building contour and 18 neighbors, no shoreline, bridge or statue geometries in current building-only pack. Visual subject confirmed but exact map footprint still not independently established; do not use camera position as identity."
+  },
+  "laem_sor": {
+    "feature_id": "samui-osm-way-179791388",
+    "sources": [
+      {
+        "url": "https://www.thailandtourismdirectory.go.th/en/attraction/2125",
+        "evidence": "Official destination identifies the seashore Buddhist relic pagoda."
+      },
+      {
+        "url": "https://365surattravel.sru.ac.th/laemsor-pagoda/",
+        "evidence": "University source identifies golden-tiled coastal Srivijaya-style relic pagoda, built by monk Luang Pho Daeng; his death in 1976 is not construction date."
+      },
+      {
+        "url": "https://culturalenvi.onep.go.th/site/detail/6229",
+        "evidence": "Separate historic hilltop chedi lead; page unavailable through read-only tool, no independent verification or date transfer."
+      }
+    ],
+    "decision": "Keep existing exact seashore pin, no construction year inferred from monk death or different hilltop chedi."
+  },
+  "samui_verified_candidates": 1,
+  "external_media_requests": 0
+}
