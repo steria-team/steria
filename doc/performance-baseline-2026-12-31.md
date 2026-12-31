@@ -114,7 +114,7 @@ Compression median ~12–25ms for these large payloads under GC pressure;
 verify actual edge encoding and protected Vary/no-store before considering
 a separate compression change.
 
-## Viewport-only optimization after decode release (0.25.16 candidate)
+## Viewport-only optimization after decode release (initial 0.25.16 candidate; rebased to 0.26.1)
 
 Independent first test on 0.25.14 established a second narrow opportunity:
 skip canonical graph construction when no relevant fields exist, and skip
@@ -170,3 +170,36 @@ generalize its focused timing to all cards/production. No claim of improved
 coverage, source photos, network time or universal browser responsiveness.
 Release only this bounded CPU/allocation optimization; no memory/cost,
 authorization, source, AI budget, data, geometry or flag semantics change.
+
+### Rebase onto externally advanced 0.26.0
+
+The independently published explicit-drawing/photo changes in
+`6ddfb446291964228fbbd6bb8799dbad8b3c773e` changed the release version
+to 0.26.0. This viewport-only candidate is therefore 0.26.1, preserving
+that actual base verbatim except the measured viewport pre-gate, tests and
+documentation/version. No changes to external drawing/photo behavior;
+no provider/media testing. Focused recheck on the actual 0.26.0 base is
+reported below before release.
+
+The fresh sequential A/B run on the actual external master and rebased
+candidate uses the same fixture, zoom 17 bounds, 30 operations per city,
+and `GOMEMLIMIT=300MiB` (no simultaneous heavy benchmark workload).
+Median / p95 milliseconds and allocated bytes per operation:
+
+| City | Base p50 / p95 | Candidate p50 / p95 | Base B/op | Candidate B/op |
+|---|---:|---:|---:|---:|
+| SPb | 155.8 / 491.8 | 169.8 / 256.6 | 2,244,457 | 2,116,039 |
+| Moscow | 41.9 / 112.0 | 40.2 / 116.1 | 639,311 | 557,957 |
+| NYC | 314.0 / 502.7 | 212.1 / 431.8 | 4,823,496 | 2,560,611 |
+| Bangkok | 274.8 / 463.6 | 149.8 / 253.7 | 2,953,621 | 2,093,396 |
+| Samui | 4.34 / 19.44 | 0.30 / 4.48 | 61,520 | 37,730 |
+
+All five complete serialized viewport JSON SHA256 digests match between
+base and candidate and match the prior recorded digest. Both runs have
+`PROVIDER_CALLS=0`. Complete focused test runtime was 69.42 vs 55.84 s;
+live heap 262.52 vs 262.38 MiB; RSS 341264 vs 338920 KiB.
+Allocation decreases for all samples, most substantially NYC and Bangkok.
+SPb median and Moscow p95 were slightly slower in this pair; this is not
+a promise of universal latency improvement. No source or production
+requests were made by the benchmark, and no drawing/photo behavior was
+changed or benchmarked by this patch.

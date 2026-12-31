@@ -150,7 +150,6 @@ type job struct {
 	insufficientReason                             string
 	promptRunes, promptUTF8Bytes, promptUTF16Units int
 	safeNotes                                      bool
-	licensedOnly                                   bool
 	retryQuota                                     bool
 	retried                                        bool
 	currentStage                                   Stage
@@ -211,7 +210,7 @@ func retryRejected[T any](ctx context.Context, job *job, call func() (T, error))
 }
 
 func (job *job) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
-	if job.licensedOnly || job.geometryCanary {
+	if job.geometryCanary {
 		return nil, nil
 	}
 	found, err := retryRejected(ctx, job, func() ([]WebPhoto, error) { return job.Studio.FindPhotos(ctx, query) })

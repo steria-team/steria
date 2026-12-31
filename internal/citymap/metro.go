@@ -133,9 +133,6 @@ func metroDetail(city string, f *Feature, snapshot string) Detail {
 		return nil
 	}
 	h.Architect, h.Style, h.Years = field("architect"), field("style"), field("years")
-	if city == NYCCityID {
-		h.IllustrationDisabled = !NYCPaidDrawingsEnabled()
-	}
 	if now, ok := d.Info["purpose"]; ok {
 		h.Purpose = &houses.Purpose{Now: now.Value, AI: false, Sources: []string{now.Source.URL}}
 	}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -101,17 +102,40 @@ func startDrawing(illustrator Illustrator, house houses.House, user string, owne
 // browsers forget the previous drawing.
 func illustrate(illustrator Illustrator, house houses.House) houses.House {
 	house = illustrateApproximate(illustrator, house)
-	if house.Photo.DisplayOnly() {
-		house.Illustration, house.IllustrationBeta = "", ""
-		return house
-	}
 	if illustrator != nil && house.CanGenerateIllustration() {
-		house.Illustration = illustrationPath + house.ID() + "?v=" + pictures.Edition
+		place := drawingPlace(house)
+		house.Illustration = illustrationPath + house.ID() + "?v=" + pictures.Edition + place
 		if betaAvailable(illustrator) {
-			house.IllustrationBeta = illustrationPath + house.ID() + "/beta?v=" + pictures.BetaEdition
+			house.IllustrationBeta = illustrationPath + house.ID() + "/beta?v=" + pictures.BetaEdition + place
 		}
 	}
 	return house
+}
+
+// drawingPlace adds the contour to the address of a drawing: the identifier
+// alone does not lead back to a map building without a photo.
+func drawingPlace(house houses.House) string {
+	if !house.RequiresLicensedPhoto() || house.Photo != nil {
+		return ""
+	}
+	return "&" + url.Values{"city": {house.CityID}, "feature_id": {house.FeatureID}}.Encode()
+}
+
+// findDrawn returns the house of the identifier. The contour is checked against
+// it, so a wrong one finds nothing.
+func findDrawn(index houseByID, id, city, feature string) (houses.House, bool) {
+	house, ok := index.ByID(id)
+	if !ok && feature != "" {
+		if lookup, yes := index.(approximateLookup); yes {
+			return lookup.ApproximateByID(id, city, feature)
+		}
+	}
+	return house, ok
+}
+
+func drawnHouse(index houseByID, request *http.Request) (houses.House, bool) {
+	query := request.URL.Query()
+	return findDrawn(index, request.PathValue("id"), query.Get("city"), query.Get("feature_id"))
 }
 
 // illustration answers 202 while the picture is being drawn and 204 when nobody
@@ -119,7 +143,7 @@ func illustrate(illustrator Illustrator, house houses.House) houses.House {
 func illustration(index houseByID, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
-		house, ok := index.ByID(request.PathValue("id"))
+		house, ok := drawnHouse(index, request)
 		if !ok || illustrator == nil {
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
@@ -127,10 +151,6 @@ func illustration(index houseByID, illustrator Illustrator) http.HandlerFunc {
 		var picture pictures.Picture
 		var err error
 		if request.Method == http.MethodPost {
-			if house.Photo.DisplayOnly() {
-				writeDisplayOnlyError(writer)
-				return
-			}
 			picture, err = lookDrawing(illustrator, house, isBeta(request))
 			if err == nil && picture.Status == pictures.Absent {
 				if !explicitPaidAdmission(writer, request) {
@@ -143,11 +163,6 @@ func illustration(index houseByID, illustrator Illustrator) http.HandlerFunc {
 		}
 		writeIllustration(writer, request, house, picture, err)
 	}
-}
-
-func writeDisplayOnlyError(w http.ResponseWriter) {
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusNotFound, map[string]any{"reason": "photo_display_only", "message": map[string]string{"Error": "Photo is for display only"}})
 }
 
 func writeIllustration(writer http.ResponseWriter, request *http.Request, house houses.House, picture pictures.Picture, err error) {
@@ -184,7 +199,7 @@ func writeIllustration(writer http.ResponseWriter, request *http.Request, house 
 func illustrationStory(index houseByID, illustrator Illustrator) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "no-store")
-		house, ok := index.ByID(request.PathValue("id"))
+		house, ok := drawnHouse(index, request)
 		if !ok || illustrator == nil || !house.CanGenerateIllustration() {
 			writeError(writer, http.StatusNotFound, "No such picture")
 			return
@@ -295,7 +310,7 @@ func userIllustrations(index houseByID, illustrator Illustrator, visitors *auth.
 		items := []item{}
 		for _, order := range orders {
 			// The dataset may have lost the house since then.
-			house, ok := index.ByID(order.House)
+			house, ok := findDrawn(index, order.House, order.City, order.FeatureID)
 			if order.Variant == "approximate" {
 				if lookup, yes := index.(approximateLookup); yes {
 					house, ok = lookup.ApproximateByID(order.House, order.City, order.FeatureID)

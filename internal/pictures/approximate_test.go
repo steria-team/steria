@@ -136,7 +136,7 @@ func TestApproximateAllCitiesNoPhotoOrVision(t *testing.T) {
 				t.Fatal(e)
 			}
 			restarted.SetApproximateEnabled(true)
-			restarted.Resume(func(string) (houses.House, bool) { return houses.House{}, false })
+			restarted.Resume(func(string, string, string) (houses.House, bool) { return houses.House{}, false })
 			waitApprox(t, restarted, h, Ready)
 			if studio.calls.Load() != 1 {
 				t.Fatal("replayed completed drawing")
@@ -230,7 +230,7 @@ func TestApproximateNightBudgetDeadlineAndNoReplay(t *testing.T) {
 		t.Fatal(e)
 	}
 	restart.SetApproximateEnabled(true)
-	restart.Resume(func(string) (houses.House, bool) { panic("approx resume uses exact stored plan") })
+	restart.Resume(func(string, string, string) (houses.House, bool) { panic("approx resume uses exact stored plan") })
 	waitApprox(t, restart, h, Failed)
 	if studio.calls.Load() != 1 {
 		t.Fatal("night replay")
@@ -263,7 +263,7 @@ func TestApproximateQueuedNonNightResumeWithStoredPlan(t *testing.T) {
 		t.Fatal(e)
 	}
 	restart.SetApproximateEnabled(true)
-	restart.Resume(func(string) (houses.House, bool) { panic("exact plan should be used") })
+	restart.Resume(func(string, string, string) (houses.House, bool) { panic("exact plan should be used") })
 	waitApprox(t, restart, h, Ready)
 	if studio.calls.Load() != 1 {
 		t.Fatal(studio.calls.Load())

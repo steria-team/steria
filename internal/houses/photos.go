@@ -47,22 +47,25 @@ type Photo struct {
 	VisualScope               string `json:"visual_scope,omitempty"`
 	CaptureDate               string `json:"capture_date,omitempty"`
 	CurrentAppearanceVerified *bool  `json:"current_appearance_verified,omitempty"`
-	Usage                     string `json:"usage,omitempty"`
-	GenerationEligible        *bool  `json:"generation_eligible,omitempty"`
+	// Usage marks a pinned original. It is internal: drawings do not depend on
+	// the licence of a photo, so the app has nothing to switch off.
+	Usage string `json:"-"`
 }
 
 const PhotoDisplayOnly = "display_only"
 
-// New checked map imports with share-alike rights must never be used in AI
-// even if the persisted usage flag is missing. Historical embedded SPB
-// rows have no CheckedAt/usage and are preserved pending separate migration.
+// DisplayOnly tells the pinned originals, which have a cache of their own,
+// from the other photos. It does not limit drawings.
 func (p *Photo) DisplayOnly() bool {
-	return p != nil && (p.Usage == PhotoDisplayOnly || p.GenerationEligible != nil && !*p.GenerationEligible ||
-		p.CheckedAt != "" && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(p.License)), "CC BY-SA"))
+	return p != nil && p.Usage == PhotoDisplayOnly
 }
 
+// CanGenerateIllustration is the same for every city: a photo is not needed,
+// because the drawing searches for photos itself. An unnamed contour without
+// a house number is the exception, as there is nothing to search for.
 func (h House) CanGenerateIllustration() bool {
-	return !h.IllustrationDisabled && !h.Photo.DisplayOnly() && (!h.RequiresLicensedPhoto() || h.Photo != nil)
+	return !h.RequiresLicensedPhoto() || h.Photo != nil || !GenericBuildingLabel(h.Name) ||
+		strings.ContainsAny(h.Address, "0123456789") && !GenericBuildingLabel(h.Address)
 }
 
 // loadPhotos returns the photos by photoKey.

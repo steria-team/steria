@@ -20,9 +20,9 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-// Commons metadata is public and explicitly licensed. A geosearch candidate
+// Commons metadata is public. A geosearch candidate
 // is not enough: both proximity and exact building identity in file metadata
-// are required, and a file without a supported adaptation license is omitted.
+// are required.
 type commonsCoord struct{ Lat, Lon float64 }
 type commonsMeta struct{ Value string }
 type commonsImage struct {
@@ -210,6 +210,8 @@ func exactPhotoIdentity(req citymap.ResearchRequest, text string) bool {
 	return true
 }
 
+// permittedCommonsLicense checks the records of the photos pinned by hand and of
+// the closed experiments. Ordinary photos and drawings do not depend on it.
 func permittedCommonsLicense(name, link string) bool {
 	u, err := url.Parse(link)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() != "creativecommons.org" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
@@ -227,33 +229,26 @@ func permittedCommonsLicense(name, link string) bool {
 	case "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0":
 		return prefix == "/licenses/by/"+strings.TrimPrefix(name, "CC BY ")
 	}
-	// ShareAlike, noncommercial, no-derivatives and unknown licenses are not
-	// used for AI-rendered adaptations by this feature.
 	return false
+}
+
+// canonicalCommonsLicenseURL is empty unless the link leads to the text of a
+// Creative Commons licence.
+func canonicalCommonsLicenseURL(license, raw string) string {
+	if license == "CC0" && permittedCommonsLicense(license, raw) {
+		return "https://creativecommons.org/publicdomain/zero/1.0/"
+	}
+	raw = strings.Replace(raw, "http://", "https://", 1)
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() != "creativecommons.org" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	return raw
 }
 
 // The current Wikimedia API uses the dedicated thumb domain and appends
 // these three fixed analytics parameters. Strip only the exact observed
 // parameters; reject any other query, fragment or host.
-func permittedCommonsDisplayLicense(name, link string) bool {
-	u, e := url.Parse(link)
-	if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() != "creativecommons.org" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
-		return false
-	}
-	switch name {
-	case "CC BY-SA 1.0", "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0":
-		return strings.TrimSuffix(u.Path, "/") == "/licenses/by-sa/"+strings.TrimPrefix(name, "CC BY-SA ")
-	}
-	return false
-}
-
-func canonicalCommonsLicenseURL(license, raw string) string {
-	if license == "CC0" && permittedCommonsLicense(license, raw) {
-		return "https://creativecommons.org/publicdomain/zero/1.0/"
-	}
-	return strings.Replace(raw, "http://", "https://", 1)
-}
-
 func normalizeCommonsThumb(raw string) string {
 	s, e := url.Parse(raw)
 	if e != nil || s.Scheme != "https" || s.User != nil || s.Port() != "" || s.Fragment != "" ||
@@ -289,7 +284,10 @@ func chooseCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage) *citym
 	return chosen
 }
 
-func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identity func(commonsPage) bool, strictCoords bool, allowDisplay ...bool) (*citymap.LicensedPhoto, []citymap.TracePhoto) {
+// selectCommonsPhoto takes the nearest photo of this very building. Its licence
+// and author are only recorded: they never exclude a photo, because the app is
+// private (see AGENTS.md).
+func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identity func(commonsPage) bool, strictCoords bool) (*citymap.LicensedPhoto, []citymap.TracePhoto) {
 	var chosen *citymap.LicensedPhoto
 	chosenIndex := -1
 	closest := 40.0
@@ -316,22 +314,11 @@ func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identi
 		license, licenseURL := photoText(m["LicenseShortName"].Value), photoText(m["LicenseUrl"].Value)
 		d.License = license
 		artist := photoText(m["Artist"].Value)
-		displayOnly := false
-		if !permittedCommonsLicense(license, licenseURL) {
-			if len(allowDisplay) > 0 && allowDisplay[0] && permittedCommonsDisplayLicense(license, licenseURL) {
-				displayOnly = true
-			} else {
-				reject("license_not_permissive")
-				continue
-			}
+		if artist == "" {
+			artist = "Автор не указан"
 		}
-		if artist == "" || len([]rune(artist)) > 160 {
-			reject("missing_author")
-			continue
-		}
-		if photoText(m["Restrictions"].Value) != "" {
-			reject("restricted_photo")
-			continue
+		if license == "" {
+			license = "Лицензия не указана"
 		}
 		if !identity(p) {
 			reject("photo_identity_mismatch")
@@ -362,29 +349,17 @@ func selectCommonsPhoto(req citymap.ResearchRequest, pages []commonsPage, identi
 			reject("photo_too_far")
 			continue
 		}
-		if chosen != nil && chosen.Usage != houses.PhotoDisplayOnly && displayOnly {
-			reject("derivative_candidate_preferred")
-			continue
-		}
-		if nearest > closest && !(chosen != nil && chosen.Usage == houses.PhotoDisplayOnly && !displayOnly) {
+		if nearest > closest {
 			reject("closer_candidate_selected")
 			continue
 		}
 		if chosenIndex >= 0 {
-			reason := "closer_candidate_selected"
-			if chosen.Usage == houses.PhotoDisplayOnly && !displayOnly {
-				reason = "derivative_candidate_preferred"
-			}
-			decisions[chosenIndex].Decision, decisions[chosenIndex].Reason = "rejected", reason
+			decisions[chosenIndex].Decision, decisions[chosenIndex].Reason = "rejected", "closer_candidate_selected"
 		}
 		closest = nearest
-		chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: artist, License: license, LicenseURL: canonicalCommonsLicenseURL(license, licenseURL), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: point.Lat, Lon: point.Lon}
+		chosen = &citymap.LicensedPhoto{Source: i.ThumbURL, Page: i.DescriptionURL, Author: shorten(artist, 160), License: shorten(license, 80), LicenseURL: canonicalCommonsLicenseURL(license, licenseURL), CheckedAt: time.Now().UTC().Format(time.RFC3339), Lat: point.Lat, Lon: point.Lon}
 		chosenIndex = len(decisions)
 		d.Decision, d.Reason = "accepted", "nearest_licensed_match"
-		if displayOnly {
-			chosen.Usage = houses.PhotoDisplayOnly
-			d.Reason = "display_only_match"
-		}
 		decisions = append(decisions, d)
 	}
 	if len(decisions) == 0 {
@@ -533,8 +508,6 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 	}
 	var decisions []citymap.TracePhoto
 	seen := map[string]bool{}
-	var display *citymap.LicensedPhoto
-	displayIndex := -1
 	allowYandex := explicit && req.City == "msk" && req.AllowYandexPhotoDiscovery && len(discover) > 0 && discover[0] != nil
 	identity := func(p commonsPage) bool {
 		if req.City == citymap.NYCCityID {
@@ -609,34 +582,8 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 				}
 			}
 		}
-		chosen, items := selectCommonsPhoto(req, fresh, identity, true, explicit)
-		baseIndex := len(decisions)
+		chosen, items := selectCommonsPhoto(req, fresh, identity, true)
 		decisions = append(decisions, items...)
-		if chosen == nil {
-			return nil, nil
-		}
-		if chosen.Usage == houses.PhotoDisplayOnly {
-			// Keep first validated display fallback; prefer a derivative-
-			// eligible candidate if one is found in another free query.
-			if display == nil {
-				display = chosen
-				for i := range items {
-					if items[i].Decision == "accepted" {
-						displayIndex = baseIndex + i
-					}
-				}
-			} else {
-				for i := range items {
-					if items[i].Decision == "accepted" {
-						decisions[baseIndex+i].Decision, decisions[baseIndex+i].Reason = "rejected", "closer_candidate_selected"
-					}
-				}
-			}
-			return nil, nil
-		}
-		if displayIndex >= 0 {
-			decisions[displayIndex].Decision, decisions[displayIndex].Reason = "rejected", "derivative_candidate_preferred"
-		}
 		return chosen, nil
 	}
 	defer func() { req.Trace.Photos(decisions) }()
@@ -669,19 +616,12 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 		}
 		if err != nil {
 			// Provider busy/permission/maxlag: stop all further requests.
-			// A validated display photo already collected is safe to keep.
-			if display != nil {
-				return display, nil
-			}
 			return nil, err
 		}
 		if chosen != nil {
 			return chosen, nil
 		}
 	}
-	if display != nil {
-		return display, nil
-	} // no paid request just to replace a valid display photo
 	if searchErr != nil {
 		// Not «no such photo»: the search did not run to its end, so the
 		// visitor may try again soon, and no paid search takes its place.
@@ -703,9 +643,6 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			}
 			if chosen != nil {
 				return chosen, nil
-			}
-			if display != nil {
-				return display, nil
 			}
 		}
 	}

@@ -182,7 +182,7 @@ func TestBetaResumeAndSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	find := func(id string) (houses.House, bool) { return house, id == house.ID() }
+	find := func(id, _, _ string) (houses.House, bool) { return house, id == house.ID() }
 	s.SetBetaEnabled(false)
 	s.Resume(find)
 	if p, _ := s.LookBeta(house); p.Status != Unknown || len(studio.prompts) != 0 {
@@ -384,7 +384,7 @@ func TestBetaNegativeCacheExpiresAcrossRestart(t *testing.T) {
 		}
 		s.load = loadAll
 		s.now = func() time.Time { return clock.Add(betaUnknownRetryAfter + time.Second) }
-		s.Resume(func(found string) (houses.House, bool) { return house, found == house.ID() })
+		s.Resume(func(found, _, _ string) (houses.House, bool) { return house, found == house.ID() })
 		classic, beta := waitVariants(t, s, house)
 		if classic.Status != Absent || beta.Status != Ready || len(studio.prompts) != 1 || s.started != 0 {
 			t.Fatalf("resume reused stale negative: %v %v %v", classic.Status, beta.Status, studio.prompts)
@@ -497,40 +497,84 @@ func TestBetaPromptIsNeutralAndBounded(t *testing.T) {
 	}
 }
 
-type licensedOnlyStudio struct{ betaStudio }
+// cityStudio remembers what was searched for.
+type cityStudio struct {
+	betaStudio
+	mu      sync.Mutex
+	queries []string
+}
 
-func (fake *licensedOnlyStudio) FindPhotos(context.Context, string) ([]WebPhoto, error) {
-	panic("Samui must not use unlicensed web image search")
+func (fake *cityStudio) FindPhotos(ctx context.Context, query string) ([]WebPhoto, error) {
+	fake.mu.Lock()
+	fake.queries = append(fake.queries, query)
+	fake.mu.Unlock()
+	return fake.betaStudio.FindPhotos(ctx, query)
 }
-func (fake *licensedOnlyStudio) Research(context.Context, string) (string, []string, error) {
-	panic("Samui must not draw from invented textual fallback")
+
+// Every city draws like Petersburg: without a photo on the card, and by a
+// photo with any licence.
+func TestEveryCityDrawsBothVariantsLikePetersburg(t *testing.T) {
+	shareAlike := &houses.Photo{Source: "https://upload.wikimedia.org/wikipedia/commons/Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Photographer", License: "CC BY-SA 4.0", CheckedAt: "2026-12-31T00:00:00Z", Usage: houses.PhotoDisplayOnly}
+	for city, search := range map[string]string{"samui": "Koh Samui", "msk": "Москва", "bangkok": "Bangkok", "nyc": "New York"} {
+		for name, photo := range map[string]*houses.Photo{"no photo": nil, "share-alike pin": shareAlike} {
+			t.Run(city+" "+name, func(t *testing.T) {
+				fake := &cityStudio{}
+				s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.load = loadAll
+				h := houses.House{CityID: city, FeatureID: "sample", Address: "25 Shore Road", Name: "Example Hotel", Photo: photo}
+				if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Drawing {
+					t.Fatal(p, err)
+				}
+				classic, beta := waitVariants(t, s, h)
+				if classic.Status != Ready || beta.Status != Ready || len(fake.prompts) != 2 {
+					t.Fatal(classic, beta, fake.prompts)
+				}
+				if len(fake.queries) != 2 || !strings.HasPrefix(fake.queries[0], search+" 25 Shore Road Example Hotel") {
+					t.Fatal(fake.queries)
+				}
+				story, err := s.StoryBeta(h)
+				if err != nil || story == nil || story.Photo != photo {
+					t.Fatal(story, err)
+				}
+			})
+		}
+	}
+	// Nothing to search for.
+	if (houses.House{CityID: "msk", FeatureID: "sample", Name: "здание"}).CanGenerateIllustration() {
+		t.Fatal("an unnamed contour can be drawn")
+	}
 }
-func TestMapCitiesDrawBothVariantsOnlyFromLicensedPhoto(t *testing.T) {
-	for _, city := range []string{"samui", "msk", "bangkok"} {
-		t.Run(city, func(t *testing.T) {
-			fake := &licensedOnlyStudio{}
-			s, err := NewService(t.TempDir(), Cities["spb"], fake, 10)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.load = loadAll
-			h := houses.House{CityID: city, FeatureID: "sample", Address: "25 Shore Road", Name: "Example Hotel"}
-			if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Unknown || s.started != 0 {
-				t.Fatal(p, err)
-			}
-			h.Photo = &houses.Photo{Source: "https://upload.wikimedia.org/wikipedia/commons/Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Photographer", License: "CC BY 4.0"}
-			if p, err := s.StartPair(h, "u", false); err != nil || p.Status != Drawing {
-				t.Fatal(p, err)
-			}
-			classic, beta := waitVariants(t, s, h)
-			if classic.Status != Ready || beta.Status != Ready || len(fake.prompts) != 2 {
-				t.Fatal(classic, beta, fake.prompts)
-			}
-			story, err := s.StoryBeta(h)
-			if err != nil || story == nil || story.Photo == nil || story.Photo.Author != "Photographer" || len(story.Sources) != 1 {
-				t.Fatal(story, err)
-			}
-		})
+
+// A building without a photo is found again after a restart by its contour.
+func TestResumeKnowsTheContourOfAnOrder(t *testing.T) {
+	dir := t.TempDir()
+	h := houses.House{CityID: "msk", FeatureID: "msk-osm-way-1", Address: "Тверская улица, 1"}
+	s, err := NewService(dir, Cities["spb"], &betaStudio{}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.put("u", h)
+	s.queue.Tries[h.ID()+betaSuffix] = 1
+	if err = s.saveQueue(); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = NewService(dir, Cities["spb"], &betaStudio{}, 10); err != nil {
+		t.Fatal(err)
+	}
+	s.load = loadAll
+	asked := ""
+	s.Resume(func(id, city, feature string) (houses.House, bool) {
+		asked = id + " " + city + " " + feature
+		return h, true
+	})
+	if asked != h.ID()+" msk msk-osm-way-1" {
+		t.Fatal(asked)
+	}
+	if _, p := waitVariants(t, s, h); p.Status != Ready {
+		t.Fatal(p)
 	}
 }
 
@@ -691,7 +735,7 @@ func TestBetaBangkokFacadeGeometrySurvivesPromptBudget(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := &contractBetaStudio{studyReply: observation, reviewReply: tc.review}
-			j := &job{Studio: fake, licensedOnly: true}
+			j := &job{Studio: fake}
 			h := houses.House{CityID: "bangkok", FeatureID: "bangkok-osm-way-231293478", Name: "Bangkok General Post Office", Photo: &houses.Photo{Source: "https://upload.wikimedia.org/wikipedia/commons/example.jpg", Page: "https://commons.wikimedia.org/wiki/File:Bangkok_General_Post_Office_07.23.jpg", License: "CC BY 4.0"}}
 			f, err := lookBeta(context.Background(), j, loadAll, Cities["bangkok"], h, func(Stage) {})
 			if err != nil {
@@ -707,7 +751,7 @@ func TestBetaBangkokFacadeGeometrySurvivesPromptBudget(t *testing.T) {
 				if tc.name != "review rejects segmentation" && strings.Contains(usable, "втрое") || tc.name == "review rejects segmentation" && strings.Contains(usable, "крыла") {
 					t.Fatal("rejected fact returned", usable)
 				}
-				j = &job{Studio: fake, licensedOnly: true, geometryCanary: true}
+				j = &job{Studio: fake, geometryCanary: true}
 				if f, err = lookBeta(context.Background(), j, loadAll, Cities["bangkok"], h, func(Stage) {}); err != nil {
 					t.Fatal(err)
 				}
@@ -821,7 +865,7 @@ func TestStrictBetaNeverSilentlyDropsMandatoryPromptFact(t *testing.T) {
 	if prompt := betaPrompt(Cities["spb"], building, f.Scene); err != nil || f.Confidence != High || !validImagePrompt(prompt) || !strings.Contains(prompt, "втрое") {
 		t.Fatal("the ordinary beta should draw from what fits", f, err)
 	}
-	j := &job{Studio: fake, geometryCanary: true, licensedOnly: true}
+	j := &job{Studio: fake, geometryCanary: true}
 	f, err = lookBeta(context.Background(), j, loadAll, Cities["spb"], h, func(Stage) {})
 	if err != nil || f.Confidence != None || j.insufficientReason != "beta_geometry_prompt_limit" {
 		t.Fatal(f, j.insufficientReason, err)

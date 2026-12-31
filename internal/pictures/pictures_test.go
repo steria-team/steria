@@ -218,7 +218,7 @@ func TestLookTellsWhyPhotosAreNotUsed(test *testing.T) {
 
 func TestPhotoQuery(test *testing.T) {
 	house := houses.House{Address: "Санкт-Петербург, город Колпино, Тверская улица, дом 11, литера А", Name: "жилой дом"}
-	if query := photoQuery(house); query != "Санкт-Петербург, город Колпино, Тверская улица 11 фасад здания" {
+	if query := photoQuery(Cities["spb"], house); query != "Санкт-Петербург, город Колпино, Тверская улица 11 фасад здания" {
 		test.Errorf("unexpected query %q", query)
 	}
 }

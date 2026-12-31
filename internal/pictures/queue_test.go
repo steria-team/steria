@@ -21,7 +21,7 @@ func TestQueue(test *testing.T) {
 		return service
 	}
 	a, b, lost := houses.House{Address: "a"}, houses.House{Address: "b"}, houses.House{Address: "lost"}
-	find := func(id string) (houses.House, bool) {
+	find := func(id, _, _ string) (houses.House, bool) {
 		for _, house := range []houses.House{a, b} {
 			if house.ID() == id {
 				return house, true
@@ -44,8 +44,8 @@ func TestQueue(test *testing.T) {
 
 	// The server stops while the painter works, after the house was studied.
 	service := create()
-	service.put("u", a.ID())
-	service.put("w", b.ID())
+	service.put("u", a)
+	service.put("w", b)
 	service.queue.Tries = map[string]int{a.ID(): 1, b.ID(): maxTries, lost.ID(): 1}
 	if err := errors.Join(service.saveQueue(), service.remember(a.ID(), &record{Address: "a", Facts: Facts{Confidence: High}, Prompt: "p"})); err != nil {
 		test.Fatal(err)

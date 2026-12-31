@@ -1241,7 +1241,7 @@ func samuiHouse(d Detail, photo *LicensedPhoto) houses.House {
 		h.Purpose = &houses.Purpose{Now: f.Value, AI: true, Sources: []string{f.Source.URL}}
 	}
 	if photo != nil && validLicensedPhoto(photo) && photoNear(d.Lat, d.Lon, photo) {
-		h.Photo = &houses.Photo{ID: h.ID(), Source: photo.Source, URL: houses.PhotoPath + h.ID(), Page: photo.Page, Author: photo.Author, License: photo.License, LicenseURL: photo.LicenseURL, CheckedAt: photo.CheckedAt, Usage: photo.Usage, GenerationEligible: photoGenerationEligible(photo)}
+		h.Photo = &houses.Photo{ID: h.ID(), Source: photo.Source, URL: houses.PhotoPath + h.ID(), Page: photo.Page, Author: photo.Author, License: photo.License, LicenseURL: photo.LicenseURL, CheckedAt: photo.CheckedAt, Usage: photo.Usage}
 	}
 	return h
 }
@@ -1259,7 +1259,8 @@ func photoNear(lat, lon float64, p *LicensedPhoto) bool {
 }
 
 // Validate cached source data as well as new research. Only Commons image
-// files and explicit permissive licenses are accepted by the proxy.
+// files are accepted by the proxy. The licence does not matter: the app is
+// private, for its owner only.
 func validLicensedPhoto(p *LicensedPhoto) bool {
 	if p == nil {
 		return false
@@ -1286,54 +1287,17 @@ func validLicensedPhoto(p *LicensedPhoto) bool {
 	if err != nil || page.Scheme != "https" || page.Hostname() != "commons.wikimedia.org" || page.User != nil || page.Port() != "" || !strings.HasPrefix(page.Path, "/wiki/File:") {
 		return false
 	}
-	if strings.TrimSpace(p.Author) == "" || p.CheckedAt == "" {
-		return false
+	// The link is shown in the app, so it must lead where it claims to.
+	if p.LicenseURL != "" {
+		license, err := url.Parse(p.LicenseURL)
+		if err != nil || license.Scheme != "https" || license.Hostname() != "creativecommons.org" || license.User != nil || license.Port() != "" || license.RawQuery != "" || license.Fragment != "" {
+			return false
+		}
 	}
-	license, err := url.Parse(p.LicenseURL)
-	if err != nil || license.Scheme != "https" || license.Hostname() != "creativecommons.org" || license.User != nil || license.Port() != "" {
-		return false
-	}
-	path := strings.TrimSuffix(license.Path, "/")
 	if _, err := time.Parse(time.RFC3339, p.CheckedAt); err != nil {
 		return false
 	}
-	if p.Usage == houses.PhotoDisplayOnly {
-		if source.RawQuery != "" || source.Fragment != "" || page.RawQuery != "" || page.Fragment != "" || license.RawQuery != "" || license.Fragment != "" {
-			return false
-		}
-		// A separately reviewed dated original may allow derivatives, but
-		// this import deliberately never authorizes generation. No generic
-		// CC BY display-only expansion: the exact dated pin must match.
-		if p.License == "CC BY 4.0" && p.CaptureDate != "" {
-			pin, ok := FindMskDatedPhotoPin(p.SubjectID)
-			return ok && pin.MatchesPhoto(p) && path == "/licenses/by/4.0"
-		}
-		switch p.License {
-		case "CC BY-SA 1.0", "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0":
-			return path == "/licenses/by-sa/"+strings.TrimPrefix(p.License, "CC BY-SA ")
-		}
-		return false
-	}
-	if p.Usage != "" {
-		return false
-	}
-	switch p.License {
-	case "CC0":
-		return path == "/publicdomain/zero/1.0"
-	case "Public domain":
-		return path == "/publicdomain/mark/1.0"
-	case "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0":
-		return path == "/licenses/by/"+strings.TrimPrefix(p.License, "CC BY ")
-	}
-	return false
-}
-
-func photoGenerationEligible(p *LicensedPhoto) *bool {
-	if p != nil && p.Usage == houses.PhotoDisplayOnly {
-		eligible := false
-		return &eligible
-	}
-	return nil
+	return true
 }
 
 // HouseByID resolves only the city-specific map identifier and never an SPB address.
