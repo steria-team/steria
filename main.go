@@ -169,7 +169,7 @@ func run(ctx context.Context) error {
 	}
 
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
+		Handler:           httpapi.NewOwnerOnlyDefault(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
