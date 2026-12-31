@@ -52,21 +52,21 @@ func unifiedWikiInfobox(attrs string) bool {
 func unifiedMoscowRecordAddress(raw string) (moscowAddress, bool, bool) {
 	raw = strings.TrimSpace(raw)
 	city := false
-	for _, prefix := range []string{"россия, москва,", "россия, г. москва,", "г. москва,", "город москва,", "москва,"} {
+	for _, prefix := range []string{"россия, город москва,", "россия, москва,", "россия, г. москва,", "россия, г москва,", "г. москва,", "г.москва,", "г москва,", "город москва,", "москва г.,", "москва,"} {
 		if strings.HasPrefix(strings.ToLower(raw), prefix) {
 			raw = strings.TrimSpace(raw[len(prefix):])
 			city = true
 			break
 		}
 	}
-	for _, suffix := range []string{", москва, россия", ", г. москва", ", москва"} {
+	for _, suffix := range []string{", москва, россия", ", г. москва", ", г москва", ", москва г.", ", москва"} {
 		if strings.HasSuffix(strings.ToLower(raw), suffix) {
 			raw = strings.TrimSpace(raw[:len(raw)-len(suffix)])
 			city = true
 			break
 		}
 	}
-	a, ok := parseMoscowAddress(raw)
+	a, ok := parseResearchRussianAddress(raw)
 	return a, city, ok
 }
 

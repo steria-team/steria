@@ -118,3 +118,26 @@ func TestUnifiedMoscowDevelopmentOracleNormalizedRows(t *testing.T) {
 		})
 	}
 }
+
+func TestUnifiedMoscowRecordUsesTypedResearchAddress(t *testing.T) {
+	rows := func(a string) string {
+		return `<table><tr><th>Наименование здания</th><td>Жилой дом</td></tr><tr><th>Адрес здания</th><td>` + a + `</td></tr><tr><th>Год постройки</th><td>1910</td></tr></table>`
+	}
+	req := citymap.ResearchRequest{City: "msk", Scope: "building", Address: "улица Рождественка, 20/8 с1", UnifiedFields: []string{"years"}}
+	source := "https://www.mos.ru/news/item/1"
+	if c := unifiedMoscowRecordClaims(req, source, rows("Москва г., ул. Рождественка, д. 20 / 8, стр. 1")); len(c["years"]) != 1 {
+		t.Fatal(c)
+	}
+	for _, a := range []string{"Москва, ул. Рождественка, 20/8 с2", "Москва, ул. Рождественка, 20 с1", "Москва, Рождественка переулок, 20/8 с1"} {
+		if c := unifiedMoscowRecordClaims(req, source, rows(a)); len(c) > 0 {
+			t.Fatal(a, c)
+		}
+	}
+	req.Address = "улица Тверская, 10А"
+	if c := unifiedMoscowRecordClaims(req, source, rows("г Москва, ул. Тверская, д. 10 А")); len(c["years"]) != 1 {
+		t.Fatal(c)
+	}
+	if c := unifiedMoscowRecordClaims(req, source, rows("г Москва, ул. Тверская, д. 10")); len(c) > 0 {
+		t.Fatal(c)
+	}
+}
