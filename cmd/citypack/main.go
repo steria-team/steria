@@ -8,7 +8,7 @@ import (
 
 func main() {
 	var o citymap.PackBuildOptions
-	flag.StringVar(&o.City, "city", "", "msk or bangkok")
+	flag.StringVar(&o.City, "city", "", "msk, bangkok or nyc")
 	flag.StringVar(&o.Input, "input", "", "GeoJSON or gzip")
 	flag.StringVar(&o.OutputDir, "out", "", "parent pack directory")
 	flag.StringVar(&o.Snapshot, "snapshot", "", "RFC3339 snapshot")

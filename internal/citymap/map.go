@@ -526,6 +526,14 @@ func (m *Map) Cities() []City {
 			result[i].AutoPhotoEnabled = &autoEnabled
 			result[i].PhotoSearchEnabled = &enabled
 			result[i].IllustrationEnabled = &enabled
+			if result[i].ID == NYCCityID {
+				off := false
+				drawings := enabled && NYCPaidDrawingsEnabled()
+				result[i].ResearchEnabled = &off
+				result[i].PurposeSearchEnabled = &off
+				result[i].AutoPhotoEnabled = &off
+				result[i].IllustrationEnabled = &drawings
+			}
 		}
 	}
 	return result

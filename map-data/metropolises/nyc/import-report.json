@@ -1,0 +1,54 @@
+{
+  "address_stats": {
+    "ambiguous_aliases": 0,
+    "buildings_with_exact_address": 42178,
+    "exact_address_point": 59408,
+    "no_unique_bin": 340,
+    "not_unique_within_matching_footprint": 18,
+    "range_or_unsupported_label": 3479,
+    "unique_aliases": 59406
+  },
+  "fact_counts": {
+    "architect": 8075,
+    "architect_builder_label": 571,
+    "exact_year": 3734,
+    "historical_address": 10044,
+    "historical_secondary_use": 719,
+    "name": 1689,
+    "original_purpose": 9985,
+    "style": 8509,
+    "years": 9940
+  },
+  "footprints": 45014,
+  "geojson_sha256": "958ca7b6221c391b321ed3fa4e06a066e2a35a87f0b389c66d06af5daf3dd3f6",
+  "linked_lpc": 10044,
+  "links": {
+    "bin_bbl_geometry": 10044
+  },
+  "manhattan_lpc_count": 14614,
+  "raw_addresspoint_count": 63245,
+  "raw_footprint_count": 45169,
+  "raw_lpc_count": 38110,
+  "rejected_lpc": {
+    "bbl_mismatch": 120,
+    "duplicate_lpc_bin": 630,
+    "fallback_low_overlap": 1,
+    "invalid_bbl": 46,
+    "low_overlap": 3243,
+    "missing_or_duplicate_bin": 163,
+    "no_exact_address": 11,
+    "nonbuilding_or_changed": 351,
+    "not_current_physical_building": 5
+  },
+  "snapshot": "2026-12-31T03:32:00Z",
+  "source_page_sha256": {
+    "addr": "7ad3523928b8adc5f1410d4ee269a121452e86bbc925dbf50b305e201941758c",
+    "foot": "f8ce80842d6bc2c5c21f64830de56e01681b4a249f8f86e1259f205db68e5212",
+    "lpc": "7d99dab4ddc778bafe7240f21ef62992cf1b9b38d7d6ac9ee1b1e39810c47a1d"
+  },
+  "source_revisions": {
+    "addr": "2026-07-07T08:10:05Z",
+    "foot": "2026-12-29T00:39:19Z",
+    "lpc": "2026-12-03T16:40:24Z"
+  }
+}
