@@ -34,8 +34,36 @@ func meaningfulValue(s string) bool {
 	}
 	return true
 }
+
+// Names/addresses alone cannot contribute to the meaningful map flag.
+// Avoid building a full canonical graph when no relevant evidence exists.
+func hasMeaningfulClaimCandidates(claims map[string][]Fact) bool {
+	for _, field := range unifiedFields {
+		if len(claims[field]) > 0 {
+			return true
+		}
+	}
+	return false
+}
 func meaningfulClaims(claims map[string][]Fact) bool {
+	if !hasMeaningfulClaimCandidates(claims) {
+		return false
+	}
 	return meaningfulFacts(houses.BuildBuildingFacts(claims))
+}
+func meaningfulReportedClaims(reported map[string]Fact) bool {
+	for _, field := range unifiedFields {
+		if f, ok := reported[field]; ok && f.Value != "" {
+			return meaningfulClaims(houses.MergeBuildingClaims(nil, reported))
+		}
+	}
+	return false
+}
+func viewportLookupID(city string, f *Feature) string {
+	if city == "spb" && f.house != nil {
+		return f.house.ID()
+	}
+	return f.ID
 }
 func (m *Map) viewportAnchor(city string, f *Feature) *OSMIdentity {
 	if city == "bangkok" && f.Properties.SiteIdentity != nil && f.Properties.SiteIdentity.Decision == "accepted" {
@@ -157,18 +185,16 @@ func (m *Map) markViewportInfo(city string, r *FeatureCollection) {
 	legacy := map[string]record{}
 	if u := m.unified; u != nil {
 		u.mu.Lock()
-		for i := range r.Features {
-			f := &r.Features[i]
-			id := f.ID
-			if city == "spb" && f.house != nil {
-				id = f.house.ID()
-			}
-			k := city + "/" + id
-			if j, ok := u.db.Jobs[k]; ok {
-				jobs[k] = j
-			}
-			if j, ok := u.db.Free[k]; ok {
-				free[k] = j
+		if len(u.db.Jobs) > 0 || len(u.db.Free) > 0 {
+			for i := range r.Features {
+				f := &r.Features[i]
+				k := city + "/" + viewportLookupID(city, f)
+				if j, ok := u.db.Jobs[k]; ok && hasMeaningfulClaimCandidates(j.Claims) {
+					jobs[k] = j
+				}
+				if j, ok := u.db.Free[k]; ok && hasMeaningfulClaimCandidates(j.Claims) {
+					free[k] = j
+				}
 			}
 		}
 		u.mu.Unlock()
@@ -185,7 +211,7 @@ func (m *Map) markViewportInfo(city string, r *FeatureCollection) {
 	}
 	for i := range r.Features {
 		f := &r.Features[i]
-		has := meaningfulClaims(houses.MergeBuildingClaims(nil, f.Properties.Reported))
+		has := meaningfulReportedClaims(f.Properties.Reported)
 		if !has && f.house != nil {
 			h := *f.house
 			if h.Purpose == nil {
@@ -211,15 +237,21 @@ func (m *Map) markViewportInfo(city string, r *FeatureCollection) {
 				}
 			}
 		}
-		if !has {
-			if id, identity := m.viewportIdentity(city, f); identity != "" {
-				k := city + "/" + id
-				if j, ok := free[k]; ok && j.Identity == identity {
-					has = meaningfulClaims(j.Claims)
-				}
-				if !has {
-					if j, ok := jobs[k]; ok && j.Identity == identity {
-						has = meaningfulClaims(j.Claims)
+		if !has && (len(free) > 0 || len(jobs) > 0) {
+			id := viewportLookupID(city, f)
+			k := city + "/" + id
+			fj, freeOK := free[k]
+			pj, paidOK := jobs[k]
+			// Geometry fingerprint is needed only for a candidate exact ID.
+			// Never weaken the identity comparison or promote a stale claim.
+			if freeOK || paidOK {
+				checkedID, identity := m.viewportIdentity(city, f)
+				if checkedID == id && identity != "" {
+					if freeOK && fj.Identity == identity {
+						has = meaningfulClaims(fj.Claims)
+					}
+					if !has && paidOK && pj.Identity == identity {
+						has = meaningfulClaims(pj.Claims)
 					}
 				}
 			}
