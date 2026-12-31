@@ -1,0 +1,1994 @@
+{
+  "audit_samples": {
+    "spb_direct_qid_seed_20261231": [
+      "spb-osm-way-16959407",
+      "spb-osm-way-172494433",
+      "spb-osm-relation-11087341",
+      "spb-osm-way-61588500",
+      "spb-osm-way-158519718",
+      "spb-osm-relation-1484228",
+      "spb-osm-way-282754160",
+      "spb-osm-way-102305449",
+      "spb-osm-relation-2614477",
+      "spb-osm-relation-2278378",
+      "spb-osm-relation-1152757",
+      "spb-osm-way-1551046974",
+      "spb-osm-way-39160987",
+      "spb-osm-way-836809157",
+      "spb-osm-way-76346281",
+      "spb-osm-way-138151397",
+      "spb-osm-way-29390114",
+      "spb-osm-way-84046074",
+      "spb-osm-relation-2123951",
+      "spb-osm-way-84734083",
+      "spb-osm-relation-3195434",
+      "spb-osm-relation-1461824",
+      "spb-osm-way-73174258",
+      "spb-osm-relation-2652861",
+      "spb-osm-relation-3555515",
+      "spb-osm-way-91855220",
+      "spb-osm-relation-1101397",
+      "spb-osm-way-52085399",
+      "spb-osm-relation-9795562",
+      "spb-osm-way-110978195"
+    ]
+  },
+  "licences": {
+    "osm": {
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+    },
+    "wikidata": {
+      "license": "CC0-1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  },
+  "osm_ways": {
+    "128945764": {
+      "id": 128945764,
+      "nodes": [
+        1423577452,
+        1423577421,
+        1423577366,
+        1423577339,
+        1423577308,
+        1423577337,
+        1423577452
+      ],
+      "nodes_geometry": {
+        "1423577308": [
+          37.5575764,
+          55.7261854,
+          2
+        ],
+        "1423577337": [
+          37.5572988,
+          55.7262731,
+          2
+        ],
+        "1423577339": [
+          37.5576793,
+          55.7262887,
+          2
+        ],
+        "1423577366": [
+          37.5575862,
+          55.7263181,
+          2
+        ],
+        "1423577421": [
+          37.5577411,
+          55.7264736,
+          2
+        ],
+        "1423577452": [
+          37.5575566,
+          55.7265319,
+          2
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "1 с37",
+        "addr:street": "Новодевичий проезд",
+        "building": "yes",
+        "name": "Казначейские палаты",
+        "start_date": "late C17",
+        "tourism": "attraction",
+        "wikidata": "Q118112250"
+      },
+      "timestamp": "2024-02-24T15:28:49Z",
+      "version": 8
+    },
+    "30858316": {
+      "id": 30858316,
+      "nodes": [
+        343229743,
+        343229746,
+        343229749,
+        343229750,
+        343229743
+      ],
+      "nodes_geometry": {
+        "343229743": [
+          37.6738567,
+          55.680092,
+          4
+        ],
+        "343229746": [
+          37.6738511,
+          55.6799903,
+          4
+        ],
+        "343229749": [
+          37.6722334,
+          55.6800185,
+          4
+        ],
+        "343229750": [
+          37.672239,
+          55.6801203,
+          4
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "12",
+        "addr:street": "Судостроительная улица",
+        "building": "apartments",
+        "start_date": "1966"
+      },
+      "timestamp": "2024-01-29T08:03:45Z",
+      "version": 11
+    },
+    "32005418": {
+      "id": 32005418,
+      "nodes": [
+        358883437,
+        4426365496,
+        358883438,
+        358887040,
+        358887041,
+        358887042,
+        358887043,
+        358887045,
+        358887046,
+        358887048,
+        358887049,
+        358887050,
+        358887051,
+        358883439,
+        4426365503,
+        358883440,
+        4426365499,
+        4426365497,
+        358883437
+      ],
+      "nodes_geometry": {
+        "358883437": [
+          100.5149264,
+          13.7229338,
+          24
+        ],
+        "358883438": [
+          100.5153685,
+          13.7230504,
+          17
+        ],
+        "358883439": [
+          100.5153149,
+          13.7232422,
+          17
+        ],
+        "358883440": [
+          100.5148728,
+          13.7231256,
+          11
+        ],
+        "358887040": [
+          100.5153758,
+          13.7230244,
+          12
+        ],
+        "358887041": [
+          100.5154511,
+          13.7230442,
+          12
+        ],
+        "358887042": [
+          100.5154315,
+          13.7231143,
+          12
+        ],
+        "358887043": [
+          100.5154011,
+          13.7231063,
+          12
+        ],
+        "358887045": [
+          100.5154234,
+          13.7231431,
+          11
+        ],
+        "358887046": [
+          100.5154117,
+          13.723185,
+          11
+        ],
+        "358887048": [
+          100.5153731,
+          13.7232066,
+          12
+        ],
+        "358887049": [
+          100.5154035,
+          13.7232146,
+          12
+        ],
+        "358887050": [
+          100.515383,
+          13.723288,
+          12
+        ],
+        "358887051": [
+          100.5153076,
+          13.7232681,
+          12
+        ],
+        "4426365496": [
+          100.5149865,
+          13.7229497,
+          2
+        ],
+        "4426365497": [
+          100.5149102,
+          13.7229919,
+          2
+        ],
+        "4426365499": [
+          100.5148891,
+          13.7230675,
+          2
+        ],
+        "4426365503": [
+          100.514933,
+          13.7231414,
+          2
+        ]
+      },
+      "tags": {
+        "amenity": "place_of_worship",
+        "building": "cathedral",
+        "denomination": "catholic",
+        "historic": "yes",
+        "name": "อาสนวิหารอัสสัมชัญ",
+        "name:en": "Assumption Cathedral",
+        "name:ru": "Успенский собор",
+        "start_date": "1821",
+        "wikidata": "Q2495658"
+      },
+      "timestamp": "2023-09-22T06:41:56Z",
+      "version": 24
+    },
+    "342271323": {
+      "id": 342271323,
+      "nodes": [
+        4411939378,
+        3492934208,
+        3492934207,
+        4411939353,
+        3492934212,
+        4411939380,
+        4411939381,
+        4411939383,
+        4411939384,
+        4411939382,
+        4411939379,
+        4411939378
+      ],
+      "nodes_geometry": {
+        "3492934207": [
+          100.5200613,
+          13.7224212,
+          3
+        ],
+        "3492934208": [
+          100.5199436,
+          13.7230744,
+          2
+        ],
+        "3492934212": [
+          100.5201943,
+          13.723117,
+          2
+        ],
+        "4411939353": [
+          100.5203119,
+          13.7224638,
+          2
+        ],
+        "4411939378": [
+          100.5199798,
+          13.7230805,
+          1
+        ],
+        "4411939379": [
+          100.519989,
+          13.7231015,
+          1
+        ],
+        "4411939380": [
+          100.5201614,
+          13.7231114,
+          1
+        ],
+        "4411939381": [
+          100.5201431,
+          13.7231296,
+          1
+        ],
+        "4411939382": [
+          100.5200199,
+          13.7231308,
+          1
+        ],
+        "4411939383": [
+          100.5201033,
+          13.7231461,
+          1
+        ],
+        "4411939384": [
+          100.52006,
+          13.7231465,
+          2
+        ]
+      },
+      "tags": {
+        "addr:housenumber": "919",
+        "addr:street": "ถนนสีลม",
+        "building": "commercial",
+        "name": "Jewelry Trade Center",
+        "name:en": "Jewelry Trade Center",
+        "wikidata": "Q3104836"
+      },
+      "timestamp": "2023-10-12T17:02:47Z",
+      "version": 11
+    }
+  },
+  "raw_acquisition_sha256": {
+    "bangkok-overpass-20261231.json": "4c113742e600fb573cd12829d24b855b13778881b2bc7551bc39e5f9786365d3",
+    "candidate-entities.json": "7579d0f2b94ed383b16586a103f824dfb0b93158df996e572df56a99a74c48c0",
+    "spb-sample-ids.json": "6227074037280ed5fa77f82f7acbd7a0aeb170ef65a3914f3f5f1478061692f4",
+    "value-entities.json": "9242363872534e376f08755bf2bf614c6e0a40b891aa503713994d096855c368",
+    "way-128945764-20261231.json": "116b9a2cbe09c1ab0b50f03799480f46f3390e052e9008523c62f773ebda376d",
+    "way-30858316-20261231.json": "0c1dfd19e770b3f1e1a67896f32b9f8982180064a65d3cd14b8f0da3c7fb08e5",
+    "way-32005418-20261231.json": "cc960147ea479c240385f907488133c9e5f4808263f4aee57a5d86009e7ed8bc",
+    "way-342271323-20261231.json": "9225363468f37fb71605041257f8badefcc258873fedfb702d02aef1c1970f9d",
+    "wikidata-20261231.json": "6a37b9c21943ae24a010e251b0a3ffa10f3675529f4810523846886e4535ec76"
+  },
+  "rejections": [
+    {
+      "city": "samui",
+      "qid": "Q100061194",
+      "reason": "wat is a site; P571 inception not building year"
+    },
+    {
+      "city": "samui",
+      "qid": "Q99670534",
+      "reason": "wat is a site; no targeted architectural claims"
+    },
+    {
+      "city": "bangkok",
+      "qid": "Q29927930",
+      "reason": "coarse coordinate, outside exact frozen footprint; no automatic link despite curated name"
+    },
+    {
+      "city": "bangkok",
+      "qid": "Q3104836",
+      "reason": "shopping center scope ambiguous between building and business/site; no automatic architect"
+    },
+    {
+      "city": "bangkok",
+      "qid": "Q1364856",
+      "reason": "building complex, cannot assign architect to a single tower"
+    },
+    {
+      "city": "bangkok",
+      "qid": "Q18658070",
+      "reason": "style already present (not a new field)"
+    }
+  ],
+  "retrieved_at": "2026-12-31",
+  "reviewed_candidates": [
+    {
+      "city": "spb",
+      "feature_id": "spb-osm-relation-1484228",
+      "field": "style",
+      "identity_review": "Unique legacy point inside the named Shuvalov Palace frozen contour, direct frozen OSM Wikidata ID, exact street and number plus distinctive palace name. Explicitly reviewed letter A, not a number-only parcel join.",
+      "legacy_address": "191011, г.Санкт-Петербург, набережная реки Фонтанки, дом 21, литера А",
+      "legacy_name": "Дворец Нарышкиных - Дворец Шуваловых - Дом Дружбы и мира",
+      "property": "P149",
+      "provider": "wikidata",
+      "qid": "Q4155887",
+      "source_physical_class": "Q16560",
+      "target_qid": "Q54111"
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-30858316",
+      "field": "years",
+      "identity_review": "Exact OSM way and equal complete frozen polygon; exact numbered residential apartment building address, source tag denotes building start, not independently confirmed.",
+      "precision": "source_building_start_year",
+      "property": "start_date",
+      "provider": "osm",
+      "reviewed_value": "1966"
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-way-128945764",
+      "field": "years",
+      "identity_review": "Exact OSM way and equal complete frozen polygon; exact numbered building address including structure 37 and distinctive name. Late C17 retained as period, not a fabricated year.",
+      "precision": "source_building_start_period",
+      "property": "start_date",
+      "provider": "osm",
+      "reviewed_value": "конец XVII в."
+    },
+    {
+      "city": "bangkok",
+      "feature_id": "bangkok-osm-way-32005418",
+      "field": "style",
+      "identity_review": "Exact OSM way, equal complete frozen cathedral polygon and direct current Wikidata link; precise Wikidata point inside physical cathedral, not the parish or a district.",
+      "property": "P149",
+      "provider": "wikidata",
+      "qid": "Q2495658",
+      "source_physical_class": "Q2977",
+      "target_qid": "Q744373"
+    }
+  ],
+  "version": 1,
+  "wiki_entities": {
+    "Q100061194": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q100061194$1CC01802-5AEE-4A77-A216-254A6A119F37",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q427287",
+                  "numeric-id": 427287
+                }
+              },
+              "hash": "1b152805ee70f52e2d8e8dca2767617771b4dfba",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P571": [
+          {
+            "id": "Q100061194$76ea5a77-4d0f-b57a-4730-2e43f5c6e7a1",
+            "mainsnak": {
+              "datatype": "time",
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "after": 0,
+                  "before": 0,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 9,
+                  "time": "+2001-00-00T00:00:00Z",
+                  "timezone": 0
+                }
+              },
+              "hash": "2403d6cd76d4b02ab0c828eb58be0c83c4cba5d4",
+              "property": "P571",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "8bd750e39e687cd518ea293888828afd91a94a98",
+                "snaks": {
+                  "P854": [
+                    {
+                      "datatype": "url",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "http://www.ratchakitcha.soc.go.th/DATA/PDF/2544/D/103/32.PDF"
+                      },
+                      "hash": "818634c045e3b68e29bf96a03794be6d78977e84",
+                      "property": "P854",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P854"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "Q100061194$C70D32BC-480C-4ECE-9F51-25D5853C966A",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 9.521944444444445,
+                  "longitude": 99.95611111111111,
+                  "precision": 0.0002777777777777778
+                }
+              },
+              "hash": "77cde9c37b32de5536b9e508032ca7c2184af7b5",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "f29c160b8766038c42f8f7dad2361a82b2bd0099",
+                "snaks": {
+                  "P2326": [
+                    {
+                      "datatype": "external-id",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "11535139"
+                      },
+                      "hash": "41e4a9b8373f52ee02eb2febb6f8fcfb6ff0c929",
+                      "property": "P2326",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P248": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q1194038",
+                          "numeric-id": 1194038
+                        }
+                      },
+                      "hash": "7648f66055f57f6227dd1f872bc4ed26c70da7c6",
+                      "property": "P248",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P248",
+                  "P2326"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q100061194",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Wat Nam Tok Hin Lat"
+        }
+      },
+      "lastrevid": 1287355298,
+      "modified": "2020-10-06T08:17:24Z"
+    },
+    "Q11315": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q11315$728c9f50-4f2a-6328-2fda-fe5aeb6b210f",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q129133491",
+                  "numeric-id": 129133491
+                }
+              },
+              "hash": "76b92cd34eec9ec532a2245239d37676a2d69458",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q11315",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "shopping center"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "торговый центр"
+        }
+      },
+      "lastrevid": 2588833957,
+      "modified": "2026-12-26T22:21:17Z"
+    },
+    "Q12720942": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q12720942$380cd2b9-4422-81b9-55ea-b580680cd2bb",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q32880",
+                  "numeric-id": 32880
+                }
+              },
+              "hash": "e67d60b309a5b64eeb7de2587baa663828ea72d3",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q12720942",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Art Deco architecture"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "архитектура ар-деко"
+        }
+      },
+      "lastrevid": 2577151723,
+      "modified": "2026-12-03T00:43:26Z"
+    },
+    "Q1364856": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q1364856$07E54FB7-4BBC-4EC5-BD8F-8F8C5DBD19BD",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1497364",
+                  "numeric-id": 1497364
+                }
+              },
+              "hash": "a4fabc6b93d596ee0c6e2ac996fc75a6e8473bda",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P571": [
+          {
+            "id": "Q1364856$C9E562DF-67A3-470A-BE20-F384873AFA31",
+            "mainsnak": {
+              "datatype": "time",
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "after": 0,
+                  "before": 0,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 9,
+                  "time": "+2012-00-00T00:00:00Z",
+                  "timezone": 0
+                }
+              },
+              "hash": "95fb0a325e9930599f936937dfb509a2174d1a97",
+              "property": "P571",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "761dd904a17ef8a617cb8d8a61d20c96d2b239b8",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q328",
+                          "numeric-id": 328
+                        }
+                      },
+                      "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P4656": [
+                    {
+                      "datatype": "url",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "https://en.wikipedia.org/w/index.php?title=The_River_(skyscraper)&oldid=800654140"
+                      },
+                      "hash": "e0d12e83bd0dea6c2bed3f435c03d034ae2b49b1",
+                      "property": "P4656",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143",
+                  "P4656"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "Q1364856$5EA80171-73E2-4F47-A0E6-5277ED9763E8",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 13.721024,
+                  "longitude": 100.510788,
+                  "precision": 2.77777777778e-06
+                }
+              },
+              "hash": "6a94f0bd7c23ee37e5f2d76ee1ef77941d66be31",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "9a24f7c0208b05d6be97077d855671d1dfdbc0dd",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q48183",
+                          "numeric-id": 48183
+                        }
+                      },
+                      "hash": "d38375ffe6fe142663ff55cd783aa4df4301d83d",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P84": [
+          {
+            "id": "Q1364856$6c896b7c-464b-24f7-efad-26979bb29cc9",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q7284381",
+                  "numeric-id": 7284381
+                }
+              },
+              "hash": "db961b33c917000ce4ef76ac2e3cc48d0aedea53",
+              "property": "P84",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q1364856",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "The River"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "The River (Бангкок)"
+        }
+      },
+      "lastrevid": 2333027081,
+      "modified": "2025-03-31T20:56:08Z"
+    },
+    "Q1497364": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q1497364$d7921717-449c-cc13-fb8f-6429e844f6dc",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q56352703",
+                  "numeric-id": 56352703
+                }
+              },
+              "hash": "9df941e10eb31980a031521633c1ac9978f19afa",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q1497364",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "building complex"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "комплекс зданий"
+        }
+      },
+      "lastrevid": 2582581125,
+      "modified": "2026-12-14T18:47:20Z"
+    },
+    "Q162324": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q162324$17E365C1-8321-4168-9D86-589D2B2E93DF",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q32880",
+                  "numeric-id": 32880
+                }
+              },
+              "hash": "e67d60b309a5b64eeb7de2587baa663828ea72d3",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q162324",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "International Style"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "интернациональный стиль"
+        }
+      },
+      "lastrevid": 2592072370,
+      "modified": "2026-12-31T01:06:03Z"
+    },
+    "Q16560": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q16560$e58c7474-425f-0e02-e8df-a9eb19fe9641",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q131733833",
+                  "numeric-id": 131733833
+                }
+              },
+              "hash": "dd0445bbae3e6b861c91d46a8643e6bf591ee1d2",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "id": "Q16560$7d259195-459c-512a-947e-76f2ff31e41c",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q811102",
+                  "numeric-id": 811102
+                }
+              },
+              "hash": "f68c33b25406baa1b4a431b8bd658a3f3e19df70",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P366": [
+          {
+            "id": "Q16560$45bba89e-4dc9-75c9-9b4d-ae75af51dc4c",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q699405",
+                  "numeric-id": 699405
+                }
+              },
+              "hash": "4f2acbb845abc2f2f914ade0cb2e4be1c30e91f6",
+              "property": "P366",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q16560",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "palace"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "дворец"
+        }
+      },
+      "lastrevid": 2588692022,
+      "modified": "2026-12-26T18:40:37Z"
+    },
+    "Q2319498": {
+      "claims": {},
+      "id": "Q2319498",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "architectural landmark"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "памятник архитектуры"
+        }
+      },
+      "lastrevid": 2579647091,
+      "modified": "2026-12-09T01:16:33Z"
+    },
+    "Q2495658": {
+      "claims": {
+        "P149": [
+          {
+            "id": "Q2495658$2C470B9F-704D-4208-AF06-1EA62451905C",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q744373",
+                  "numeric-id": 744373
+                }
+              },
+              "hash": "1e49682f91b3efbb16f8ccbee2c5608e13eb7b41",
+              "property": "P149",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "id": "Q2495658$5b5bb67d-43ce-7644-02d8-14b991321e9a",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q2977",
+                  "numeric-id": 2977
+                }
+              },
+              "hash": "126baf87d4a2fbbdb4c982d0da4f5d4045e91608",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P571": [
+          {
+            "id": "Q2495658$2651EC41-4260-434F-B58F-B195F49CA1A2",
+            "mainsnak": {
+              "datatype": "time",
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "after": 0,
+                  "before": 0,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 9,
+                  "time": "+1821-00-00T00:00:00Z",
+                  "timezone": 0
+                }
+              },
+              "hash": "152defbfae4905bffbe5695d36f97e00673b928b",
+              "property": "P571",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "46e52b798764a694b33d58e5f16f556d3f61bc31",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q328",
+                          "numeric-id": 328
+                        }
+                      },
+                      "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P4656": [
+                    {
+                      "datatype": "url",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "https://en.wikipedia.org/w/index.php?title=Assumption_Cathedral,_Bangkok&oldid=928273612"
+                      },
+                      "hash": "f5c60d63e062614d902b22bde90e7ccaa0bac472",
+                      "property": "P4656",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143",
+                  "P4656"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "q2495658$CA978FCE-F9D6-46AE-9521-F30AE4AC6BDD",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 13.7231,
+                  "longitude": 100.5152,
+                  "precision": 1e-05
+                }
+              },
+              "hash": "6c1204f6b65bc16fb963dd03010986d43b9d34c7",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "1e6e9926231588dad13fe4174daabf34d15e085c",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q19826574",
+                          "numeric-id": 19826574
+                        }
+                      },
+                      "hash": "342852c6ea3be834528dad2b0808c542dc83626d",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P4656": [
+                    {
+                      "datatype": "url",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "https://en.wikivoyage.org/wiki/Bangkok/Silom?oldid=4035671"
+                      },
+                      "hash": "dccd5875f006490d0a2cb8f4f80385133890abf0",
+                      "property": "P4656",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143",
+                  "P4656"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q2495658",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Assumption Cathedral"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Успенский собор"
+        }
+      },
+      "lastrevid": 2586358943,
+      "modified": "2026-12-23T19:24:29Z"
+    },
+    "Q2977": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q2977$506ea70b-430f-50a0-ebc5-fc1a694cf1d9",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q811102",
+                  "numeric-id": 811102
+                }
+              },
+              "hash": "f68c33b25406baa1b4a431b8bd658a3f3e19df70",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q2977",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "cathedral"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "кафедральный собор"
+        }
+      },
+      "lastrevid": 2590301409,
+      "modified": "2026-12-28T16:12:34Z"
+    },
+    "Q29927930": {
+      "claims": {
+        "P149": [
+          {
+            "id": "Q29927930$17c1d3ca-43ef-1446-e5b8-782c042635dc",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q12720942",
+                  "numeric-id": 12720942
+                }
+              },
+              "hash": "371eda53869947460af5270a3e5eecf54cfeaa57",
+              "property": "P149",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "id": "Q29927930$b7b0db9f-4139-a8af-be12-5f2677eb21fd",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q162324",
+                  "numeric-id": 162324
+                }
+              },
+              "hash": "aa09996c1f45c3983f9d85a2e39bf69b11abfba1",
+              "property": "P149",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "id": "Q29927930$0e7d713b-4879-2fff-7853-fe46ac447102",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q41176",
+                  "numeric-id": 41176
+                }
+              },
+              "hash": "26649b92d6c661851f2cb4def40d14ea9177ce68",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P571": [
+          {
+            "id": "Q29927930$0affb8de-4fed-1dae-7854-5bbacac705b1",
+            "mainsnak": {
+              "datatype": "time",
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "after": 0,
+                  "before": 0,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 9,
+                  "time": "+1940-00-00T00:00:00Z",
+                  "timezone": 0
+                }
+              },
+              "hash": "debe8781337c5e51944474a57556162e686e3fe0",
+              "property": "P571",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "Q29927930$879316A3-C282-42F7-876F-1AA705DA915F",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 13.72694444,
+                  "longitude": 100.51555556,
+                  "precision": 0.009247276941496
+                }
+              },
+              "hash": "dfd24038e8da360b97fff36d936001d48d571898",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q328",
+                          "numeric-id": 328
+                        }
+                      },
+                      "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q29927930",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "General Post Office, Bangkok"
+        }
+      },
+      "lastrevid": 2570775465,
+      "modified": "2026-11-17T08:02:35Z"
+    },
+    "Q3104836": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q3104836$2C40A837-DB09-44F1-B182-8EDC00FAA820",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q11315",
+                  "numeric-id": 11315
+                }
+              },
+              "hash": "cea1c2c6ff36fabe8394aa9e2c2c780ed48b3107",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P571": [
+          {
+            "id": "Q3104836$C2E6A166-9C5D-4B42-8C08-C6EAE86B2366",
+            "mainsnak": {
+              "datatype": "time",
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "after": 0,
+                  "before": 0,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 9,
+                  "time": "+1996-00-00T00:00:00Z",
+                  "timezone": 0
+                }
+              },
+              "hash": "9dd4d7f78fbd0d3520030ee93e9b104a48693878",
+              "property": "P571",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q328",
+                          "numeric-id": 328
+                        }
+                      },
+                      "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "q3104836$80C70DFF-7E27-40A0-86B5-BAC483389E5E",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 13.722778,
+                  "longitude": 100.52,
+                  "precision": 1e-05
+                }
+              },
+              "hash": "d3c85e6f6228ae3190480c9c348e987603df4cf2",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "732ec1c90a6f0694c7db9a71bf09fe7f2b674172",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q10000",
+                          "numeric-id": 10000
+                        }
+                      },
+                      "hash": "9123b0de1cc9c3954366ba797d598e4e1ea4146f",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P84": [
+          {
+            "id": "Q3104836$02EBEFCB-322E-4291-89E1-47402F56301C",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1602991",
+                  "numeric-id": 1602991
+                }
+              },
+              "hash": "9744487f1de6358e14f8f3f06af9638745c971d7",
+              "property": "P84",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q328",
+                          "numeric-id": 328
+                        }
+                      },
+                      "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q3104836",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Jewelry Trade Center"
+        }
+      },
+      "lastrevid": 2485957485,
+      "modified": "2026-05-01T02:30:13Z"
+    },
+    "Q4155887": {
+      "claims": {
+        "P149": [
+          {
+            "id": "Q4155887$1c0e0e5a-4ce6-0aea-e554-8518ff670cdf",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q54111",
+                  "numeric-id": 54111
+                }
+              },
+              "hash": "adb8a85abcd88e4477887cf4ac1c1e50bdbdae20",
+              "property": "P149",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "id": "Q4155887$D8D6A0CD-D631-45DF-A75F-FE1354745CEA",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q16560",
+                  "numeric-id": 16560
+                }
+              },
+              "hash": "a9269c53b6be27acc2f06780b28d0bcf4b794bbb",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "id": "Q4155887$E992A23E-ED64-4A38-8194-41512F733C98",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q2319498",
+                  "numeric-id": 2319498
+                }
+              },
+              "hash": "eeb0ed0ebada80e8efc3df1eed19badd2e456d72",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "0770ba751bec9bd250cb704c118d15450d7f4fae",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q17601812",
+                          "numeric-id": 17601812
+                        }
+                      },
+                      "hash": "8aeb10c8d0daa4168092d4f4878c60bf625fee49",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P4656": [
+                    {
+                      "datatype": "url",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "https://ru.wikivoyage.org/?oldid=481496#7810667000"
+                      },
+                      "hash": "fbc026d2b47043768a093edf4d64434458c5ef4b",
+                      "property": "P4656",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143",
+                  "P4656"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P571": [
+          {
+            "id": "Q4155887$7EEA3C51-1C4A-4DC7-AFF8-32E3AE992682",
+            "mainsnak": {
+              "datatype": "time",
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "after": 0,
+                  "before": 0,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 8,
+                  "time": "+1790-00-00T00:00:00Z",
+                  "timezone": 0
+                }
+              },
+              "hash": "48a846d4f34daa1253a45b9398ff63aca3a8edd2",
+              "property": "P571",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "0770ba751bec9bd250cb704c118d15450d7f4fae",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q17601812",
+                          "numeric-id": 17601812
+                        }
+                      },
+                      "hash": "8aeb10c8d0daa4168092d4f4878c60bf625fee49",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P4656": [
+                    {
+                      "datatype": "url",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "https://ru.wikivoyage.org/?oldid=481496#7810667000"
+                      },
+                      "hash": "fbc026d2b47043768a093edf4d64434458c5ef4b",
+                      "property": "P4656",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143",
+                  "P4656"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "Q4155887$49FCB556-6AB8-491F-886C-26085D990262",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 59.934694444444,
+                  "longitude": 30.343083333333,
+                  "precision": 2.7777777777778e-05
+                }
+              },
+              "hash": "add3d24e19862739fbb206d3c0b9b3628c8730d3",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "288ab581e7d2d02995a26dfa8b091d96e78457fc",
+                "snaks": {
+                  "P143": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q206855",
+                          "numeric-id": 206855
+                        }
+                      },
+                      "hash": "6a164248fc96bfa583bbb495cb63ae6401ec203c",
+                      "property": "P143",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P143"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q4155887",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Shuvalov Palace"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Дворец Нарышкиных-Шуваловых"
+        }
+      },
+      "lastrevid": 2255712437,
+      "modified": "2024-10-03T06:58:14Z"
+    },
+    "Q427287": {
+      "claims": {},
+      "id": "Q427287",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "wat"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "ват"
+        }
+      },
+      "lastrevid": 2589409348,
+      "modified": "2026-12-27T14:08:47Z"
+    },
+    "Q54111": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q54111$20f8d161-4e19-e56d-2e67-99020509fa4d",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q32880",
+                  "numeric-id": 32880
+                }
+              },
+              "hash": "e67d60b309a5b64eeb7de2587baa663828ea72d3",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q54111",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Neoclassical architecture"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "архитектура неоклассицизма"
+        }
+      },
+      "lastrevid": 2574823695,
+      "modified": "2026-11-25T13:13:46Z"
+    },
+    "Q744373": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q744373$871b0e08-4e4f-8d66-c1bf-f299f1f90893",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q32880",
+                  "numeric-id": 32880
+                }
+              },
+              "hash": "e67d60b309a5b64eeb7de2587baa663828ea72d3",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "id": "Q744373$18a0adcc-4e3a-8fa3-9310-c92fb640ebcf",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1792644",
+                  "numeric-id": 1792644
+                }
+              },
+              "hash": "64bb1f234eddeb7e7f5b24c7441a428a7403a317",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q744373",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Romanesque Revival architecture"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "неороманский стиль"
+        }
+      },
+      "lastrevid": 2560884588,
+      "modified": "2026-10-26T01:41:19Z"
+    },
+    "Q99670534": {
+      "claims": {
+        "P31": [
+          {
+            "id": "Q99670534$8F5D5FE1-BACB-4AD4-A8F4-63C93815100D",
+            "mainsnak": {
+              "datatype": "wikibase-item",
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q427287",
+                  "numeric-id": 427287
+                }
+              },
+              "hash": "1b152805ee70f52e2d8e8dca2767617771b4dfba",
+              "property": "P31",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P625": [
+          {
+            "id": "Q99670534$7DE66F30-790E-4A9D-BC95-C9E06167945C",
+            "mainsnak": {
+              "datatype": "globe-coordinate",
+              "datavalue": {
+                "type": "globecoordinate",
+                "value": {
+                  "altitude": null,
+                  "globe": "http://www.wikidata.org/entity/Q2",
+                  "latitude": 9.581666666666667,
+                  "longitude": 99.98555555555555,
+                  "precision": 0.0002777777777777778
+                }
+              },
+              "hash": "2d3c55ebb2739d9d6a82997318d98250703e2ad4",
+              "property": "P625",
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "references": [
+              {
+                "hash": "26c0b0a1d33c1b016ecd5fa774b775ba51c6dff2",
+                "snaks": {
+                  "P2326": [
+                    {
+                      "datatype": "external-id",
+                      "datavalue": {
+                        "type": "string",
+                        "value": "11535130"
+                      },
+                      "hash": "53951d99c057cbd242f588f6adc3c41a4e6fea92",
+                      "property": "P2326",
+                      "snaktype": "value"
+                    }
+                  ],
+                  "P248": [
+                    {
+                      "datatype": "wikibase-item",
+                      "datavalue": {
+                        "type": "wikibase-entityid",
+                        "value": {
+                          "entity-type": "item",
+                          "id": "Q1194038",
+                          "numeric-id": 1194038
+                        }
+                      },
+                      "hash": "7648f66055f57f6227dd1f872bc4ed26c70da7c6",
+                      "property": "P248",
+                      "snaktype": "value"
+                    }
+                  ]
+                },
+                "snaks-order": [
+                  "P248",
+                  "P2326"
+                ]
+              }
+            ],
+            "type": "statement"
+          }
+        ]
+      },
+      "id": "Q99670534",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Wat Na Phra Lan"
+        }
+      },
+      "lastrevid": 2330079905,
+      "modified": "2025-03-25T04:33:47Z"
+    }
+  }
+}
