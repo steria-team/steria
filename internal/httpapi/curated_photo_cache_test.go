@@ -151,3 +151,35 @@ func TestCuratedUnknownSourceStopsNewPinsAcrossRestart(t *testing.T) {
 		t.Fatal("unknown source continued after restart", e, n)
 	}
 }
+
+func TestCuratedDefaultOnlyPrivateWithDurabilityAndEmergency(t *testing.T) {
+	t.Setenv("MAP_CURATED_LANDMARK_PHOTOS_ENABLED", "false") // retained staged value
+	t.Setenv("OWNER_ONLY_ENABLED", "false")                  // old compatibility flag is ignored
+	for _, tc := range []struct {
+		name, ownerEmergency, curatedEmergency, storage string
+		want                                            bool
+	}{
+		{"private default", "", "", "/unused/fixture", true},
+		{"private emergency", "true", "", "/unused/fixture", false},
+		{"curated emergency", "", "true", "/unused/fixture", false},
+		{"no durable dir", "", "", "", false},
+		{"only exact true", "TRUE", "1", "/unused/fixture", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OWNER_ONLY_EMERGENCY_OFF", tc.ownerEmergency)
+			t.Setenv("CURATED_LANDMARKS_EMERGENCY_OFF", tc.curatedEmergency)
+			t.Setenv("MAP_RESEARCH_DIR", tc.storage)
+			if got := CuratedLandmarksConfigured(); got != tc.want {
+				t.Fatalf("configured=%v want %v", got, tc.want)
+			}
+			if got := curatedPhotoCacheDir(); (got != "") != tc.want {
+				t.Fatalf("metadata/cache gate mismatch %q", got)
+			}
+			// Creating proxy must not touch file system or dispatch transport.
+			proxy := newPhotoProxy(nil)
+			if (proxy.curatedDir != "") != tc.want {
+				t.Fatal("proxy gate mismatch")
+			}
+		})
+	}
+}

@@ -164,3 +164,92 @@ func TestInitialApprovalDoesNotOverrideLaterPause(t *testing.T) {
 		t.Fatal("initial config overrode owner pause", s, e)
 	}
 }
+
+func TestStagedExplicitPauseSurvivesPrivateDefaultActivation(t *testing.T) {
+	dir := t.TempDir()
+	off, e := Open(dir, false, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = off.Status(); e != nil {
+		t.Fatal(e)
+	}
+	if s, e := off.Configure(false, false); e != nil || s.Enabled || s.OwnerEnabled || s.ReservedMilliRub != 0 {
+		t.Fatal(s, e)
+	}
+	off.Close()
+	on, e := Open(dir, true, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer on.Close()
+	if s, e := on.Status(); e != nil || s.Enabled || s.OwnerEnabled || !s.Configured || s.ReservedMilliRub != 0 {
+		t.Fatal("owner pause overwritten", s, e)
+	}
+	if on.Available("msk", "fixture", "facts", JobMilliRub) {
+		t.Fatal("paused guard admitted paid")
+	}
+	if s, e := on.Configure(true, false); e != nil || !s.Enabled || s.ReservedMilliRub != 0 {
+		t.Fatal("explicit resume should not dispatch", s, e)
+	}
+}
+
+func TestEntryIntentEpochPauseResumeAndRestart(t *testing.T) {
+	dir := t.TempDir()
+	g, e := Open(dir, true, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	initial := g.Intent()
+	if initial == 0 {
+		t.Fatal("missing initial intent")
+	}
+	if _, e = g.Configure(false, false); e != nil {
+		t.Fatal(e)
+	}
+	if g.Intent() != 0 || g.IntentValid(initial) {
+		t.Fatal("paused intent still authorized")
+	}
+	if _, e = g.Configure(true, false); e != nil {
+		t.Fatal(e)
+	}
+	resumed := g.Intent()
+	if resumed == 0 || resumed == initial || g.IntentValid(initial) || g.ReserveIntent("msk", "stale", "facts", JobMilliRub, initial) == nil {
+		t.Fatal("old free callback resurrected")
+	}
+	if e = g.ReserveIntent("msk", "fresh", "facts", JobMilliRub, resumed); e != nil {
+		t.Fatal(e)
+	}
+	if !g.CanDispatch("msk", "fresh", "facts") {
+		t.Fatal("fresh accepted denied")
+	}
+	if _, e = g.Configure(false, false); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = g.Configure(true, false); e != nil {
+		t.Fatal(e)
+	}
+	if g.CanDispatch("msk", "fresh", "facts") {
+		t.Fatal("previous accepted work resumed after pause")
+	}
+	if g.ReserveIntent("msk", "second-tab", "image", JobMilliRub, g.Intent()) == nil {
+		t.Fatal("simultaneous admission despite reserved")
+	}
+	stale := g.Intent()
+	g.Close()
+	g, e = Open(dir, true, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer g.Close()
+	s, e := g.Status()
+	if e != nil || !s.Halted || s.UnknownExposureMilliRub != JobMilliRub || g.IntentValid(stale) || g.CanDispatch("msk", "fresh", "facts") {
+		t.Fatal("interrupted work replayed", s, e)
+	}
+	if _, e = g.Configure(true, true); e != nil {
+		t.Fatal(e)
+	}
+	if g.IntentValid(stale) || g.ReserveIntent("msk", "fresh", "facts", JobMilliRub, g.Intent()) == nil {
+		t.Fatal("previous lifetime attempt replayed")
+	}
+}

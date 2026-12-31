@@ -84,8 +84,8 @@ func run(ctx context.Context) error {
 			log.Printf("optional OSM enrichment unavailable: %v", err)
 		}
 	}
-	// Reviewed metadata only: private mode + explicit operator gate; media is not fetched here.
-	if auth.OwnerOnlyEnabled() && os.Getenv("MAP_CURATED_LANDMARK_PHOTOS_ENABLED") == "true" && os.Getenv("MAP_RESEARCH_DIR") != "" {
+	// Reviewed metadata only under actual private mode and separate emergency gate; media is not fetched here.
+	if httpapi.CuratedLandmarksConfigured() {
 		if e := maps.EnableCuratedLandmarkPhotos(os.Getenv("MAP_DATA_DIR")); e != nil {
 			log.Printf("curated landmarks unavailable: %v", e)
 		}
@@ -123,7 +123,10 @@ func run(ctx context.Context) error {
 	// if the paid provider or durable journal is disabled.
 	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
-		if g, e := aiauto.Open(dir, auth.OwnerOnlyEnabled() && os.Getenv("AUTO_AI_ENABLED") == "true", os.Getenv("AUTO_AI_INITIAL_ENABLED") == "true"); e == nil {
+		configured := cardAutoConfigured()
+		// Initial opt-in only seeds an absent journal. An owner pause already
+		// recorded on disk is never overwritten by the shipped default.
+		if g, e := aiauto.Open(dir, configured, configured); e == nil {
 			maps.SetAutoAIGuard(g)
 			if drawings != nil {
 				drawings.SetAutoAIGuard(g)
@@ -346,6 +349,13 @@ func newVisitors(port string) (*auth.Service, error) {
 }
 
 // count reads a setting that is a number of something.
+// Single deployment gate for user-approved automatic card entry. The old
+// staged flags may still be false in an existing environment; only an exact
+// break-glass value disables the approved default, and private auth always wins.
+func cardAutoConfigured() bool {
+	return auth.OwnerOnlyEnabled() && os.Getenv("AUTO_AI_EMERGENCY_OFF") != "true"
+}
+
 func count(name string, normal int) (int, error) {
 	text := os.Getenv(name)
 	if text == "" {

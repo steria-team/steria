@@ -21,8 +21,9 @@ existing reviewed photos this could be 7/6/6/1 respectively subject to
 actual cache availability; Petersburg unchanged. Counts are not deployed
 or verified-served coverage.
 
-Staged disabled by default. Only authenticated private mode plus explicit
-operator gate loads metadata. Actual source bytes fetched only lazily
+Enabled by default only under actual authenticated private mode with a durable
+media directory; exact CURATED_LANDMARKS_EMERGENCY_OFF=true disables metadata
+and proxy, independent of automatic paid budget. Old staged config is ignored. Actual source bytes fetched only lazily
 through protected exact known photo proxy, with exact size/hash and type
 check; no redirect/retry; private disk cache bounded. Cross-process lock serializes physical source requests. The durable global in-flight marker stops new requests after crash or unknown outcome. An HTTP 401/403/429
 pauses remaining new curated source requests durably; existing verified

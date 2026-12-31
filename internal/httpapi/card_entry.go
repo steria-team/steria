@@ -19,7 +19,7 @@ type ownerEntryMap interface {
 	StartAutomaticOwnerPhoto(city, id, user string, owner bool, completion func()) (citymap.Detail, int, error)
 }
 type ownerEntryIllustrator interface {
-	StartAutomaticApproximate(houses.House, string) (pictures.Picture, error)
+	StartAutomaticApproximate(houses.House, string, uint64) (pictures.Picture, error)
 	AutomaticApproximateStatus(houses.House) string
 }
 type cardEntry struct {
@@ -116,8 +116,8 @@ func (c cardEntry) decorate(d citymap.UnifiedDetail, owner bool) citymap.Unified
 	d.EntryAvailable = d.EntryAvailable || available
 	return d
 }
-func (c cardEntry) startImage(city, id, user string) {
-	if user == "" || c.maps == nil {
+func (c cardEntry) startImage(city, id, user string, intent uint64) {
+	if user == "" || c.maps == nil || !c.maps.AutoAIGuard().IntentValid(intent) {
 		return
 	}
 	h, status, available := c.imagePlan(city, id)
@@ -132,10 +132,10 @@ func (c cardEntry) startImage(city, id, user string) {
 		}
 		// Callback belongs only to newly accepted free work; no replay on
 		// GET, client polling, restart, or uncertain free outcome.
-		_, _, _ = p.StartAutomaticOwnerPhoto(city, id, user, true, func() { c.startImage(city, id, user) })
+		_, _, _ = p.StartAutomaticOwnerPhoto(city, id, user, true, func() { c.startImage(city, id, user, intent) })
 	case "photo_not_found", "photo_lookup_not_supported":
 		if a, ok := c.illustrator.(ownerEntryIllustrator); ok {
-			_, _ = a.StartAutomaticApproximate(h, user)
+			_, _ = a.StartAutomaticApproximate(h, user, intent)
 		}
 	}
 }

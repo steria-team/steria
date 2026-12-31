@@ -78,10 +78,10 @@ ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
 # do not enable through card GET, illustration or legacy routes. Kill switch
 # stays independently configurable in the deployment environment.
 ENV MAP_UNIFIED_BUILDING_RESEARCH_ENABLED=true
-ENV AUTO_AI_ENABLED=false
-ENV AUTO_AI_INITIAL_ENABLED=false
-# Curated source pins staged; never activate implicitly with the auto budget.
-ENV MAP_CURATED_LANDMARK_PHOTOS_ENABLED=false
+# Automatic card entry default is private-owner only, capped at 200 RUB/day.
+# Explicit emergency override: AUTO_AI_EMERGENCY_OFF=true. Owner pause persists.
+# Independently approved curated display-only metadata: private owner mode
+# only; exact override CURATED_LANDMARKS_EMERGENCY_OFF=true. No boot retrieval.
 ENV MAP_UNIFIED_RESEARCH_SOURCE_HOSTS=ru.wikipedia.org,en.wikipedia.org,th.wikipedia.org,www.gov.spb.ru,www.mos.ru,um.mos.ru,www.nps.gov
 ENV MAP_UNIFIED_RESEARCH_PER_VISITOR=5
 ENV MAP_UNIFIED_RESEARCH_PER_DAY=100

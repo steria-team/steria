@@ -18,8 +18,14 @@ const curatedPrivateCacheMax = 100 << 20
 
 var errCuratedPolicy = errors.New("reviewed media source refused access")
 
+// CuratedLandmarksConfigured is one authoritative gate for metadata and bytes.
+// Old staged false values may remain; only the exact emergency override
+// and private mode/durable directory control the approved default.
+func CuratedLandmarksConfigured() bool {
+	return auth.OwnerOnlyEnabled() && os.Getenv("CURATED_LANDMARKS_EMERGENCY_OFF") != "true" && os.Getenv("MAP_RESEARCH_DIR") != ""
+}
 func curatedPhotoCacheDir() string {
-	if !auth.OwnerOnlyEnabled() || os.Getenv("MAP_CURATED_LANDMARK_PHOTOS_ENABLED") != "true" {
+	if !CuratedLandmarksConfigured() {
 		return ""
 	}
 	dir := os.Getenv("MAP_RESEARCH_DIR")
