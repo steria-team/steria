@@ -80,6 +80,8 @@ ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
 ENV MAP_UNIFIED_BUILDING_RESEARCH_ENABLED=true
 # Automatic card entry default is private-owner only, capped at 200 RUB/day.
 # Explicit emergency override: AUTO_AI_EMERGENCY_OFF=true. Owner pause persists.
+# Independently approved curated display-only metadata: private owner mode
+# only; exact override CURATED_LANDMARKS_EMERGENCY_OFF=true. No boot retrieval.
 ENV MAP_UNIFIED_RESEARCH_SOURCE_HOSTS=ru.wikipedia.org,en.wikipedia.org,th.wikipedia.org,www.gov.spb.ru,www.mos.ru,um.mos.ru,www.nps.gov
 ENV MAP_UNIFIED_RESEARCH_PER_VISITOR=5
 ENV MAP_UNIFIED_RESEARCH_PER_DAY=100

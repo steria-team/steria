@@ -151,6 +151,9 @@ func (m *Map) attachPhoto(d Detail) Detail {
 		if imported, ok := m.attachMskDatedPhoto(d, h, time.Now().UTC()); ok {
 			return imported
 		}
+		if imported, ok := m.attachCuratedLandmarkPhoto(d, h, time.Now().UTC()); ok {
+			return imported
+		}
 		return d
 	}
 	r := m.research
@@ -181,6 +184,9 @@ func (m *Map) attachPhoto(d Detail) Detail {
 		return d
 	}
 	if imported, ok := m.attachMskDatedPhoto(d, h, r.now().UTC()); ok {
+		return imported
+	}
+	if imported, ok := m.attachCuratedLandmarkPhoto(d, h, r.now().UTC()); ok {
 		return imported
 	}
 	if rec.Status == "researching" {
