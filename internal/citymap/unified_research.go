@@ -409,6 +409,14 @@ func (m *Map) unifiedTarget(city, id string, legacy *houses.Index, purpose func(
 		req, reason := m.photoIdentity(d)
 		t.reason = reason
 		t.req = req
+		// The approved Moscow catalogue may corroborate a physical point
+		// only where the full address itself (not merely a name/POI alias)
+		// uniquely selects this exact immutable footprint.
+		if city == "msk" && reason == "" && m.metro[city] != nil {
+			if f, ok := m.metro[city].lookup(req.Address); ok && f.ID == id {
+				t.req.UnifiedContainsPoint = unifiedPhysicalPointMatcher(f)
+			}
+		}
 		if reason == "photo_search_disabled" {
 			t.reason = "unidentified_building"
 		}

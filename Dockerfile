@@ -66,7 +66,7 @@ ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
 # do not enable through card GET, illustration or legacy routes. Kill switch
 # stays independently configurable in the deployment environment.
 ENV MAP_UNIFIED_BUILDING_RESEARCH_ENABLED=true
-ENV MAP_UNIFIED_RESEARCH_SOURCE_HOSTS=ru.wikipedia.org,en.wikipedia.org,th.wikipedia.org,www.gov.spb.ru,www.mos.ru,www.nps.gov
+ENV MAP_UNIFIED_RESEARCH_SOURCE_HOSTS=ru.wikipedia.org,en.wikipedia.org,th.wikipedia.org,www.gov.spb.ru,www.mos.ru,um.mos.ru,www.nps.gov
 ENV MAP_UNIFIED_RESEARCH_PER_VISITOR=5
 ENV MAP_UNIFIED_RESEARCH_PER_DAY=100
 ENV MAP_UNIFIED_RESEARCH_BUDGET_MILLI_RUB=600000

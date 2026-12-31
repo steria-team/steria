@@ -85,9 +85,10 @@ type RetrievalIdentity struct {
 	Aliases                        []string
 }
 type ResearchRequest struct {
-	UnifiedFields           []string           `json:"-"`
-	NightExperiment         bool               `json:"-"`
-	AcceptedClaims          *map[string][]Fact `json:"-"`
+	UnifiedContainsPoint    func(lon, lat float64) bool `json:"-"`
+	UnifiedFields           []string                    `json:"-"`
+	NightExperiment         bool                        `json:"-"`
+	AcceptedClaims          *map[string][]Fact          `json:"-"`
 	City, ID, Name, Address string
 	Lat, Lon                float64
 	PurposeOnly             bool
