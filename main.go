@@ -117,7 +117,7 @@ func run(ctx context.Context) error {
 	// if the paid provider or durable journal is disabled.
 	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
-		if g, e := aiauto.Open(dir, os.Getenv("OWNER_ONLY_ENABLED") == "true" && os.Getenv("AUTO_AI_ENABLED") == "true", os.Getenv("AUTO_AI_INITIAL_ENABLED") == "true"); e == nil {
+		if g, e := aiauto.Open(dir, auth.OwnerOnlyEnabled() && os.Getenv("AUTO_AI_ENABLED") == "true", os.Getenv("AUTO_AI_INITIAL_ENABLED") == "true"); e == nil {
 			maps.SetAutoAIGuard(g)
 			if drawings != nil {
 				drawings.SetAutoAIGuard(g)
@@ -183,7 +183,7 @@ func run(ctx context.Context) error {
 	}
 
 	server := &http.Server{
-		Handler:           httpapi.New(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
+		Handler:           httpapi.NewOwnerOnlyDefault(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.11
+  version: 0.25.12
   description: |
-    Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
+    Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
   - url: /
 paths:
@@ -1902,7 +1902,7 @@ paths:
   /v1/auth/owner:
     get:
       summary: Verify the current configured owner session for the private app
-      description: Read-only bootstrap, available before enforcement. Exactly one canonical Authorization Bearer session is required; never a query token. In enabled owner-only mode every project data/media route also requires the owner, with private no-store responses. Existing OAuth ticket/verifier flow is preserved for the owner.
+      description: Read-only owner bootstrap. Exactly one canonical Authorization Bearer session is required; never a query token. The shipped server is owner-only by default; every project data/media route requires the owner with private no-store responses. Emergency compatibility only if OWNER_ONLY_EMERGENCY_OFF=true. Existing OAuth ticket/verifier flow is preserved for the owner.
       parameters:
         - name: Authorization
           in: header
