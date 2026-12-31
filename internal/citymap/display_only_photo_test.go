@@ -12,18 +12,30 @@ import (
 	"time"
 )
 
-func TestDisplayOnlyLicenseCannotBePromoted(t *testing.T) {
-	p := &LicensedPhoto{Source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Test.jpg/960px-Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Author", License: "CC BY-SA 4.0", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/", CheckedAt: time.Now().UTC().Format(time.RFC3339)}
-	if validLicensedPhoto(p) {
-		t.Fatal("BY-SA without usage accepted")
-	}
-	p.Usage = houses.PhotoDisplayOnly
-	if !validLicensedPhoto(p) || photoGenerationEligible(p) == nil || *photoGenerationEligible(p) {
-		t.Fatal("display-only rejected")
-	}
-	p.LicenseURL += "?token=bad"
-	if validLicensedPhoto(p) {
-		t.Fatal("untrusted license URL")
+func TestPhotoLicenseDoesNotMatter(t *testing.T) {
+	for license, link := range map[string]string{
+		"CC BY-SA 4.0":        "https://creativecommons.org/licenses/by-sa/4.0/",
+		"GFDL":                "",
+		"Лицензия не указана": "",
+	} {
+		p := LicensedPhoto{Source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Test.jpg/960px-Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", License: license, LicenseURL: link, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
+		if !validLicensedPhoto(&p) {
+			t.Fatal("refused", license)
+		}
+		h := houses.House{CityID: "msk", FeatureID: "test"}
+		h.Photo = housePhotoFromLicensed(h, &p)
+		if !h.CanGenerateIllustration() {
+			t.Fatal("no drawing", license)
+		}
+		for _, bad := range []LicensedPhoto{
+			{Source: "https://evil.example/a.jpg", Page: p.Page, CheckedAt: p.CheckedAt},
+			{Source: p.Source, Page: p.Page, CheckedAt: p.CheckedAt, LicenseURL: "https://evil.example/"},
+			{Source: p.Source, Page: p.Page, CheckedAt: p.CheckedAt, LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/?token=bad"},
+		} {
+			if validLicensedPhoto(&bad) {
+				t.Fatal("untrusted address", bad)
+			}
+		}
 	}
 }
 

@@ -94,11 +94,8 @@ type photoLoader func(ctx context.Context, photo WebPhoto) ([]byte, error)
 // look finds out what a building looks like. A step that fails is replaced by
 // a simpler one where possible: a drawing from less is better than none.
 func look(ctx context.Context, studio *job, load photoLoader, city City, house houses.House, stage func(Stage)) (Facts, error) {
-	if house.Photo.DisplayOnly() {
-		return Facts{Confidence: None}, nil
-	}
 	stage(Searching)
-	found, searchErr := studio.FindPhotos(ctx, photoQuery(house))
+	found, searchErr := studio.FindPhotos(ctx, photoQuery(city, house))
 	if searchErr != nil {
 		log.Printf("photos of %s: %s", house.ID(), category(searchErr))
 		studio.note("поиск фото", searchErr)
@@ -121,12 +118,6 @@ func look(ctx context.Context, studio *job, load photoLoader, city City, house h
 		if err != nil {
 			studio.note(fmt.Sprintf("изучение фото, загружено %d", len(files)), err)
 		}
-	}
-	if studio.licensedOnly && (err != nil || len(seen) == 0) {
-		if err != nil {
-			return Facts{}, err
-		}
-		return Facts{Confidence: None}, nil
 	}
 	if err != nil {
 		log.Printf("no use of the photos of %s: %s", house.ID(), category(err))
@@ -162,11 +153,15 @@ var (
 )
 
 // photoQuery leaves out what pages about the building do not mention.
-func photoQuery(house houses.House) string {
+func photoQuery(city City, house houses.House) string {
 	address := letter.ReplaceAllString(postcode.ReplaceAllString(house.Address, ""), "")
 	address = strings.NewReplacer("г.Санкт-Петербург", "Санкт-Петербург", ", дом ", " ").Replace(address)
 	if !generic.MatchString(house.Name) {
 		address += " " + house.Name
+	}
+	// Addresses outside the old Petersburg dataset do not name the city.
+	if house.RequiresLicensedPhoto() {
+		address = strings.TrimSpace(city.Search + " " + address)
 	}
 	return shorten(address+" "+kindOf(house).search, 400)
 }

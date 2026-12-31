@@ -22,11 +22,6 @@ func (m *Map) ApproximateCandidate(d Detail) (houses.House, bool) {
 	if f, exists := m.Feature(d.City, d.ID); exists && f.ID == d.ID {
 		h = bindApproximateGeometry(h, f)
 	}
-	if d.City == NYCCityID && !NYCPaidDrawingsEnabled() {
-		h.ApproximateIdentity = false
-		h.ApproximateBlockReason = "city_research_not_enabled"
-		return h, true
-	}
 	req, reason := m.photoIdentity(d)
 	h.ApproximateIdentity = reason == "" && req.Scope == "building" && req.ID == d.ID && req.City == d.City
 	h.ApproximateBlockReason = reason

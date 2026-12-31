@@ -300,11 +300,8 @@ func betaFacts(observation betaObservation, count int) []betaFact {
 // one approved fact about its form no experimental image is published. Partial
 // views and incomplete geometry are enough since evidence revision 4.
 func lookBeta(ctx context.Context, studio *job, load photoLoader, city City, house houses.House, stage func(Stage)) (Facts, error) {
-	if house.Photo.DisplayOnly() {
-		return Facts{Confidence: None}, nil
-	}
 	stage(Searching)
-	found, searchErr := studio.FindPhotos(ctx, photoQuery(house))
+	found, searchErr := studio.FindPhotos(ctx, photoQuery(city, house))
 	if house.Photo != nil {
 		found = append([]WebPhoto{{Image: house.Photo.Source, Page: house.Photo.Page}}, found...)
 	}

@@ -296,7 +296,6 @@ func (s *Service) drawGeometryCanary(ctx context.Context, j *job, id string, h h
 	ctx = context.WithValue(ctx, canaryUsageKey{}, usage)
 	defer func() { usage.VisionCalls = j.canaryStudies; usage.ARTCalls = j.canaryPaints }()
 	j.retryQuota = false
-	j.licensedOnly = true
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}

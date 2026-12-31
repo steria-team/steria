@@ -120,10 +120,10 @@ func TestYandexCommonsUploadHintStillRequiresIndependentMetadata(t *testing.T) {
 		want   string
 	}{
 		{"verified", func(*commonsPage) {}, "eligible"},
-		{"display only", func(p *commonsPage) {
+		{"share-alike", func(p *commonsPage) {
 			p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "CC BY-SA 4.0"}
 			p.ImageInfo[0].ExtMetadata["LicenseUrl"] = commonsMeta{Value: "https://creativecommons.org/licenses/by-sa/4.0/"}
-		}, "display_only"},
+		}, "eligible"},
 		{"wrong returned title", func(p *commonsPage) { p.Title = "File:Different.jpg" }, ""},
 		{"wrong subject", func(p *commonsPage) {
 			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Other Museum exterior"}
@@ -132,8 +132,8 @@ func TestYandexCommonsUploadHintStillRequiresIndependentMetadata(t *testing.T) {
 			p.Title = "File:Example Museum facade.jpg"
 			p.ImageInfo[0].ExtMetadata["ImageDescription"] = commonsMeta{Value: "Example Museum interior inside exhibition"}
 		}, ""},
-		{"unlicensed", func(p *commonsPage) { p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "Non-free"} }, ""},
-		{"no author", func(p *commonsPage) { delete(p.ImageInfo[0].ExtMetadata, "Artist") }, ""},
+		{"unlicensed", func(p *commonsPage) { p.ImageInfo[0].ExtMetadata["LicenseShortName"] = commonsMeta{Value: "Non-free"} }, "eligible"},
+		{"no author", func(p *commonsPage) { delete(p.ImageInfo[0].ExtMetadata, "Artist") }, "eligible"},
 		{"distant", func(p *commonsPage) { p.Coordinates[0].Lat = 9.51 }, ""},
 		{"wrong returned URL", func(p *commonsPage) { p.ImageInfo[0].ThumbURL = "https://evil.test/unsafe.jpg" }, ""},
 	} {
@@ -155,7 +155,7 @@ func TestYandexCommonsUploadHintStillRequiresIndependentMetadata(t *testing.T) {
 				if got != nil {
 					t.Fatalf("accepted unsafe metadata: %+v", got)
 				}
-			} else if got == nil || (tc.want == "display_only") != (got.Usage == "display_only") {
+			} else if got == nil {
 				t.Fatalf("got %+v; want %s", got, tc.want)
 			}
 			// A previously completed free miss uses one Commons metadata

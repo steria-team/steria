@@ -14,7 +14,7 @@ func TestMskDatedPhotoPins(t *testing.T) {
 	for _, pin := range mskDatedPhotoPins {
 		req := ResearchRequest{City: "msk", ID: pin.ID, Address: pin.Address, Lat: pin.Lat, Lon: pin.Lon, Scope: "building", ExplicitPhoto: true, PhotoSourceURL: pin.SourceURL, PhotoSnapshot: mskDatedPhotoSnapshot, PhotoFootprintsSHA256: mskDatedPhotoPack}
 		p := pin.Licensed(now)
-		if !validLicensedPhoto(p) || !reviewedPhotoCurrent(req, p, now) || photoGenerationEligible(p) == nil || *photoGenerationEligible(p) {
+		if !validLicensedPhoto(p) || !reviewedPhotoCurrent(req, p, now) {
 			t.Fatal(p)
 		}
 		if reviewedPhotoCurrent(req, p, now.Add(31*24*time.Hour)) {

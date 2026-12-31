@@ -50,7 +50,7 @@ func TestNYCSharedCardAndAddress(t *testing.T) {
 			t.Fatalf("lookup %q: %v %+v", q, ok, d)
 		}
 		h := d.House.(houses.House)
-		if h.CityID != "nyc" || h.FeatureID != d.ID || !strings.HasPrefix(h.ID(), "nyc-") || !houses.MapHouseID(h.ID()) || !h.RequiresLicensedPhoto() || h.CanGenerateIllustration() {
+		if h.CityID != "nyc" || h.FeatureID != d.ID || !strings.HasPrefix(h.ID(), "nyc-") || !houses.MapHouseID(h.ID()) || !h.RequiresLicensedPhoto() || !h.CanGenerateIllustration() {
 			t.Fatal("wrong city-scoped house", h)
 		}
 		if h.BuildingFacts["years"].Value != "1929 - 1931" ||
@@ -199,7 +199,7 @@ func TestNYCFreePhotoAndPaidGate(t *testing.T) {
 		t.Fatal("NYC capabilities", d)
 	}
 	for _, c := range m.Cities() {
-		if c.ID == "nyc" && (*c.ResearchEnabled || *c.PurposeSearchEnabled || *c.AutoPhotoEnabled || *c.IllustrationEnabled || !*c.PhotoSearchEnabled) {
+		if c.ID == "nyc" && (*c.ResearchEnabled || *c.PurposeSearchEnabled || *c.AutoPhotoEnabled || !*c.IllustrationEnabled || !*c.PhotoSearchEnabled) {
 			t.Fatal(c)
 		}
 	}
@@ -215,8 +215,8 @@ func TestNYCFreePhotoAndPaidGate(t *testing.T) {
 	if _, code, _ := m.StartAlgorithm(context.Background(), "nyc", d.ID, "owner", true, "classic"); code != 503 {
 		t.Fatal(code)
 	}
-	if h, ok := m.ApproximateCandidate(d); !ok || h.ApproximateIdentity || h.CanGenerateIllustration() {
-		t.Fatal("disabled paid draw", h, ok)
+	if h, ok := m.ApproximateCandidate(d); !ok || !h.ApproximateIdentity || !h.CanGenerateIllustration() {
+		t.Fatal("no drawings in New York", h, ok)
 	}
 	select {
 	case r := <-calls:
@@ -246,16 +246,14 @@ func TestNYCFreePhotoAndPaidGate(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	h := d.House.(houses.House)
-	if h.Photo == nil || h.CanGenerateIllustration() {
-		t.Fatal("photo permitted paid drawing despite disabled gate", h)
+	if h.Photo == nil || !h.CanGenerateIllustration() {
+		t.Fatal("no drawing by a photo", h)
 	}
 	if h2, ok := m.HouseByID(h.ID()); !ok || h2.FeatureID != d.ID || h2.Photo == nil {
 		t.Fatal("photo map ID", h2, ok)
 	}
-	t.Setenv("MAP_NYC_PAID_DRAWINGS_ENABLED", "true")
-	d, _ = m.Detail("nyc", d.ID)
 	if h, ok := m.ApproximateCandidate(d); !ok || !h.ApproximateIdentity || !h.CanGenerateIllustration() {
-		t.Fatal("explicit config should allow known building", h, ok)
+		t.Fatal("no approximate drawing", h, ok)
 	}
 	select {
 	case r := <-calls:

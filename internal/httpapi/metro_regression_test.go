@@ -14,6 +14,7 @@ import (
 
 	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
+	"github.com/steria-team/steria/internal/pictures"
 )
 
 func readAPIResponse[T any](t *testing.T, r *httptest.ResponseRecorder, status int) T {
@@ -96,7 +97,7 @@ func TestMetroPackFailureAndRecoveryOverHTTP(t *testing.T) {
 		t.Helper()
 		r := request(app, "GET", "/v1/house?city="+city+"&address=1+Market+Street", "")
 		h := readAPIResponse[houses.House](t, r, 200)
-		if h.FeatureID != city+"-osm-way-1" || h.CityID != city || h.Address != "1 Market Street" || h.Illustration != "" || h.PurposeURL != "" {
+		if h.FeatureID != city+"-osm-way-1" || h.CityID != city || h.Address != "1 Market Street" || h.Illustration != illustrationPath+h.ID()+"?v="+pictures.Edition+"&city="+city+"&feature_id="+h.FeatureID || h.PurposeURL != "" {
 			t.Fatalf("unexpected %s card: %+v", city, h)
 		}
 		return h

@@ -179,7 +179,7 @@ func (m *Map) attachCuratedLandmarkPhoto(d Detail, h houses.House, now time.Time
 		return d, false
 	}
 	no := false
-	h.Photo = &houses.Photo{ID: h.ID(), Source: p.MediaURL, URL: houses.PhotoPath + h.ID(), Page: p.SourcePage, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: "building_subject", IdentityBasis: "reviewed_exact_subject", SubjectID: p.FeatureID, SourceSHA1: p.OriginalSHA1, SourceSHA256: p.MediaSHA256, SourceBytes: p.Bytes, CaptureDate: p.CaptureDate, CurrentAppearanceVerified: &no, Usage: houses.PhotoDisplayOnly, GenerationEligible: &no, VisualScope: p.VisualScope, OriginalURL: p.OriginalURL}
+	h.Photo = &houses.Photo{ID: h.ID(), Source: p.MediaURL, URL: houses.PhotoPath + h.ID(), Page: p.SourcePage, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: "building_subject", IdentityBasis: "reviewed_exact_subject", SubjectID: p.FeatureID, SourceSHA1: p.OriginalSHA1, SourceSHA256: p.MediaSHA256, SourceBytes: p.Bytes, CaptureDate: p.CaptureDate, CurrentAppearanceVerified: &no, Usage: houses.PhotoDisplayOnly, VisualScope: p.VisualScope, OriginalURL: p.OriginalURL}
 	d.PhotoStatus = "ready"
 	d.Sources = append(d.Sources, Source{URL: p.SourcePage, Title: "Wikimedia Commons · " + p.License, License: p.License, LicenseURL: p.LicenseURL, Snapshot: p.CaptureDate})
 	h.ResearchSources = d.Sources

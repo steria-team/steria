@@ -62,7 +62,7 @@ func TestCuratedLandmarkActualPinnedSources(t *testing.T) {
 			}
 			h = d.House.(houses.House)
 			ph := h.Photo
-			if ph == nil || !ph.DisplayOnly() || ph.GenerationEligible == nil || *ph.GenerationEligible || ph.CurrentAppearanceVerified == nil || *ph.CurrentAppearanceVerified || ph.SourceBytes != p.Bytes || ph.SourceSHA256 != p.MediaSHA256 || ph.OriginalURL != p.OriginalURL || ph.Page != p.SourcePage || ph.SubjectID != id || ph.VisualScope == "" {
+			if ph == nil || !ph.DisplayOnly() || ph.CurrentAppearanceVerified == nil || *ph.CurrentAppearanceVerified || ph.SourceBytes != p.Bytes || ph.SourceSHA256 != p.MediaSHA256 || ph.OriginalURL != p.OriginalURL || ph.Page != p.SourcePage || ph.SubjectID != id || ph.VisualScope == "" {
 				t.Fatalf("unsafe projection %+v", ph)
 			}
 			if id == "nyc-oti-556382" && ph.CaptureDate != "" {

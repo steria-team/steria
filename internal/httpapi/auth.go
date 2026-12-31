@@ -114,11 +114,7 @@ func redirect(writer http.ResponseWriter, page string) {
 func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.Service, locks ...*sync.Mutex) http.HandlerFunc {
 	if illustrator == nil || visitors == nil {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if h, ok := index.ByID(r.PathValue("id")); ok && h.RequiresLicensedPhoto() {
-				if h.Photo.DisplayOnly() {
-					writeDisplayOnlyError(w)
-					return
-				}
+			if h, ok := drawnHouse(index, r); ok && h.RequiresLicensedPhoto() {
 				writeError(w, http.StatusUnauthorized, "Sign in to draw the house")
 				return
 			}
@@ -131,13 +127,9 @@ func startIllustration(index houseByID, illustrator Illustrator, visitors *auth.
 		one = locks[0]
 	}
 	return func(writer http.ResponseWriter, request *http.Request) {
-		house, ok := index.ByID(request.PathValue("id"))
+		house, ok := drawnHouse(index, request)
 		if !ok {
 			illustration(index, illustrator)(writer, request)
-			return
-		}
-		if house.Photo.DisplayOnly() {
-			writeDisplayOnlyError(writer)
 			return
 		}
 		one.Lock()

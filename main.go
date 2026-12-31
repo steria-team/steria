@@ -182,10 +182,13 @@ func run(ctx context.Context) error {
 			drawings.SetApproximateReservation(maps.ReserveNightDrawing, maps.FinishNightDrawing, citymap.NightExperimentDeadline())
 			drawings.SetGeometryCanaryStorageFailure(maps.FinishNightDrawingStorageFailure)
 		}
-		drawings.Resume(func(id string) (houses.House, bool) {
+		drawings.Resume(func(id, city, feature string) (houses.House, bool) {
 			if houses.MapHouseID(id) {
 				h, ok := maps.HouseByID(id)
-				return h, ok && h.Photo != nil
+				if !ok {
+					h, ok = maps.ApproximateHouse(city, feature, id)
+				}
+				return h, ok
 			}
 			return index.ByID(id)
 		})

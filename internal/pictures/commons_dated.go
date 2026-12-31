@@ -54,8 +54,7 @@ func findMskDatedPhoto(ctx context.Context, req citymap.ResearchRequest, client 
 	license, licenseURL := photoText(m["LicenseShortName"].Value), photoText(m["LicenseUrl"].Value)
 	decision.License = license
 	decision.Page = i.DescriptionURL
-	licensed := permittedCommonsDisplayLicense(license, licenseURL) || (pin.License == "CC BY 4.0" && license == pin.License && permittedCommonsLicense(license, licenseURL))
-	if !licensed || license != pin.License ||
+	if license != pin.License ||
 		strings.TrimSuffix(licenseURL, "/") != strings.TrimSuffix(pin.LicenseURL, "/") || photoText(m["Restrictions"].Value) != "" {
 		decision.Reason = "license_not_permissive"
 		return nil, true, nil

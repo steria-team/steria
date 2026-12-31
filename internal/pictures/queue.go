@@ -101,7 +101,7 @@ func (service *Service) saveQueue() error {
 }
 
 // put moves the house to the top of the list of the user.
-func (service *Service) put(user, id string) {
+func (service *Service) put(user string, house houses.House) {
 	if user == "" {
 		return
 	}
@@ -114,20 +114,31 @@ func (service *Service) put(user, id string) {
 			service.queue.Orders[one] = orders
 		}
 	}
+	id := house.ID()
 	orders := slices.DeleteFunc(service.queue.Orders[user], func(order order) bool { return order.House == id })
-	orders = slices.Insert(orders, 0, order{House: id, At: service.now().UTC()})
+	orders = slices.Insert(orders, 0, order{House: id, At: service.now().UTC(), City: house.CityID, FeatureID: house.FeatureID})
 	service.queue.Orders[user] = orders[:min(len(orders), maxOrders)]
 }
 
-// Approximate rows remain linked to their exact map contour even without a
-// photograph/reverse photo index; one row per house and no default pairing.
+// place finds the city and the contour of a house that somebody has ordered.
+// The identifier alone does not lead to a map building without a photo.
+func (service *Service) place(id string) (city, feature string) {
+	for _, orders := range service.queue.Orders {
+		for _, order := range orders {
+			if order.House == id && order.FeatureID != "" {
+				return order.City, order.FeatureID
+			}
+		}
+	}
+	return "", ""
+}
+
+// One row per house and no default pairing.
 func (service *Service) putApproximate(user string, h houses.House) {
-	service.put(user, h.ID())
+	service.put(user, h)
 	orders := service.queue.Orders[user]
 	if len(orders) > 0 && orders[0].House == h.ID() {
 		orders[0].Variant = "approximate"
-		orders[0].City = h.CityID
-		orders[0].FeatureID = h.FeatureID
 		service.queue.Orders[user] = orders
 	}
 }
@@ -147,7 +158,7 @@ func (service *Service) Follow(house houses.House, user string) error {
 		slices.ContainsFunc(service.queue.Orders[user], func(order order) bool { return order.House == id }) {
 		return nil
 	}
-	service.put(user, id)
+	service.put(user, house)
 	return service.saveQueue()
 }
 
@@ -223,7 +234,7 @@ func (service *Service) pauseOrdinary(id string) {
 	service.pausedOrdinary[id] = true
 }
 
-func (service *Service) Resume(find func(id string) (houses.House, bool)) {
+func (service *Service) Resume(find func(id, city, feature string) (houses.House, bool)) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	for id, tries := range service.queue.Tries {
@@ -246,12 +257,9 @@ func (service *Service) Resume(find func(id string) (houses.House, bool)) {
 		if _, ok := service.drawing[id]; ok {
 			continue
 		}
-		house, ok := find(strings.TrimSuffix(id, betaSuffix))
-		if ok && house.Photo.DisplayOnly() {
-			delete(service.queue.Tries, id)
-			delete(service.queue.InFlight, id)
-			continue
-		}
+		houseID := strings.TrimSuffix(id, betaSuffix)
+		city, feature := service.place(houseID)
+		house, ok := find(houseID, city, feature)
 		if _, err := os.Stat(service.path(id, ".jpg")); err == nil || !ok || tries >= maxTries {
 			log.Printf("the drawing of %s is not resumed after %d attempts", id, tries)
 			if err != nil {

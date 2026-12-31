@@ -93,7 +93,6 @@ type House struct {
 	ApproximateGeometrySource *ResearchSource `json:"-"`
 	AutoApproximateEligible   bool            `json:"-"`
 
-	IllustrationDisabled   bool   `json:"-"`
 	ApproximateBlockReason string `json:"-"`
 	// Left out when unknown.
 	Purpose *Purpose `json:"purpose,omitempty"`
@@ -369,6 +368,9 @@ func (index *Index) EachMapPoint(visit func(*House)) {
 func MapHouseID(id string) bool {
 	return strings.HasPrefix(id, "samui-") || strings.HasPrefix(id, "msk-") || strings.HasPrefix(id, "bangkok-") || strings.HasPrefix(id, "nyc-")
 }
+
+// RequiresLicensedPhoto tells the buildings of the map cities from those of the
+// old Petersburg dataset. The name is historical: no photo is required.
 func (house House) RequiresLicensedPhoto() bool {
 	return house.CityID == "samui" || house.CityID == "msk" || house.CityID == "bangkok" || house.CityID == "nyc"
 }

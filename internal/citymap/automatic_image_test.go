@@ -84,7 +84,7 @@ func TestApproximateGeometryNYCAndLegacy(t *testing.T) {
 	t.Setenv("MAP_NYC_PAID_DRAWINGS_ENABLED", "false")
 	m := nycFixture(t)
 	h, status := m.AutomaticApproximateCandidate("nyc", "nyc-oti-397738")
-	if status != "photo_lookup_not_supported" || !h.AutoApproximateEligible || h.ApproximateFingerprint == "" || h.CanGenerateIllustration() || h.ApproximateIdentity {
+	if status != "photo_lookup_not_supported" || !h.AutoApproximateEligible || h.ApproximateFingerprint == "" || !h.CanGenerateIllustration() || h.ApproximateIdentity {
 		t.Fatal(status, h)
 	}
 	if _, ok := m.ApproximateHouse("nyc", h.FeatureID, "wrong"); ok {

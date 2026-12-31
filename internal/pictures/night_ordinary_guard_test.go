@@ -68,11 +68,11 @@ func TestNightOrdinaryServiceAdmissionAndResume(t *testing.T) {
 	s.queue.Tries[id], s.queue.Tries[classic], s.queue.Tries[beta], s.queue.Tries[unknownID] = 1, 1, 1, 1
 	s.queue.InFlight[unknownID] = Painting
 	s.putApproximate("owner", h)
-	s.put("owner", classic)
+	s.put("owner", ordinary)
 	if e = s.saveQueue(); e != nil {
 		t.Fatal(e)
 	}
-	find := func(key string) (houses.House, bool) {
+	find := func(key, _, _ string) (houses.House, bool) {
 		if key == classic {
 			return ordinary, true
 		}
