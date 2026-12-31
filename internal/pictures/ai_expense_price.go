@@ -129,6 +129,11 @@ func settleAIExpense(c AIExpenseCall, finished time.Time, status int, answer []b
 		c.EstimatedMilliRub = c.ReservedMilliRub
 		c.PriceStatus = "estimated"
 		return c
+	case mskSmartOperation:
+		// Published smart snippet price per RU request. The separate reservation
+		// is 2 RUB, conservatively including a possible additive plain charge.
+		c.EstimatedMilliRub, c.PriceStatus = expenseInt(1500), "estimated"
+		return c
 	case "web_search":
 		charge := int64(488)
 		// Bound by the day rate. Use the discounted estimate only if both
