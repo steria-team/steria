@@ -19,6 +19,7 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 		p, _ := purposes.Look(h)
 		return p
 	}
+	addUnifiedExperiment(mux, m, index, purpose, visitors)
 	serve := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		city, id := r.URL.Query().Get("city"), r.PathValue("id")
