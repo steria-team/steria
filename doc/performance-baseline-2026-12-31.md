@@ -132,6 +132,17 @@ bounds, 5 warmups and 30 zoom17 reads per city, zoom14 control, startup and
 heap/RSS. No unrelated card/feed/suggest timing loops in this focused cohort.
 Each run records SHA256 of serialized viewport output; compare all five
 hashes, not just counts/length. Provider mock still asserts zero calls.
+
+To repeat the focused read-only cohort on either exact base or candidate:
+
+```sh
+GOMEMLIMIT=300MiB PERF_MAP_DIR="$d" PERF_VIEWPORT_ONLY=1 \
+  go test ./internal/citymap -run '^TestReadOnlyPerformanceBaseline$' -v -count=1
+```
+
+Run base, candidate, base, candidate on the same prepared fixture. Compare
+the `VIEWPORT_JSON_SHA256` lines exactly before interpreting performance.
+
 Both interleaved pairs (decode-only → combined, twice) matched **all five
 exact output hashes**:
 
