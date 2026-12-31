@@ -103,6 +103,7 @@ type ResearchRequest struct {
 	Accuracy                string
 	PhotoSourceURL          string `json:",omitempty"`
 	PhotoSnapshot           string `json:",omitempty"`
+	PhotoFootprintsSHA256   string `json:",omitempty"`
 	PhotoCandidateTitle     string `json:"-"` // discovery only, never a cached identity change
 
 	AllowYandexPhotoDiscovery bool            `json:"-"` // owner explicit reserved attempt only
@@ -124,6 +125,8 @@ type LicensedPhoto struct {
 	IdentityBasis  string   `json:"identity_basis,omitempty"`
 	SubjectID      string   `json:"subject_id,omitempty"`
 	SourceSHA1     string   `json:"source_sha1,omitempty"`
+	SourceSHA256   string   `json:"source_sha256,omitempty"`
+	CaptureDate    string   `json:"capture_date,omitempty"`
 	CameraLat      *float64 `json:"camera_lat,omitempty"`
 	CameraLon      *float64 `json:"camera_lon,omitempty"`
 	Usage          string   `json:"usage,omitempty"`
@@ -1247,6 +1250,12 @@ func validLicensedPhoto(p *LicensedPhoto) bool {
 	if p == nil {
 		return false
 	}
+	if p.SourceSHA256 != "" || p.CaptureDate != "" {
+		pin, ok := FindMskDatedPhotoPin(p.SubjectID)
+		if !ok || !pin.MatchesPhoto(p) {
+			return false
+		}
+	}
 	if p.CoordinateKind != "" || p.IdentityBasis != "" || p.SourceSHA1 != "" || p.SubjectID != "" {
 		if p.CoordinateKind != "building_subject" || p.IdentityBasis != "reviewed_exact_subject" || len(p.SourceSHA1) != 40 || p.SubjectID == "" {
 			return false
@@ -1277,6 +1286,13 @@ func validLicensedPhoto(p *LicensedPhoto) bool {
 	if p.Usage == houses.PhotoDisplayOnly {
 		if source.RawQuery != "" || source.Fragment != "" || page.RawQuery != "" || page.Fragment != "" || license.RawQuery != "" || license.Fragment != "" {
 			return false
+		}
+		// A separately reviewed dated original may allow derivatives, but
+		// this import deliberately never authorizes generation. No generic
+		// CC BY display-only expansion: the exact dated pin must match.
+		if p.License == "CC BY 4.0" && p.CaptureDate != "" {
+			pin, ok := FindMskDatedPhotoPin(p.SubjectID)
+			return ok && pin.MatchesPhoto(p) && path == "/licenses/by/4.0"
 		}
 		switch p.License {
 		case "CC BY-SA 1.0", "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0":
@@ -1315,6 +1331,11 @@ func (m *Map) HouseByID(id string) (houses.House, bool) {
 		k := m.research.photoIDs[id]
 		m.research.mu.Unlock()
 		city, feature, ok = strings.Cut(k, "/")
+	}
+	if !ok {
+		if pinned, exists := mskDatedPhotoFeatureByHouseID(id); exists {
+			city, feature, ok = "msk", pinned, true
+		}
 	}
 	if !ok {
 		return houses.House{}, false
