@@ -35,6 +35,7 @@ type AIExpenseCall struct {
 	Operation            string     `json:"operation"`
 	Workflow             string     `json:"workflow"`
 	UnifiedJobID         string     `json:"unified_job_id,omitempty"`
+	ExperimentID         string     `json:"experiment_id,omitempty"`
 	TariffVersion        string     `json:"tariff_version"`
 	StartedAt            time.Time  `json:"started_at"`
 	FinishedAt           *time.Time `json:"finished_at,omitempty"`
@@ -118,7 +119,7 @@ func aiExpenseWorkflow(ctx context.Context) string {
 
 func validAIExpenseWorkflow(s string) bool {
 	switch s {
-	case "drawing_classic", "drawing_beta", "drawing_approximate", "drawing_night_approximate", "drawing_night_geometry", "purpose", "biography", "city_purpose", "city_research", "managed_research", "moscow_pilot", "msk_photo_experiment", "msk_photo_experiment_v2", "photo_discovery", "unified_research", "unspecified":
+	case "drawing_classic", "drawing_beta", "drawing_approximate", "drawing_night_approximate", "drawing_night_geometry", "purpose", "biography", "city_purpose", "city_research", "managed_research", "moscow_pilot", "msk_photo_experiment", "msk_photo_experiment_v2", mskSmartWorkflow, "photo_discovery", "unified_research", "unspecified":
 		return true
 	}
 	return false
@@ -126,7 +127,7 @@ func validAIExpenseWorkflow(s string) bool {
 
 func validAIExpenseOperation(s string) bool {
 	switch s {
-	case "drawing_image", "vision_study", "text_review", "web_research", "photo_search", "web_search", "flash_extract":
+	case "drawing_image", "vision_study", "text_review", "web_research", "photo_search", "web_search", mskSmartOperation, "flash_extract":
 		return true
 	}
 	return false
@@ -152,6 +153,11 @@ func validAIExpenseCall(c AIExpenseCall) bool {
 	if c.UnifiedJobID != "" {
 		jobID, err := hex.DecodeString(c.UnifiedJobID)
 		if err != nil || len(jobID) != 16 || c.Workflow != "unified_research" {
+			return false
+		}
+	}
+	if c.Workflow == mskSmartWorkflow || c.Operation == mskSmartOperation || c.ExperimentID != "" {
+		if c.Workflow != mskSmartWorkflow || c.Operation != mskSmartOperation || !validMskSmartID(c.ExperimentID) || c.UnifiedJobID != "" || c.ReservedMilliRub == nil || *c.ReservedMilliRub != mskSmartReserve {
 			return false
 		}
 	}
@@ -275,9 +281,16 @@ func (l *AIExpenseLedger) reload() error {
 			if exists || c.Outcome != "reserved" || len(l.order) >= aiExpenseMaxCalls {
 				return ErrAIExpenseUnavailable
 			}
+			if c.ExperimentID != "" {
+				for _, previous := range l.calls {
+					if previous.ExperimentID == c.ExperimentID {
+						return ErrAIExpenseUnavailable
+					}
+				}
+			}
 			l.order = append(l.order, c.ID)
 		case "finish":
-			if !exists || old.Outcome != "reserved" || c.Outcome == "reserved" || old.Operation != c.Operation || old.Workflow != c.Workflow || old.UnifiedJobID != c.UnifiedJobID || old.TariffVersion != c.TariffVersion || !old.StartedAt.Equal(c.StartedAt) || !sameExpenseNumber(old.ReservedMilliRub, c.ReservedMilliRub) {
+			if !exists || old.Outcome != "reserved" || c.Outcome == "reserved" || old.Operation != c.Operation || old.Workflow != c.Workflow || old.UnifiedJobID != c.UnifiedJobID || old.ExperimentID != c.ExperimentID || old.TariffVersion != c.TariffVersion || !old.StartedAt.Equal(c.StartedAt) || !sameExpenseNumber(old.ReservedMilliRub, c.ReservedMilliRub) {
 				return ErrAIExpenseUnavailable
 			}
 		default:
@@ -374,6 +387,14 @@ func (l *AIExpenseLedger) begin(ctx context.Context, spec aiExpenseSpec) (aiExpe
 		return nil, ErrAIExpenseUnavailable
 	}
 	c := AIExpenseCall{ID: id, Operation: spec.operation, Workflow: aiExpenseWorkflow(ctx), TariffVersion: aiExpenseTariffVersion, StartedAt: at, Outcome: "reserved", Result: "pending", PriceStatus: "reserved", ReservedMilliRub: copyExpenseNumber(spec.reserved)}
+	if experiment := mskSmartContextID(ctx); experiment != "" {
+		c.ExperimentID = experiment
+		for _, previous := range l.calls {
+			if previous.ExperimentID == experiment || previous.Workflow == mskSmartWorkflow && previous.Outcome != "observed" {
+				return nil, ErrMskSmartLimit
+			}
+		}
+	}
 	if jobID := citymap.UnifiedJobID(ctx); jobID != "" {
 		c.UnifiedJobID = jobID
 		c.Workflow = "unified_research"

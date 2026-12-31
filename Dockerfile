@@ -58,6 +58,8 @@ ENV MAP_MSK_PHOTO_EXPERIMENT_MAX_VARIANT=1
 # Paired controlled strategy on the four previously unresolved targets only.
 # Owner must explicitly dispatch; v1 must be entirely terminal; 4 RUB lifetime cap.
 ENV MAP_MSK_PHOTO_EXPERIMENT_V2_ENABLED=true
+# Explicit owner-only fixed four-target smart discovery; no automatic dispatch.
+ENV MAP_MSK_SMART_EXPERIMENT_ENABLED=true
 # Explicitly approved fixed night cohort; server refuses after UTC21:10 30 Dec.
 ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
 # Canary start intentionally disabled; the owner can read historical status.

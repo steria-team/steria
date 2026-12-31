@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.5
+  version: 0.25.6
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1665,6 +1665,51 @@ paths:
         '429': {description: Новые платные запросы приостановлены}
         '503': {description: Эксперимент выключен или журнал недоступен}
 
+  /v1/admin/msk-smart-experiment:
+    get:
+      summary: Эксперимент обнаружения источников с умными сниппетами (только владелец)
+      description: Чтение состояния без оплаты. Четыре фиксированных адреса development, общий пожизненный резерв 8 ₽. Только агрегаты, не проверенные факты.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Состояние
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MskSmartStatus'}
+        '403': {description: Требуется владелец}
+        '503': {description: Журнал недоступен}
+  /v1/admin/msk-smart-experiment/start:
+    post:
+      summary: Один явный платный поиск по разрешённому контуру
+      description: Резерв 2 ₽ на ID до единственного запроса с умными сниппетами; без модели, повторов, сохранения текста, URL или фактов. Неизвестный исход блокирует последующие запуски.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-search]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [building_id, confirm]
+              properties:
+                building_id: {type: string}
+                confirm: {type: boolean, enum: [true]}
+      responses:
+        '200':
+          description: Состояние после попытки; результаты только диагностические
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MskSmartStatus'}
+        '400': {description: Неверные параметры}
+        '403': {description: Требуется владелец и точный ID}
+        '409': {description: Дубликат, неизвестный исход или исчерпан лимит}
+        '428': {description: Требуется явное действие}
+        '429': {description: Новые платные запросы приостановлены}
+        '503': {description: Эксперимент выключен или журнал недоступен}
+
   /v1/illustrations/stats:
     get:
       summary: Узнать, сколько зданий нарисовано
@@ -2021,14 +2066,47 @@ components:
         estimated_milli_rub: {type: integer, minimum: 0, format: int64}
         unknown_exposure_milli_rub: {type: integer, minimum: 0, format: int64}
         unpriced_call_count: {type: integer, minimum: 0}
+    MskSmartStatus:
+      type: object
+      required: [version, enabled, allowed_ids, reserved_milli_rub, max_milli_rub, attempts]
+      properties:
+        version: {type: integer, enum: [1]}
+        enabled: {type: boolean}
+        allowed_ids: {type: array, items: {type: string}, maxItems: 4}
+        reserved_milli_rub: {type: integer, minimum: 0, maximum: 8000}
+        max_milli_rub: {type: integer, enum: [8000]}
+        attempts:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [id, at, state, experiment_id]
+            properties:
+              id: {type: string}
+              at: {type: string, format: date-time}
+              state: {type: string, enum: [reserved, unknown, complete_unverified]}
+              experiment_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+              diagnostics:
+                type: object
+                required: [returned_hits, exact_address_clues, snippet_hits, known_source_rank, pdf_hits, reviewed_route_hits, unreviewed_route_hits, unsafe_hits]
+                properties:
+                  returned_hits: {type: integer, minimum: 0, maximum: 5}
+                  exact_address_clues: {type: integer, minimum: 0, maximum: 5}
+                  snippet_hits: {type: integer, minimum: 0, maximum: 5}
+                  known_source_rank: {type: integer, minimum: 0, maximum: 5, description: '0 — предустановленный публичный PDF не обнаружен'}
+                  pdf_hits: {type: integer, minimum: 0, maximum: 5}
+                  reviewed_route_hits: {type: integer, minimum: 0, maximum: 5}
+                  unreviewed_route_hits: {type: integer, minimum: 0, maximum: 5}
+                  unsafe_hits: {type: integer, minimum: 0, maximum: 5}
     AIExpenseCall:
       type: object
       required: [id, operation, workflow, tariff_version, started_at, outcome, result, price_status, actual_milli_rub]
       properties:
         id: {type: string}
-        operation: {type: string, enum: [drawing_image, vision_study, text_review, web_research, photo_search, web_search, flash_extract]}
+        operation: {type: string, enum: [drawing_image, vision_study, text_review, web_research, photo_search, web_search, smart_web_search, flash_extract]}
         workflow: {type: string}
         unified_job_id: {type: string, description: Opaque independently journaled unified admission ID; absent for legacy/unrelated calls}
+        experiment_id: {type: string, description: Opaque fixed diagnostic experiment attempt ID; absent for other workflows}
         tariff_version: {type: string}
         started_at: {type: string, format: date-time}
         finished_at: {type: string, format: date-time}
