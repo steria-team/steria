@@ -116,6 +116,12 @@ func run(ctx context.Context) error {
 	// if the paid provider or durable journal is disabled.
 	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
+		// Default OFF. Enabling requires separate owner-approved local-file source policy.
+		if os.Getenv("MAP_OWNER_LOCAL_PHOTOS_ENABLED") == "true" {
+			if e := maps.EnableOwnerLocalPhotos(dir); e != nil {
+				log.Printf("owner local photo unavailable: %v", e)
+			}
+		}
 		if e := maps.EnableMskPhotoReview(os.Getenv("MAP_DATA_DIR"), dir); e != nil {
 			log.Printf("Moscow photo review unavailable: %v", e)
 		}

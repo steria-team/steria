@@ -37,6 +37,7 @@ type photoFile struct {
 // requests of browsers and apps. It only loads the photos of known houses.
 type photoProxy struct {
 	find   func(id string) (*houses.Photo, bool)
+	local  func(houseID, contentID string) ([]byte, error)
 	client *http.Client
 	slots  chan struct{}
 	limit  int
@@ -72,7 +73,13 @@ func (proxy *photoProxy) ServeHTTP(writer http.ResponseWriter, request *http.Req
 		writeError(writer, http.StatusNotFound, "No such photo")
 		return
 	}
-	file, err := proxy.get(request.Context(), photo)
+	var file *photoFile
+	var err error
+	if photo.LocalContentID != "" {
+		file, err = proxy.fetch(request.Context(), photo)
+	} else {
+		file, err = proxy.get(request.Context(), photo)
+	}
 	if err != nil {
 		if request.Context().Err() == nil {
 			log.Printf("photo %s: %v", photo.Page, err)
@@ -86,6 +93,9 @@ func (proxy *photoProxy) ServeHTTP(writer http.ResponseWriter, request *http.Req
 	header.Set("Content-Length", strconv.Itoa(len(file.body)))
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Link", "<"+photo.Page+`>; rel="license"`)
+	if photo.LocalContentID != "" {
+		header.Set("Link", "<"+photo.Page+`>; rel="describedby"`)
+	}
 	if photo.DisplayOnly() && photo.LicenseURL != "" {
 		header.Set("Link", "<"+photo.LicenseURL+`>; rel="license", <`+photo.Page+`>; rel="describedby"`)
 	}
@@ -170,6 +180,23 @@ func (proxy *photoProxy) fetch(ctx context.Context, photo *houses.Photo) (*photo
 }
 
 func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*photoFile, time.Duration, error) {
+	// Trusted local content is read only via the explicit published-photo resolver;
+	// never interpret it or an empty Source as an external URL.
+	if photo.LocalContentID != "" {
+		if proxy.local == nil || !photo.DisplayOnly() || photo.Source != "" {
+			return nil, 0, errors.New("local photo unavailable")
+		}
+		b, e := proxy.local(photo.ID, photo.LocalContentID)
+		if e != nil || len(b) == 0 || len(b) > photoMaxBytes || http.DetectContentType(b) != "image/jpeg" {
+			return nil, 0, errors.New("local photo unavailable")
+		}
+		sum := sha256.Sum256(b)
+		if hex.EncodeToString(sum[:]) != photo.SourceSHA256 {
+			return nil, 0, errors.New("local photo integrity mismatch")
+		}
+		return &photoFile{photoCacheKey(photo), "image/jpeg", b}, 0, nil
+	}
+
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, photo.Source, nil)
 	if err != nil {
 		return nil, 0, err
