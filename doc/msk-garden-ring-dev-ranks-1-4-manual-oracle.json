@@ -1,0 +1,108 @@
+{
+  "cohort_commit": "8a1db7b8d4976b90ff45a0a99725b589cd1cac1a",
+  "sample_ids_sha256": "0bcf7b95a9e1921fc02e369f919b22ee99cc6aee5f693d19ca393922e2c15602",
+  "scope": "Manual bounded independent oracle of four development examples after prior algorithm returned no useful facts, not app success or population accuracy; original sample and baseline untouched.",
+  "result": {
+    "buildings": 4,
+    "with_independently_supported_new_field": 4,
+    "conservative_new_fields": 7,
+    "paid_calls": 0
+  },
+  "rights": "Only atomic facts and references; public sources do not confer a blanket license to copy text/images or mass import. No images acquired and no production facts modified.",
+  "rows": [
+    {
+      "rank": 1,
+      "id": "msk-osm-way-218601510",
+      "exact_address": "Старый Толмачёвский переулок, 5",
+      "identity": "OSM exact current geometry verified; source owner separates 2009 new office building from historical 1932 wing; frozen field 2009, OSM commercial/8 floors, current separate 8-story office marketing.",
+      "new_fields": [
+        {
+          "field": "purpose",
+          "value": "Офисное здание",
+          "precision": "source_reported_office_building_use",
+          "sources": [
+            "https://www.o1properties.ru/wp-content/uploads/2021/06/30072015-zarechye-acquisition.pdf#page=1",
+            "https://fortexgroup.ru/bc/zareche/"
+          ]
+        }
+      ],
+      "reject": "Do not copy Kleinewelt reconstruction architect from 1932 wing; whole complex title not enough to choose individual building. Historical/current purpose duplicate not counted separately."
+    },
+    {
+      "rank": 2,
+      "id": "msk-osm-way-31251336",
+      "exact_address": "Дегтярный переулок, 6 с1",
+      "identity": "Exact number including structure 1 explicitly identified in municipal heritage assessment, corresponding frozen building. No nearest address or adjacent house.",
+      "new_fields": [
+        {
+          "field": "architect",
+          "value": "О. Г. Пиотрович",
+          "precision": "source_reported_original_building_architect",
+          "sources": [
+            "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf#page=10"
+          ]
+        },
+        {
+          "field": "original_purpose",
+          "value": "Доходный жилой дом",
+          "precision": "source_reported_original_building_use",
+          "sources": [
+            "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf#page=10"
+          ]
+        }
+      ],
+      "reject": "Official historical source reports 1910 vs frozen 1911; not new field, retain existing and document conflict rather than overwrite. Government occupant address alone does not prove whole building's current use. Next-door style and architect (8s3) excluded."
+    },
+    {
+      "rank": 3,
+      "id": "msk-osm-way-28226980",
+      "exact_address": "улица Покровка, 47",
+      "identity": "Current operator identifies standalone building at Pokrovka 47, not office building 47A; frozen exact geometry and direct Wikidata point inside; municipal historical publication links former cinema at this end of Pokrovka to same building.",
+      "new_fields": [
+        {
+          "field": "purpose",
+          "value": "Деловое и конференционное пространство",
+          "precision": "source_reported_current_building_use",
+          "sources": [
+            "https://event.cdp.moscow/",
+            "https://cdp.moscow/space"
+          ]
+        },
+        {
+          "field": "original_purpose",
+          "value": "Кинотеатр «Новороссийск»",
+          "precision": "source_reported_original_building_use",
+          "sources": [
+            "https://www.mos.ru/upload/documents/files/2224/4%2815%29_web.pdf#page=80"
+          ]
+        }
+      ],
+      "reject": "Do not misattribute 2017 redevelopment or contractor to original 1977 construction; architecture not verified in this pass."
+    },
+    {
+      "rank": 4,
+      "id": "msk-osm-way-39690142",
+      "exact_address": "Казанский переулок, 8",
+      "identity": "Exact government capital repair record, district Yakimanka; current exact OSM source tags apartments/start_date 1960, same numbered address, no separate structure suffix.",
+      "new_fields": [
+        {
+          "field": "years",
+          "value": "1960",
+          "precision": "source_building_commission_year",
+          "sources": [
+            "https://www.mos.ru/upload/documents/files/4113/13_KP_2021-2023_1.pdf#page=143"
+          ]
+        },
+        {
+          "field": "purpose",
+          "value": "Многоквартирный жилой дом",
+          "precision": "source_reported_residential_building_type",
+          "sources": [
+            "https://www.mos.ru/upload/documents/files/4113/13_KP_2021-2023_1.pdf#page=143"
+          ]
+        }
+      ],
+      "reject": "Column 5 is commissioning year, not necessarily exact construction year. Preserve precision. No inferred architectural style from age or housing material."
+    }
+  ]
+}
