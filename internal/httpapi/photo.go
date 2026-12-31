@@ -3,6 +3,8 @@ package httpapi
 import (
 	"container/list"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -99,7 +101,7 @@ func (proxy *photoProxy) ServeHTTP(writer http.ResponseWriter, request *http.Req
 // get returns the photo from memory or loads it, once for all who wait for it.
 func photoCacheKey(p *houses.Photo) string {
 	if houses.MapHouseID(p.ID) {
-		return p.ID + "|" + p.Source
+		return p.ID + "|" + p.Source + "|" + p.SourceSHA256
 	}
 	return p.ID
 }
@@ -173,6 +175,10 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 		return nil, 0, err
 	}
 	request.Header.Set("User-Agent", photoUserAgent)
+	if photo.SourceSHA256 != "" {
+		request.Header.Set("User-Agent", "Steria/1.0 (building architecture research; https://github.com/steria-team/steria)")
+		request.Header.Set("Accept", "image/jpeg")
+	}
 	client := proxy.client
 	if houses.MapHouseID(photo.ID) {
 		copy := *client
@@ -203,6 +209,12 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 	}
 	if len(body) > photoMaxBytes {
 		return nil, 0, errors.New("photo is too large")
+	}
+	if photo.SourceSHA256 != "" {
+		digest := sha256.Sum256(body)
+		if hex.EncodeToString(digest[:]) != photo.SourceSHA256 {
+			return nil, 0, errors.New("reviewed photo content changed")
+		}
 	}
 	return &photoFile{photoCacheKey(photo), contentType, body}, 0, nil
 }

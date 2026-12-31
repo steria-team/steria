@@ -91,9 +91,13 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 	// Pin the exact immutable source pack for the independently reviewed
 	// landmark photo crosswalk. Other existing photo cache fingerprints
 	// must not change merely because this new route exists.
-	if d.ID == "msk-osm-relation-3062892" || d.ID == "bangkok-osm-way-231293478" || d.City == NYCCityID {
+	_, datedPin := FindMskDatedPhotoPin(d.ID)
+	if datedPin || d.ID == "msk-osm-relation-3062892" || d.ID == "bangkok-osm-way-231293478" || d.City == NYCCityID {
 		if pack := m.metro[d.City]; pack != nil {
 			req.PhotoSourceURL, req.PhotoSnapshot = f.Properties.SourceURL, pack.manifest.Snapshot
+			if datedPin {
+				req.PhotoFootprintsSHA256 = pack.manifest.FootprintsSHA256
+			}
 		}
 	}
 	if d.City == "msk" {
@@ -143,6 +147,9 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	yandexAvailable := false
 	d.YandexPhotoSearchAvailable = &yandexAvailable
 	if m.research == nil || !m.research.photoBackfill {
+		if imported, ok := m.attachMskDatedPhoto(d, h, time.Now().UTC()); ok {
+			return imported
+		}
 		return d
 	}
 	r := m.research
@@ -162,15 +169,18 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	}
 	if reason == "" && rec.Photo != nil && validLicensedPhoto(rec.Photo) && photoNear(d.Lat, d.Lon, rec.Photo) {
 		p := rec.Photo
-		h.Photo = &houses.Photo{ID: h.ID(), Source: p.Source, URL: houses.PhotoPath + h.ID(), Page: p.Page, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL, CheckedAt: p.CheckedAt, CoordinateKind: p.CoordinateKind, IdentityBasis: p.IdentityBasis, SubjectID: p.SubjectID, SourceSHA1: p.SourceSHA1, Usage: p.Usage, GenerationEligible: photoGenerationEligible(p)}
+		h.Photo = housePhotoFromLicensed(h, p)
 		d.PhotoStatus = "ready"
-		d.Sources = append(d.Sources, Source{URL: p.Page, Title: "Wikimedia Commons · " + p.License})
+		d.Sources = append(d.Sources, Source{URL: p.Page, Title: photoCaptureTitle(p)})
 		h.ResearchSources = d.Sources
 		d.House = h
 		return d
 	}
 	if h.Photo != nil {
 		return d
+	}
+	if imported, ok := m.attachMskDatedPhoto(d, h, r.now().UTC()); ok {
+		return imported
 	}
 	if rec.Status == "researching" {
 		d.PhotoStatus = "searching"
@@ -193,7 +203,8 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	if d.PhotoStatus == "searching" {
 		return d
 	}
-	if d.City != NYCCityID && !attempted && d.PhotoStatus == "not_tried" && autoPhotoEnabled() {
+	_, dated := FindMskDatedPhotoPin(d.ID)
+	if !dated && d.City != NYCCityID && !attempted && d.PhotoStatus == "not_tried" && autoPhotoEnabled() {
 		autoAvailable = true
 	}
 	delay := photoRetryDelay(rec)
@@ -523,7 +534,12 @@ func reviewedPhotoCurrent(req ResearchRequest, p *LicensedPhoto, now time.Time) 
 	}
 	if p.Usage == houses.PhotoDisplayOnly {
 		checked, e := time.Parse(time.RFC3339, p.CheckedAt)
-		return e == nil && !checked.After(now.Add(time.Minute)) && now.Sub(checked) <= 30*24*time.Hour
+		fresh := e == nil && !checked.After(now.Add(time.Minute)) && now.Sub(checked) <= 30*24*time.Hour
+		if p.CaptureDate != "" || p.IdentityBasis == "reviewed_exact_subject" {
+			pin, ok := FindMskDatedPhotoPin(req.ID)
+			return fresh && ok && pin.Matches(req) && pin.MatchesPhoto(p)
+		}
+		return fresh
 	}
 	if p.IdentityBasis != "reviewed_exact_subject" {
 		return true

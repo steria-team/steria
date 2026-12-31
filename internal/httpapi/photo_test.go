@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -72,5 +74,30 @@ func TestPhoto(test *testing.T) {
 	get("page", 502)
 	if response := get("gone", 502); response.Header().Get("Cache-Control") != "no-store" {
 		test.Error("a failure must not be cached")
+	}
+}
+
+func TestReviewedDatedPhotoProxyContentPin(t *testing.T) {
+	var calls atomic.Int32
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Write([]byte("reviewed original"))
+	}))
+	defer source.Close()
+	digest := sha256.Sum256([]byte("reviewed original"))
+	current := hex.EncodeToString(digest[:])
+	photo := &houses.Photo{ID: "msk-0123456789abcdef", Source: source.URL, SourceSHA256: current, Usage: houses.PhotoDisplayOnly}
+	proxy := newPhotoProxy(func(id string) (*houses.Photo, bool) { return photo, true })
+	mux := http.NewServeMux()
+	mux.Handle("GET /v1/photo/{id}", proxy)
+	if r := request(mux, "GET", "/v1/photo/"+photo.ID, ""); r.Code != 200 || r.Body.String() != "reviewed original" {
+		t.Fatal(r.Code, r.Body)
+	}
+	changed := *photo
+	changed.SourceSHA256 = strings.Repeat("0", 64)
+	photo = &changed
+	if r := request(mux, "GET", "/v1/photo/"+photo.ID, ""); r.Code != 502 || r.Header().Get("Cache-Control") != "no-store" || calls.Load() != 2 {
+		t.Fatal(r.Code, r.Body, calls.Load())
 	}
 }

@@ -41,6 +41,9 @@ type commonsPage struct {
 	Categories  []commonsCategory
 	Coordinates []commonsCoord
 	ImageInfo   []commonsImage
+	Revisions   []struct {
+		RevID int `json:"revid"`
+	}
 }
 
 func findCommonsPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client) (*citymap.LicensedPhoto, error) {
@@ -418,6 +421,9 @@ func findCommonsPhotoManaged(ctx context.Context, req citymap.ResearchRequest, c
 type yandexPhotoDiscover func(context.Context, string) ([]WebPhoto, error)
 
 func findCommonsBuildingPhoto(ctx context.Context, req citymap.ResearchRequest, client *http.Client, discover ...yandexPhotoDiscover) (*citymap.LicensedPhoto, error) {
+	if photo, handled, err := findMskDatedPhoto(ctx, req, client); handled {
+		return photo, err
+	}
 	if photo, handled, err := findCuratedBuildingPhoto(ctx, req, client); handled {
 		return photo, err
 	}

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.0
+  version: 0.25.1
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -4627,6 +4627,13 @@ components:
         Рядом с фото нужно указать автора и лицензию.
       required: [url, page, author, license]
       properties:
+        capture_date:
+          type: string
+          format: date
+          description: Известная дата проверенного кадра; не дата проверки текущего состояния здания.
+        current_appearance_verified:
+          type: boolean
+          description: Для импортированного датированного фото false — актуальный внешний вид не подтверждён.
         url:
           type: string
           description: Адрес фото на этом сервере
