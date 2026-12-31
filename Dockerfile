@@ -50,6 +50,11 @@ ENV MAP_MANAGED_RETRIEVAL_SOURCE_HOSTS=en.wikipedia.org,th.wikipedia.org
 ENV MAP_MOSCOW_RESEARCH_ENABLED=true
 ENV MAP_MOSCOW_RESEARCH_PILOT_LIMIT=10
 ENV MAP_YANDEX_PHOTO_DISCOVERY_ENABLED=true
+# Owner-approved first Garden Ring discovery tranche; no automatic dispatch.
+# Standalone remains off; explicit false deployment override disables it.
+ENV MAP_MSK_PHOTO_EXPERIMENT_ENABLED=true
+ENV MAP_MSK_PHOTO_EXPERIMENT_IDS=msk-osm-way-31251336,msk-osm-way-39690142,msk-osm-way-503287431,msk-osm-relation-15540951,msk-osm-way-31793990
+ENV MAP_MSK_PHOTO_EXPERIMENT_MAX_VARIANT=1
 # Explicitly approved fixed night cohort; server refuses after UTC21:10 30 Dec.
 ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
 # Canary start intentionally disabled; the owner can read historical status.

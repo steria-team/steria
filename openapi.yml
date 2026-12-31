@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.24.2
+  version: 0.24.3
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -1556,6 +1556,44 @@ paths:
         '403': {description: Требуется сессия владельца}
         '503': {description: Журнал недоступен; платные вызовы заблокированы}
 
+  /v1/admin/msk-photo-experiment:
+    get:
+      summary: Закрытый эксперимент поиска источников фото (только владелец)
+      description: Без платных запросов. Кандидаты ещё не проверены; не использовать для показа фотографий или генерации.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Доступность, разрешённые ID, резерв и попытки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MskPhotoExperimentStatus'
+        '403': {description: Требуется сессия владельца}
+        '503': {description: Журнал недоступен}
+  /v1/admin/msk-photo-experiment/{id}/{variant}:
+    post:
+      summary: Один явный поиск по одному из пяти фиксированных ID
+      description: Тело и параметры запроса запрещены. Повтор, неизвестный результат и превышение пожизненного лимита блокируются.
+      parameters:
+        - {name: Authorization, in: header, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-search]}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: variant, in: path, required: true, schema: {type: integer, enum: [1]}}
+      responses:
+        '200':
+          description: Результат зарезервированной попытки; кандидаты не проверены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MskPhotoExperimentStatus'
+        '400': {description: Неверные параметры}
+        '403': {description: Требуется владелец и фиксированный ID}
+        '409': {description: Дубликат, неизвестный исход или исчерпан лимит}
+        '428': {description: Требуется явное действие}
+        '429': {description: Новые платные запросы приостановлены}
+        '503': {description: Эксперимент выключен или журнал недоступен}
+
   /v1/illustrations/stats:
     get:
       summary: Узнать, сколько зданий нарисовано
@@ -1804,6 +1842,38 @@ paths:
 
 components:
   schemas:
+    MskPhotoExperimentStatus:
+      type: object
+      required: [version, enabled, reserved_milli_rub, max_milli_rub, attempts]
+      properties:
+        version: {type: integer, enum: [1]}
+        enabled: {type: boolean}
+        allowed_ids:
+          type: array
+          maxItems: 5
+          items: {type: string}
+        max_variant: {type: integer, enum: [1]}
+        reserved_milli_rub: {type: integer, minimum: 0, maximum: 5000}
+        max_milli_rub: {type: integer, enum: [5000]}
+        attempts:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [id, variant, at, state]
+            properties:
+              id: {type: string}
+              variant: {type: integer, enum: [1]}
+              at: {type: string, format: date-time}
+              state: {type: string, enum: [reserved, complete_unverified, unknown]}
+              unverified_candidates:
+                type: array
+                maxItems: 20
+                items:
+                  type: object
+                  properties:
+                    commons_title: {type: string}
+                    source_page: {type: string}
     AIExpenseSummary:
       type: object
       required: [day, currency, coverage_started_at, historical_complete, call_count, reserved_milli_rub, estimated_milli_rub, actual_milli_rub, unknown_exposure_milli_rub, unpriced_call_count, by_operation, calls, next_offset]
