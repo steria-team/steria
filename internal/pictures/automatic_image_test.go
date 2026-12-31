@@ -15,8 +15,8 @@ type autoImageGuardFake struct {
 	finished chan string
 }
 
-func (g *autoImageGuardFake) Reserve(city, id, kind string, cost int) error {
-	if city == "" || id == "" || kind != "image" || cost != 3000 || g.reserved.Add(1) != 1 {
+func (g *autoImageGuardFake) ReserveIntent(city, id, kind string, cost int, intent uint64) error {
+	if intent == 0 || city == "" || id == "" || kind != "image" || cost != 3000 || g.reserved.Add(1) != 1 {
 		return errors.New("blocked")
 	}
 	return nil
@@ -51,18 +51,18 @@ func TestAutomaticApproximateAllCitiesOnePaint(t *testing.T) {
 				t.Fatal(p)
 			}
 			h.AutoApproximateEligible = false
-			if p, _ := s.StartAutomaticApproximate(h, "owner"); p.Status != Unknown || g.reserved.Load() != 0 {
+			if p, _ := s.StartAutomaticApproximate(h, "owner", 1); p.Status != Unknown || g.reserved.Load() != 0 {
 				t.Fatal(p)
 			}
 			h.AutoApproximateEligible = true
-			if p, e := s.StartAutomaticApproximate(h, "owner"); p.Status != Drawing || e != nil {
+			if p, e := s.StartAutomaticApproximate(h, "owner", 1); p.Status != Drawing || e != nil {
 				t.Fatal(p, e)
 			}
 			prompt := <-studio.prompt
 			if strings.Contains(prompt, h.Address) || !strings.Contains(prompt, "не фото") || !strings.Contains(prompt, "фасада") {
 				t.Fatal(prompt)
 			}
-			if p, _ := s.StartAutomaticApproximate(h, "owner"); p.Status != Drawing {
+			if p, _ := s.StartAutomaticApproximate(h, "owner", 1); p.Status != Drawing {
 				t.Fatal(p)
 			}
 			close(studio.gate)
@@ -82,7 +82,7 @@ func TestAutomaticApproximateAllCitiesOnePaint(t *testing.T) {
 			if e != nil || story == nil || !story.GeometryOnly || story.Photos != 0 || len(story.SourceFacts) != 0 {
 				t.Fatal(story, e)
 			}
-			if p, _ := s.StartAutomaticApproximate(h, "owner"); p.Status != Ready {
+			if p, _ := s.StartAutomaticApproximate(h, "owner", 1); p.Status != Ready {
 				t.Fatal(p)
 			}
 			h.ApproximateFingerprint = strings.Repeat("b", 64)
@@ -102,7 +102,7 @@ func TestAutomaticApproximateStoppedBeforeDispatch(t *testing.T) {
 	s.SetApproximateEnabled(true)
 	g := &autoImageGuardFake{finished: make(chan string, 1)}
 	s.SetAutoAIGuard(g)
-	if p, _ := s.StartAutomaticApproximate(h, "owner"); p.Status != Drawing {
+	if p, _ := s.StartAutomaticApproximate(h, "owner", 1); p.Status != Drawing {
 		t.Fatal(p)
 	}
 	waitApprox(t, s, h, Failed)

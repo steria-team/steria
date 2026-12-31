@@ -587,14 +587,14 @@ func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 			f, hasFree := u.db.Free[t.key]
 			u.mu.Unlock()
 			if !hasPaid && (!hasFree || f.Status == "running") {
-				return m.unifiedEntry(city, id, user, owner, legacy, purpose, nil, true)
+				return m.unifiedEntry(city, id, user, owner, legacy, purpose, nil, true, 0)
 			}
 
 		}
 	}
-	return m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil)
+	return m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil, 0)
 }
-func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, automatic bool, after entryAfter) (UnifiedDetail, int, error) {
+func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, automatic bool, after entryAfter, intent uint64) (UnifiedDetail, int, error) {
 	t, ok := m.unifiedTarget(city, id, legacy, purpose)
 	if !ok {
 		return UnifiedDetail{}, 404, nil
@@ -651,7 +651,7 @@ func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 		return d, 503, err
 	}
 	if automatic {
-		if e := u.autoGuard.Reserve(city, t.id, "facts", aiauto.JobMilliRub); e != nil {
+		if e := u.autoGuard.ReserveIntent(city, t.id, "facts", aiauto.JobMilliRub, intent); e != nil {
 			<-u.slots
 			d.EntryReason = "automatic_budget_unavailable"
 			return d, 409, nil

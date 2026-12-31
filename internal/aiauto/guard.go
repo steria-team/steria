@@ -3,6 +3,8 @@
 package aiauto
 
 import (
+	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
@@ -57,14 +59,16 @@ type State struct {
 	ImageCount              int    `json:"image_count"`
 }
 type Guard struct {
-	mu         sync.Mutex
-	path       string
-	lock       *os.File
-	db         journal
-	configured bool
-	initial    bool
-	broken     bool
-	now        func() time.Time
+	mu          sync.Mutex
+	path        string
+	lock        *os.File
+	db          journal
+	configured  bool
+	initial     bool
+	broken      bool
+	now         func() time.Time
+	intentEpoch uint64
+	activeEpoch map[string]uint64
 }
 
 func Open(dir string, configured bool, initial ...bool) (*Guard, error) {
@@ -74,7 +78,15 @@ func Open(dir string, configured bool, initial ...bool) (*Guard, error) {
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return nil, e
 	}
-	return &Guard{path: filepath.Join(dir, "card-auto-budget-v1.json"), configured: configured, initial: configured && len(initial) > 0 && initial[0], now: time.Now}, nil
+	var raw [8]byte
+	if _, e := rand.Read(raw[:]); e != nil {
+		return nil, e
+	}
+	epoch := binary.LittleEndian.Uint64(raw[:])
+	if epoch == 0 {
+		return nil, ErrUnavailable
+	}
+	return &Guard{path: filepath.Join(dir, "card-auto-budget-v1.json"), configured: configured, initial: configured && len(initial) > 0 && initial[0], now: time.Now, intentEpoch: epoch, activeEpoch: map[string]uint64{}}, nil
 }
 func key(city, id, kind string) string { return city + "/" + id + "/" + kind }
 func valid(city, id, kind string, cost int) bool {
@@ -262,6 +274,12 @@ func (g *Guard) Configure(enabled, acknowledge bool) (State, error) {
 		g.db.Reason = ""
 	}
 	g.db.Enabled = enabled
+	// Every explicit settings action invalidates unfinished entry continuations.
+	g.intentEpoch++
+	if g.intentEpoch == 0 {
+		g.broken = true
+		return State{}, ErrUnavailable
+	}
 	if e := g.save(); e != nil {
 		g.broken = true
 		return State{}, ErrUnavailable
@@ -309,6 +327,31 @@ func (g *Guard) AttemptStatus(city, id, kind string) string {
 	}
 	return "not_tried"
 }
+
+// Intent captures only a currently enabled genuine owner-entry continuation.
+// Process restart invalidates outstanding work; no callback is replayed.
+func (g *Guard) Intent() uint64 {
+	if g == nil {
+		return 0
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.ready() != nil || !g.state().Enabled {
+		return 0
+	}
+	return g.intentEpoch
+}
+func (g *Guard) IntentValid(epoch uint64) bool {
+	if g == nil || epoch == 0 {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.ready() == nil && g.state().Enabled && epoch == g.intentEpoch
+}
+
+// Reserve is a direct internal reservation helper; entry workflows must use
+// ReserveIntent to bind the original owner-open authorization atomically.
 func (g *Guard) Reserve(city, id, kind string, cost int) error {
 	if g == nil {
 		return ErrUnavailable
@@ -318,10 +361,26 @@ func (g *Guard) Reserve(city, id, kind string, cost int) error {
 	if e := g.ready(); e != nil {
 		return e
 	}
-	if !g.available(city, id, kind, cost) {
+	return g.reserveIntent(city, id, kind, cost, g.intentEpoch)
+}
+func (g *Guard) ReserveIntent(city, id, kind string, cost int, epoch uint64) error {
+	if g == nil {
+		return ErrUnavailable
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if e := g.ready(); e != nil {
+		return e
+	}
+	return g.reserveIntent(city, id, kind, cost, epoch)
+}
+func (g *Guard) reserveIntent(city, id, kind string, cost int, epoch uint64) error {
+	if epoch == 0 || epoch != g.intentEpoch || !g.available(city, id, kind, cost) {
 		return ErrDenied
 	}
-	g.db.Attempts[key(city, id, kind)] = Attempt{City: city, BuildingID: id, Kind: kind, Day: g.day(), ReservedMilliRub: cost, Status: "reserved", At: g.now().UTC()}
+	k := key(city, id, kind)
+	g.db.Attempts[k] = Attempt{City: city, BuildingID: id, Kind: kind, Day: g.day(), ReservedMilliRub: cost, Status: "reserved", At: g.now().UTC()}
+	g.activeEpoch[k] = epoch
 	if e := g.save(); e != nil {
 		g.broken = true
 		return ErrUnavailable
@@ -355,7 +414,13 @@ func (g *Guard) Finish(city, id, kind, status string) error {
 	a.Status = status
 	a.FinishedAt = &t
 	g.db.Attempts[k] = a
+	delete(g.activeEpoch, k)
 	if status != "completed" {
+		g.intentEpoch++
+		if g.intentEpoch == 0 {
+			g.broken = true
+			return ErrUnavailable
+		}
 		g.db.Halted = true
 		g.db.Reason = status
 	}
@@ -378,7 +443,7 @@ func (g *Guard) CanDispatch(city, id, kind string) bool {
 		return false
 	}
 	a, ok := g.db.Attempts[key(city, id, kind)]
-	return ok && a.Status == "reserved" && a.Day == g.day()
+	return ok && a.Status == "reserved" && a.Day == g.day() && g.activeEpoch[key(city, id, kind)] == g.intentEpoch
 }
 func (g *Guard) Close() {
 	if g == nil {

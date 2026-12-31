@@ -185,10 +185,18 @@ func (u *UnifiedResearch) decorateEntry(t unifiedTarget, user string, owner bool
 
 type entryAfter func()
 
-func (m *Map) UnifiedEntry(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, after entryAfter) (UnifiedDetail, int, error) {
-	return m.unifiedEntry(city, id, user, owner, legacy, purpose, after, false)
+func (m *Map) UnifiedEntry(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, after entryAfter, captured ...uint64) (UnifiedDetail, int, error) {
+	var intent uint64
+	if owner && user != "" {
+		if len(captured) > 0 {
+			intent = captured[0]
+		} else {
+			intent = m.AutoAIGuard().Intent()
+		}
+	}
+	return m.unifiedEntry(city, id, user, owner, legacy, purpose, after, false, intent)
 }
-func (m *Map) unifiedEntry(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, after entryAfter, manual bool) (UnifiedDetail, int, error) {
+func (m *Map) unifiedEntry(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, after entryAfter, manual bool, intent uint64) (UnifiedDetail, int, error) {
 	t, ok := m.unifiedTarget(city, id, legacy, purpose)
 	if !ok {
 		return UnifiedDetail{}, 404, nil
@@ -200,6 +208,20 @@ func (m *Map) unifiedEntry(city, id, user string, owner bool, legacy *houses.Ind
 	}
 	u.mu.Lock()
 	d := u.viewLocked(t, user, owner)
+	// Free entry remains available while paused, but no later setting toggle
+	// can convert that earlier free-only action into paid authorization.
+	allowAuto := !manual && owner && user != "" && u.autoGuard.IntentValid(intent)
+	if !allowAuto {
+		after = nil
+		intent = 0
+	} else if after != nil {
+		next := after
+		after = func() {
+			if u.autoGuard.IntentValid(intent) {
+				next()
+			}
+		}
+	}
 	// Only the genuine owner entry callback may progress to image work, and
 	// only after the fact attempt is definitively terminal/cache complete.
 	if j, exists := u.db.Jobs[t.key]; exists {
@@ -235,10 +257,10 @@ func (m *Map) unifiedEntry(city, id, user string, owner bool, legacy *houses.Ind
 		}
 		if f.Status == "not_found" || f.Status == "unsupported" {
 			if manual {
-				return m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil)
+				return m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil, 0)
 			}
-			if owner && user != "" && d.EntryAvailable {
-				started, code, e := m.unifiedStart(city, id, user, owner, legacy, purpose, true, after)
+			if allowAuto && d.EntryAvailable {
+				started, code, e := m.unifiedStart(city, id, user, owner, legacy, purpose, true, after, intent)
 				if code == 202 {
 					return started, code, e
 				}
@@ -287,11 +309,11 @@ func (m *Map) unifiedEntry(city, id, user string, owner bool, legacy *houses.Ind
 		}
 		if status == "not_found" || status == "unsupported" {
 			if manual {
-				_, _, _ = m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil)
+				_, _, _ = m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil, 0)
 				return
 			}
-			if owner && user != "" {
-				_, code, e := m.unifiedStart(city, id, user, owner, legacy, purpose, true, after)
+			if allowAuto && u.autoGuard.IntentValid(intent) {
+				_, code, e := m.unifiedStart(city, id, user, owner, legacy, purpose, true, after, intent)
 				if code == 202 || e != nil {
 					return
 				}

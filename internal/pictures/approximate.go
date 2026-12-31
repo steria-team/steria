@@ -140,7 +140,7 @@ func sourceApproximatePlan(h houses.House) (*record, string) {
 // Shared admission contract. This narrow interface avoids coupling the
 // picture worker to storage; the same persistent guard is injected by main.
 type AutoAIGuard interface {
-	Reserve(city, id, kind string, cost int) error
+	ReserveIntent(city, id, kind string, cost int, intent uint64) error
 	CanDispatch(city, id, kind string) bool
 	Finish(city, id, kind, status string) error
 }
@@ -288,12 +288,12 @@ func (s *Service) LookApproximate(h houses.House) (Picture, error) {
 
 // StartApproximate is never invoked by a classic/beta pair or a card GET.
 func (s *Service) StartApproximate(h houses.House, user string, owner bool) (Picture, error) {
-	return s.startApproximate(h, user, owner, false, false)
+	return s.startApproximate(h, user, owner, false, false, 0)
 }
 
 // StartApproximateNight is distinct from the long-lived ordinary feature.
 func (s *Service) StartApproximateNight(h houses.House, user string, owner bool) (Picture, error) {
-	return s.startApproximate(h, user, owner, true, false)
+	return s.startApproximate(h, user, owner, true, false, 0)
 }
 
 // Only an already authorized server-side card entry can call this. No
@@ -343,13 +343,13 @@ func (s *Service) AutomaticApproximateStatus(h houses.House) string {
 	}
 	return "not_tried"
 }
-func (s *Service) StartAutomaticApproximate(h houses.House, user string) (Picture, error) {
+func (s *Service) StartAutomaticApproximate(h houses.House, user string, intent uint64) (Picture, error) {
 	if !h.AutoApproximateEligible || h.Photo != nil || !validApproximateProof(h.ApproximateGeometry, h.ApproximateFingerprint) || s.autoAIGuard == nil {
 		return Picture{Status: Unknown}, nil
 	}
-	return s.startApproximate(h, user, true, false, true)
+	return s.startApproximate(h, user, true, false, true, intent)
 }
-func (s *Service) startApproximate(h houses.House, user string, owner, night, automatic bool) (Picture, error) {
+func (s *Service) startApproximate(h houses.House, user string, owner, night, automatic bool, intent uint64) (Picture, error) {
 
 	if !s.ApproximateEnabled() || user == "" {
 		return Picture{Status: Unknown}, nil
@@ -423,7 +423,7 @@ func (s *Service) startApproximate(h houses.House, user string, owner, night, au
 		known.NightDeadline = s.approximateDeadline.UTC()
 	}
 	if automatic {
-		if s.autoAIGuard == nil || s.autoAIGuard.Reserve(known.ApproximateCity, known.ApproximateFeature, "image", automaticImageReserve) != nil {
+		if s.autoAIGuard == nil || s.autoAIGuard.ReserveIntent(known.ApproximateCity, known.ApproximateFeature, "image", automaticImageReserve, intent) != nil {
 			return Picture{Status: Limited}, nil
 		}
 		known.AutoReserved = true
