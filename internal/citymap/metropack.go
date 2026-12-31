@@ -34,13 +34,15 @@ var metroCities = map[string]City{
 func MetroCity(city string) bool { _, ok := metroCities[city]; return ok }
 
 const (
-	diskEntryBytes = 168
-	diskTileBytes  = 20
-	diskAliasBytes = 16
-	diskShardLimit = 16 << 20
-	diskMaxFeature = 512 << 10
-	diskMaxCount   = 1000000
-	diskMaxFiles   = 256
+	diskEntryBytes   = 168
+	diskTileBytes    = 20
+	diskAliasBytes   = 16
+	diskShardLimit   = 16 << 20
+	diskMaxFeature   = 512 << 10
+	diskDecodeRetain = 64 << 10
+	diskDecodeSlots  = 2
+	diskMaxCount     = 1000000
+	diskMaxFiles     = 256
 )
 
 type packFile struct {
@@ -94,6 +96,7 @@ type diskCity struct {
 	dataSizes                                         []int64
 	slots                                             chan struct{}
 	gzipReaders                                       sync.Pool
+	decodeBuffers                                     chan *bytes.Buffer
 	architects                                        map[string][]string
 	photoCandidates                                   map[string]mskPhotoCandidate
 }
@@ -148,7 +151,7 @@ func openDiskCity(dir, city string) (*diskCity, error) {
 	if _, e := time.Parse(time.RFC3339, manifest.Snapshot); e != nil {
 		return nil, e
 	}
-	d := &diskCity{manifest: manifest}
+	d := &diskCity{manifest: manifest, decodeBuffers: make(chan *bytes.Buffer, diskDecodeSlots)}
 	open := func(name string) (*os.File, error) {
 		expected, ok := manifest.Files[name]
 		if !ok || expected.Size < 0 || expected.Size > 512<<20 {
@@ -228,6 +231,28 @@ func (d *diskCity) entry(i int) (diskEntry, bool) {
 	}
 	return a, true
 }
+
+// The pack remains immutable and each decode owns its scratch buffer until
+// json.Unmarshal completes. Fixed channel capacity prevents retained scratch
+// from scaling with request concurrency; large records are never retained.
+func (d *diskCity) takeDecodeBuffer() *bytes.Buffer {
+	select {
+	case b := <-d.decodeBuffers:
+		return b
+	default:
+		return &bytes.Buffer{}
+	}
+}
+func (d *diskCity) putDecodeBuffer(b *bytes.Buffer) {
+	if b.Cap() > diskDecodeRetain {
+		return
+	}
+	b.Reset()
+	select {
+	case d.decodeBuffers <- b:
+	default:
+	}
+}
 func (d *diskCity) feature(i int) (*Feature, bool) {
 	a, ok := d.entry(i)
 	if !ok {
@@ -250,14 +275,18 @@ func (d *diskCity) feature(i int) (*Feature, bool) {
 	if e != nil {
 		return nil, false
 	}
-	decoded, e := io.ReadAll(io.LimitReader(gz, diskMaxFeature+1))
+	decoded := d.takeDecodeBuffer()
+	defer d.putDecodeBuffer(decoded)
+	_, e = decoded.ReadFrom(io.LimitReader(gz, diskMaxFeature+1))
 	_ = gz.Close()
 	d.gzipReaders.Put(gz)
-	if e != nil || len(decoded) > diskMaxFeature {
+	if e != nil || decoded.Len() > diskMaxFeature {
 		return nil, false
 	}
 	var f Feature
-	if json.Unmarshal(decoded, &f) != nil || f.ID != a.id || !strings.HasPrefix(f.ID, d.manifest.City+"-") {
+	// encoding/json copies strings and RawMessage bytes into the result;
+	// nothing returned aliases the scratch buffer.
+	if json.Unmarshal(decoded.Bytes(), &f) != nil || f.ID != a.id || !strings.HasPrefix(f.ID, d.manifest.City+"-") {
 		return nil, false
 	}
 	f.box = a.box
