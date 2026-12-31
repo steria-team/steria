@@ -223,6 +223,9 @@ func (c *CommonsCircuit) finishLocked(f PhotoFailure, confirmed bool) PhotoFailu
 	case "commons_maxlag", "commons_rate_limited", "commons_unavailable", "commons_api_error", "commons_invalid_response", "commons_auth", "commons_redirect_denied", "photo_network", "photo_timeout":
 		transient = true
 	}
+	if f.SearchOnly() {
+		transient = false
+	}
 	if !f.RetryAt.IsZero() && f.RetryAt.After(c.now().UTC()) {
 		transient = true
 	}

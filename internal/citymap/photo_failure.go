@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"net"
+	"regexp"
 	"time"
 )
 
@@ -39,7 +40,9 @@ func sanitizePhotoFailure(f PhotoFailure) PhotoFailure {
 	switch f.APICode {
 	case "", "maxlag", "ratelimited", "throttled", "readapidenied", "permissiondenied", "badtoken", "notloggedin", "readonly", "internal_api_error", "backend-failure", "badvalue", "missingparam", "invalidparammix", "invalidtitle", "unknown_action", "paramvalidator-badvalue", "other":
 	default:
-		f.APICode = "other"
+		if !CommonsSearchCode(f.APICode) {
+			f.APICode = "other"
+		}
 	}
 	switch f.Operation {
 	case "", "geosearch", "named_search", "exact_title", "depicts", "discovery":
@@ -59,6 +62,21 @@ func sanitizePhotoFailure(f PhotoFailure) PhotoFailure {
 		}
 	}
 	return f
+}
+
+// CommonsSearchCode reports whether a code of an API error belongs to the text
+// search of Commons or names an internal exception, e.g.
+// cirrussearch-too-busy-error. Those are too many to list, so the family and
+// the shape are checked; the text of the error is never kept.
+func CommonsSearchCode(code string) bool { return commonsSearchCode.MatchString(code) }
+
+var commonsSearchCode = regexp.MustCompile(`^(?:cirrussearch-[a-z-]{1,60}|search-[a-z-]{1,60}|internal_api_error_[A-Za-z]{1,60})$`)
+
+// SearchOnly tells that Commons answered, but could not search by text. Reading
+// files and searching by coordinates go on working, so it is no reason to
+// pause them. An error with a time to wait until is a request to stop.
+func (f PhotoFailure) SearchOnly() bool {
+	return f.Operation == "named_search" && f.Code == "commons_api_error" && f.RetryAt.IsZero()
 }
 func (f PhotoFailure) Error() string { return sanitizePhotoFailure(f).Code }
 func (f PhotoFailure) Unwrap() error {
