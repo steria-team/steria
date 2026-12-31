@@ -129,11 +129,12 @@ type LicensedPhoto struct {
 	Usage          string   `json:"usage,omitempty"`
 }
 type ResearchResult struct {
-	Claims         map[string][]Fact
-	Facts          map[string]Fact
-	Photo          *LicensedPhoto
-	PhotoAttempted bool
-	PhotoFailure   PhotoFailure
+	UnifiedDiagnostics *UnifiedDiagnostics
+	Claims             map[string][]Fact
+	Facts              map[string]Fact
+	Photo              *LicensedPhoto
+	PhotoAttempted     bool
+	PhotoFailure       PhotoFailure
 }
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 

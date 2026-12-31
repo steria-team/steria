@@ -70,7 +70,19 @@ func unifiedQueries(req citymap.ResearchRequest) []retrievalQuery {
 		}
 		return []retrievalQuery{{"en", q}, {"en", `"` + a + `" Manhattan New York building history`}}
 	}
-	return generalRetrievalQueries(req)
+	q := generalRetrievalQueries(req)
+	// Moscow has many ordinary address-based buildings; keep an exact
+	// numbered address query even when the map label is a tenant or generic.
+	// The third bounded query is used only if previous approved pages did
+	// not fill the missing fields and stays within the existing 3 RUB guard.
+	if req.City == "msk" && len(q) >= 2 {
+		if first, second, ok := researchRussianQueryAddress(req.Address); ok {
+			q[0].Text = first + " Москва"
+			q[1].Text = second + " Москва здание история"
+			q = append(q, retrievalQuery{"ru", first + " Москва год постройки архитектор"})
+		}
+	}
+	return q
 }
 func unifiedFieldRequested(req citymap.ResearchRequest, k string) bool {
 	for _, f := range req.UnifiedFields {
@@ -237,15 +249,21 @@ func unifiedBoundValue(req citymap.ResearchRequest, f proposedFact) (string, boo
 	}
 	return "", false
 }
-func unifiedPageWindows(req citymap.ResearchRequest, raw string) []string {
+func unifiedPageAllowed(raw string) bool {
 	low := strings.ToLower(raw)
 	if strings.Contains(low, "<meta") && (strings.Contains(low, "noai") || strings.Contains(low, "nosnippet") || strings.Contains(low, "noindex")) {
-		return nil
+		return false
 	}
 	for _, bad := range []string{`"isaccessibleforfree":false`, `"isaccessibleforfree": false`, "subscribe to continue reading", "sign in to continue reading", "подпишитесь, чтобы продолжить чтение"} {
 		if strings.Contains(low, bad) {
-			return nil
+			return false
 		}
+	}
+	return true
+}
+func unifiedPageWindows(req citymap.ResearchRequest, raw string) []string {
+	if !unifiedPageAllowed(raw) {
+		return nil
 	}
 	out := []string{}
 	// Never join separately marked HTML records. Inline markup alone is allowed.
@@ -311,6 +329,7 @@ func unifiedPrompt(req citymap.ResearchRequest, sources []generalEvidence) strin
 }
 func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
 	var out citymap.ResearchResult
+	out.Claims = map[string][]citymap.Fact{}
 	if req.Scope != "building" || len(req.UnifiedFields) == 0 {
 		return out, errInvalidPrompt
 	}
@@ -320,6 +339,8 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 	sources := []generalEvidence{}
 	reads := 0
 	var readFailed bool
+	diagnostics := &citymap.UnifiedDiagnostics{}
+	out.UnifiedDiagnostics = diagnostics
 	for _, q := range queries[:min(3, len(queries))] {
 		if q.Text == "" || seenQ[q.Text] || utf8.RuneCountInString(q.Text) > 400 || len(strings.Fields(q.Text)) > 35 {
 			continue
@@ -329,6 +350,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			return out, e
 		}
 		stage("searching_web")
+		diagnostics.SearchQueries++
 		search := r.search.SearchWeb
 		if q.Language == "ru" {
 			if p, ok := r.search.(interface {
@@ -348,12 +370,43 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			return out, e
 		}
 		for _, d := range docs[:min(5, len(docs))] {
+			diagnostics.CandidateResults++
+			hostDiagnostic := diagnostics.AddCandidateURL(d.URL)
+			if hostDiagnostic != nil && !r.sourceHosts[hostDiagnostic.Host] {
+				hostDiagnostic.Record("not_approved")
+				continue
+			}
+			// Explicitly count reviewed-host PDFs as unsupported candidates.
+			// Never fetch them from this path or relax query/fragment rules.
+			if p, e := url.Parse(d.URL); e == nil && p.Scheme == "https" && p.User == nil && p.Port() == "" && r.sourceHosts[strings.ToLower(p.Hostname())] && strings.HasSuffix(strings.ToLower(p.Path), ".pdf") {
+				diagnostics.PDFCandidates++
+				hostDiagnostic.Record("pdf")
+				continue
+			}
 			u, ok := safeRetrievalURL(d.URL)
-			if !ok || !generalSnippetEligible(req, d.URL) || !r.sourceHosts[strings.ToLower(u.Hostname())] || seenPage[d.URL] || reads >= 5 || generalTitleConflict(req, d.Title) {
+			if !ok || !generalSnippetEligible(req, d.URL) {
+				hostDiagnostic.Record("unsafe_url")
+				continue
+			}
+			if !r.sourceHosts[strings.ToLower(u.Hostname())] {
+				hostDiagnostic.Record("not_approved")
+				continue
+			}
+			if seenPage[d.URL] {
+				hostDiagnostic.Record("duplicate")
+				continue
+			}
+			if reads >= 5 {
+				hostDiagnostic.Record("read_limit")
+				continue
+			}
+			if generalTitleConflict(req, d.Title) {
+				hostDiagnostic.Record("title_conflict")
 				continue
 			}
 			seenPage[d.URL] = true
 			reads++
+			diagnostics.PageReads++
 			stage("reading_sources")
 			rc, done := context.WithTimeout(ctx, 10*time.Second)
 			page, e := r.read(rc, d.URL)
@@ -361,21 +414,42 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			if e != nil {
 				if !errors.Is(e, errRetrievalPolicy) && !errors.Is(e, errRetrievalNotAllowed) {
 					readFailed = true
+					diagnostics.ReadFailed++
+					hostDiagnostic.Record("read_failed")
+				} else {
+					diagnostics.PolicyDenied++
+					hostDiagnostic.Record("policy_denied")
 				}
 				continue
 			}
+			if !unifiedPageAllowed(page) {
+				diagnostics.PolicyDenied++
+				hostDiagnostic.Record("policy_denied")
+				continue
+			}
+			structured := unifiedMoscowRecordClaims(req, d.URL, page)
+			for field, facts := range structured {
+				out.Claims[field] = append(out.Claims[field], facts...)
+				diagnostics.StructuredClaims += len(facts)
+			}
 			windows := unifiedPageWindows(req, page)
+			if len(structured) == 0 && len(windows) == 0 {
+				diagnostics.NoExactEvidence++
+				hostDiagnostic.Record("no_exact_evidence")
+			} else {
+				hostDiagnostic.Record("accepted_evidence")
+			}
 			if len(windows) > 0 {
 				sources = append(sources, generalEvidence{URL: d.URL, Kind: "direct_page", Passages: windows})
 			}
 		}
-		if reads >= 5 || len(sources) >= 3 {
+		if reads >= 5 || len(sources) >= 3 || len(out.Claims) == len(req.UnifiedFields) {
 			break
 		}
 	}
-	if len(sources) == 0 {
+	if len(sources) == 0 || len(out.Claims) == len(req.UnifiedFields) {
 		stage("checking_sources")
-		if readFailed {
+		if readFailed && len(out.Claims) == 0 {
 			return out, errRetrievalUnavailable
 		}
 		return out, nil
@@ -389,6 +463,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 		return out, errInvalidPrompt
 	}
 	stage("extracting")
+	diagnostics.ExtractAttempts++
 	ec, done := context.WithTimeout(ctx, 25*time.Second)
 	answer, e := r.search.ExtractBuilding(ec, prompt)
 	done()
@@ -396,7 +471,11 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 		return out, e
 	}
 	stage("checking_sources")
-	out, e = verifyUnifiedFacts(req, answer, sources)
+	extracted, e := verifyUnifiedFacts(req, answer, sources)
+	for field, facts := range extracted.Claims {
+		out.Claims[field] = append(out.Claims[field], facts...)
+		diagnostics.ExtractedClaims += len(facts)
+	}
 	if e == nil && len(out.Claims) == 0 && readFailed {
 		return out, errRetrievalUnavailable
 	}

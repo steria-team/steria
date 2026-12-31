@@ -135,6 +135,9 @@ func TestUnifiedPhysicalProviderMeterBeforeDispatch(t *testing.T) {
 		}
 		j := raw["jobs"].(map[string]any)["samui/samui-osm-way-1"].(map[string]any)
 		calls := j["calls"].([]any)
+		if event.Call == nil || event.Call.UnifiedJobID != j["id"].(string) {
+			t.Error("provider journal missing exact admission correlation")
+		}
 		if len(calls) != int(n) || calls[len(calls)-1].(map[string]any)["outcome"] != "reserved" {
 			t.Error("dispatch without durable reservation")
 		}
@@ -178,7 +181,7 @@ func TestUnifiedPhysicalProviderMeterBeforeDispatch(t *testing.T) {
 		t.Fatal(usage, requests.Load())
 	}
 	common, ready := expense.Summary("all", 0, 100)
-	if !ready || common.CallCount != 2 || common.EstimatedMilliRub != 502 || common.ReservedMilliRub != 1788 || common.ActualMilliRub != nil {
+	if !ready || common.CallCount != 2 || common.Calls[0].UnifiedJobID == "" || common.Calls[0].UnifiedJobID != common.Calls[1].UnifiedJobID || common.EstimatedMilliRub != 502 || common.ReservedMilliRub != 1788 || common.ActualMilliRub != nil {
 		t.Fatal("unified guard must not double count physical provider dispatch", common)
 	}
 }
