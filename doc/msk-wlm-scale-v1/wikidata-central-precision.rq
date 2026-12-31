@@ -1,0 +1,19 @@
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+SELECT DISTINCT ?item ?latitude ?longitude ?precision WHERE {
+ SERVICE wikibase:box {
+  ?item wdt:P625 ?loc .
+  bd:serviceParam wikibase:cornerSouthWest "Point(37.58 55.72)"^^geo:wktLiteral ;
+                  wikibase:cornerNorthEast "Point(37.67 55.79)"^^geo:wktLiteral .
+ }
+ FILTER EXISTS { ?item wdt:P18|wdt:P373|wdt:P1483|wdt:P5381 ?pointer }
+ ?item p:P625/psv:P625 ?value .
+ ?value wikibase:geoLatitude ?latitude ;
+        wikibase:geoLongitude ?longitude ;
+        wikibase:geoPrecision ?precision .
+}
+LIMIT 50000

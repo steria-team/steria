@@ -1,0 +1,539 @@
+{
+  "buildings": [
+    {
+      "address": "Старый Толмачёвский переулок, 5",
+      "entries": [],
+      "id": "msk-osm-way-218601510",
+      "notes": "none",
+      "rank": 1,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "Дегтярный переулок, 6 с1",
+      "entries": [],
+      "id": "msk-osm-way-31251336",
+      "notes": "none",
+      "rank": 2,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "улица Покровка, 47",
+      "entries": [],
+      "id": "msk-osm-way-28226980",
+      "notes": "none",
+      "rank": 3,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "Казанский переулок, 8",
+      "entries": [],
+      "id": "msk-osm-way-39690142",
+      "notes": "none",
+      "rank": 4,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "улица Малая Молчановка, 7 с4",
+      "entries": [],
+      "id": "msk-osm-way-503287431",
+      "notes": "none",
+      "rank": 5,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "Глинищевский переулок, 3",
+      "entries": [],
+      "id": "msk-osm-relation-15540951",
+      "notes": "none",
+      "rank": 6,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "",
+      "entries": [],
+      "id": "msk-osm-way-525472146",
+      "notes": "none",
+      "rank": 7,
+      "status": "no_stable_address"
+    },
+    {
+      "address": "Большой Афанасьевский переулок, 27 с2",
+      "entries": [],
+      "id": "msk-osm-relation-9467004",
+      "notes": "none",
+      "rank": 8,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "",
+      "entries": [],
+      "id": "msk-osm-way-1078531646",
+      "notes": "none",
+      "rank": 9,
+      "status": "no_stable_address"
+    },
+    {
+      "address": "Печатников переулок, 18 с2",
+      "entries": [],
+      "id": "msk-osm-way-31793990",
+      "notes": "none",
+      "rank": 10,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "Садовая-Черногрязская улица, 4 с20",
+      "entries": [],
+      "id": "msk-osm-way-757076559",
+      "notes": "none",
+      "rank": 11,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "Малый Козихинский переулок, 4 с2",
+      "entries": [],
+      "id": "msk-osm-way-430961604",
+      "notes": "none",
+      "rank": 12,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "",
+      "entries": [],
+      "id": "msk-osm-way-52955656",
+      "notes": "none",
+      "rank": 13,
+      "status": "no_stable_address"
+    },
+    {
+      "address": "Уланский переулок, 8 с1",
+      "entries": [],
+      "id": "msk-osm-way-166716623",
+      "notes": "none",
+      "rank": 14,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "улица Малая Дмитровка, 11",
+      "entries": [],
+      "id": "msk-osm-way-52597835",
+      "notes": "none",
+      "rank": 15,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "1-й Новокузнецкий переулок, 1",
+      "entries": [],
+      "id": "msk-osm-way-48287945",
+      "notes": "none",
+      "rank": 16,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "улица Рождественка, 20/8 с1",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 3.44,
+          "complex": "7710705000",
+          "display_allowed": false,
+          "file_pointer": "Рождественский монастырь, территория комплекса02.jpg",
+          "generation_allowed": false,
+          "image": "Рождественский монастырь, территория комплекса02.jpg",
+          "inside": true,
+          "knid": "7710705006",
+          "knid-new": "",
+          "named_category_not_exact": "Rozhdestvensky Monastery",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Тверской до Бол. Лубянки",
+          "point": [
+            37.624041,
+            55.765363
+          ],
+          "precise": "yes",
+          "revision": "783876",
+          "rights_verified_for_display": false,
+          "row_address": "улица Рождественка, 20/8, строение 1",
+          "scope_name": "Гостиница",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/783876",
+          "state": "exact_address_inside_review_required",
+          "technical_category": "Russian heritage ID 7710705006",
+          "timestamp": "2026-11-01T00:42:07Z",
+          "wdid": "Q117317596"
+        }
+      ],
+      "id": "msk-osm-way-51259124",
+      "notes": "existing file subject is monastery territory; do not display. Technical ID gallery may contain exact building image; no generic ensemble category acceptance.",
+      "rank": 17,
+      "status": "pointer_review"
+    },
+    {
+      "address": "улица Спиридоновка, 10",
+      "entries": [],
+      "id": "msk-osm-way-34319966",
+      "notes": "none",
+      "rank": 18,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "улица Воронцово Поле, 3 с3",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 3.41,
+          "complex": "7730948000",
+          "display_allowed": false,
+          "file_pointer": "Москва,_Воронцово Поле, 3, строение 3.jpg",
+          "generation_allowed": false,
+          "image": "Москва,_Воронцово Поле, 3, строение 3.jpg",
+          "inside": true,
+          "knid": "7730948004",
+          "knid-new": "772511442800025",
+          "named_category_not_exact": "Banza estate",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Покровки до Серебрянической наб.",
+          "point": [
+            37.649126,
+            55.753319
+          ],
+          "precise": "yes",
+          "revision": "763612",
+          "rights_verified_for_display": false,
+          "row_address": "улица Воронцово Поле, 3, строение 3",
+          "scope_name": "Флигель",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/763612",
+          "state": "exact_address_inside_review_required",
+          "technical_category": "Russian heritage ID 7730948004",
+          "timestamp": "2026-05-15T19:30:40Z",
+          "wdid": "Q118164589"
+        }
+      ],
+      "id": "msk-osm-way-40445939",
+      "notes": "file previously reviewed; partial obstruction/fence and source scope ambiguity, no display.",
+      "rank": 19,
+      "status": "pointer_review"
+    },
+    {
+      "address": "Страстной бульвар, 5",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 7.98,
+          "complex": "",
+          "display_allowed": false,
+          "file_pointer": "Здание 1-ой женской гимназии (Москва, Страстной бульв., д.5).JPG",
+          "generation_allowed": false,
+          "image": "Здание 1-ой женской гимназии (Москва, Страстной бульв., д.5).JPG",
+          "inside": true,
+          "knid": "7720004000",
+          "knid-new": "771410281570005",
+          "named_category_not_exact": "1st Female Gymnasium, Moscow",
+          "page": "Культурное наследие России/Москва/Центральный округ/Бульварное кольцо",
+          "point": [
+            37.60862514,
+            55.766491
+          ],
+          "precise": "yes",
+          "revision": "783363",
+          "rights_verified_for_display": false,
+          "row_address": "Страстной бульвар, 5",
+          "scope_name": "Московская 1-я женская гимназия Ведомства учреждений императрицы Марии Фёдоровны, с доходными квартирами",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/783363",
+          "state": "exact_address_inside_review_required",
+          "technical_category": "Russian heritage ID 7720004000",
+          "timestamp": "2026-10-26T08:32:11Z",
+          "wdid": "Q116757623"
+        }
+      ],
+      "id": "msk-osm-relation-368313",
+      "notes": "existing 2025 reviewed display-only photo is separate; older WLM file pointer is not a new coverage gain.",
+      "rank": 20,
+      "status": "pointer_review"
+    },
+    {
+      "address": "",
+      "entries": [],
+      "id": "msk-osm-way-84675427",
+      "notes": "none",
+      "rank": 21,
+      "status": "no_stable_address"
+    },
+    {
+      "address": "улица Воронцово Поле, 6-8 с1",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 7.3,
+          "complex": "7730097000",
+          "display_allowed": false,
+          "file_pointer": "Bardygin mansion.jpg",
+          "generation_allowed": false,
+          "image": "Bardygin mansion.jpg",
+          "inside": true,
+          "knid": "7730097001",
+          "knid-new": "771410350280045",
+          "named_category_not_exact": "Latyshevy-Bakhrushiny-Bardyginy estate",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Покровки до Серебрянической наб.",
+          "point": [
+            37.64984883,
+            55.75278937
+          ],
+          "precise": "yes",
+          "revision": "763612",
+          "rights_verified_for_display": false,
+          "row_address": "улица Воронцово Поле, 6-8, строение 1",
+          "scope_name": "Главный дом",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/763612",
+          "state": "exact_address_inside_review_required",
+          "technical_category": "Russian heritage ID 7730097001",
+          "timestamp": "2026-05-15T19:30:40Z",
+          "wdid": "Q118164543"
+        },
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 8.39,
+          "complex": "7730097000",
+          "display_allowed": false,
+          "file_pointer": "Москва,_Воронцово Поле, 6-8, ограда (2).jpg",
+          "generation_allowed": false,
+          "image": "Москва,_Воронцово Поле, 6-8, ограда (2).jpg",
+          "inside": false,
+          "knid": "7730097005",
+          "knid-new": "771410350280085",
+          "named_category_not_exact": "Latyshevy-Bakhrushiny-Bardyginy estate",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Покровки до Серебрянической наб.",
+          "point": [
+            37.650157,
+            55.753
+          ],
+          "precise": "yes",
+          "revision": "763612",
+          "rights_verified_for_display": false,
+          "row_address": "улица Воронцово Поле, 6-8, строение 1",
+          "scope_name": "Ограда с воротами",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/763612",
+          "state": "nonbuilding_scope",
+          "technical_category": "Russian heritage ID 7730097005",
+          "timestamp": "2026-05-15T19:30:40Z",
+          "wdid": "Q118164547"
+        },
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 14.92,
+          "complex": "7730097000",
+          "display_allowed": false,
+          "file_pointer": null,
+          "generation_allowed": false,
+          "image": "",
+          "inside": false,
+          "knid": "7730097008",
+          "knid-new": "771420350280065",
+          "named_category_not_exact": "Latyshevy-Bakhrushiny-Bardyginy estate",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Покровки до Серебрянической наб.",
+          "point": [
+            37.650039,
+            55.7526
+          ],
+          "precise": "yes",
+          "revision": "763612",
+          "rights_verified_for_display": false,
+          "row_address": "улица Воронцово Поле, 6-8, строение 1",
+          "scope_name": "Парк",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/763612",
+          "state": "nonbuilding_scope",
+          "technical_category": "Russian heritage ID 7730097008",
+          "timestamp": "2026-05-15T19:30:40Z",
+          "wdid": "Q118164551"
+        }
+      ],
+      "id": "msk-osm-relation-2861679",
+      "notes": "existing independently reviewed 2018 display-only main-house pin; same-address fence and park excluded.",
+      "rank": 22,
+      "status": "pointer_review"
+    },
+    {
+      "address": "улица Волхонка, 8 с6",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 3.59,
+          "complex": "7710124000",
+          "display_allowed": false,
+          "file_pointer": "Moscow, Volkhonka 8 str 6 - Rinkevich house (2010s) by shakko 03.jpg",
+          "generation_allowed": false,
+          "image": "Moscow, Volkhonka 8 str 6 - Rinkevich house (2010s) by shakko 03.jpg",
+          "inside": true,
+          "knid": "7710124001",
+          "knid-new": "",
+          "named_category_not_exact": "Museum of private collections (Pushkin museum)",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Пречистенской наб. до Воздвиженки",
+          "point": [
+            37.60787055,
+            55.74796099
+          ],
+          "precise": "yes",
+          "revision": "776841",
+          "rights_verified_for_display": false,
+          "row_address": "улица Волхонка, 8, строение 6",
+          "scope_name": "Главный дом усадьбы Е.Е. Ренкевича",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/776841",
+          "state": "exact_address_inside_review_required",
+          "technical_category": "Russian heritage ID 7710124001",
+          "timestamp": "2026-09-11T03:16:58Z",
+          "wdid": "Q118145755"
+        }
+      ],
+      "id": "msk-osm-way-181599673",
+      "notes": "new exact-title file candidate; another heritage entity on same outline, no automatic facts; pending license, visual and exact separate subject review.",
+      "rank": 23,
+      "status": "pointer_review"
+    },
+    {
+      "address": "Подколокольный переулок, 12/1 с2",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 35.34,
+          "complex": "",
+          "display_allowed": false,
+          "file_pointer": "Жилой_дом с трактирами С.С. Румянцева (Таганский).jpg",
+          "generation_allowed": false,
+          "image": "Жилой_дом с трактирами С.С. Румянцева (Таганский).jpg",
+          "inside": false,
+          "knid": "7740564000",
+          "knid-new": "",
+          "named_category_not_exact": null,
+          "page": "Культурное наследие России/Москва/Центральный округ/От Маросейки и Покровки до Москворецкой наб.",
+          "point": [
+            37.643334,
+            55.752556
+          ],
+          "precise": "yes",
+          "revision": "771860",
+          "rights_verified_for_display": false,
+          "row_address": "Подколокольный переулок, 12/1, строение 2",
+          "scope_name": "Жилой дом с трактирами С.С. Румянцева",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/771860",
+          "state": "coordinate_outside",
+          "technical_category": "Russian heritage ID 7740564000",
+          "timestamp": "2026-08-01T00:30:46Z",
+          "wdid": "Q121827460"
+        }
+      ],
+      "id": "msk-osm-relation-14277896",
+      "notes": "exact address but monument point 35.34m outside intended footprint; reject pointer assignment.",
+      "rank": 24,
+      "status": "manual_review_or_rejected"
+    },
+    {
+      "address": "1-й Кадашёвский переулок, 9 с1",
+      "entries": [],
+      "id": "msk-osm-relation-7503419",
+      "notes": "none",
+      "rank": 25,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "1-й Хвостов переулок, 11А",
+      "entries": [],
+      "id": "msk-osm-way-48014653",
+      "notes": "none",
+      "rank": 26,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "улица Покровка, 22А с7",
+      "entries": [],
+      "id": "msk-osm-relation-8062626",
+      "notes": "none",
+      "rank": 27,
+      "status": "no_exact_address_match"
+    },
+    {
+      "address": "Малый Ивановский переулок, 2/4с3",
+      "entries": [
+        {
+          "actual_exterior_verified": false,
+          "boundary_m": 0.62,
+          "complex": "7710261000",
+          "display_allowed": false,
+          "file_pointer": "Москва,_Малый Ивановский переулок, 2, строение 3.jpg",
+          "generation_allowed": false,
+          "image": "Москва,_Малый Ивановский переулок, 2, строение 3.jpg",
+          "inside": false,
+          "knid": "7730621000",
+          "knid-new": "",
+          "named_category_not_exact": "Ioanno-Predtechensky monastery",
+          "page": "Культурное наследие России/Москва/Центральный округ/От Маросейки и Покровки до Москворецкой наб.",
+          "point": [
+            37.64074889,
+            55.75411669
+          ],
+          "precise": "yes",
+          "revision": "771860",
+          "rights_verified_for_display": false,
+          "row_address": "Малый Ивановский переулок, 2/4, строение 3",
+          "scope_name": "Восточный дом причта со служебными постройками",
+          "source_revision_url": "https://ru.wikivoyage.org/wiki/Special:PermanentLink/771860",
+          "state": "coordinate_outside",
+          "technical_category": "Russian heritage ID 7730621000",
+          "timestamp": "2026-08-01T00:30:46Z",
+          "wdid": "Q118256062"
+        }
+      ],
+      "id": "msk-osm-way-474477687",
+      "notes": "point 0.62m outside intended footprint; exact official separate s3 identity, dated license metadata previously seen, visual blocked429; never automatic.",
+      "rank": 28,
+      "status": "manual_review_or_rejected"
+    },
+    {
+      "address": "",
+      "entries": [],
+      "id": "msk-osm-relation-1428816",
+      "notes": "none",
+      "rank": 29,
+      "status": "no_stable_address"
+    },
+    {
+      "address": "",
+      "entries": [],
+      "id": "msk-osm-way-47627160",
+      "notes": "none",
+      "rank": 30,
+      "status": "no_stable_address"
+    }
+  ],
+  "extractor_sha256": "04e12847827fe5174e71adc85ce2685714da66be7057e7f3cf045c6e4b4d4f79",
+  "frame": {
+    "footprint_snapshot_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+    "geometry_attribution": "© OpenStreetMap contributors, © how-old-is-this.house, 2024; ODbL-1.0; no redistributed polygons here",
+    "manifest_commit": "8a1db7b8d4976b90ff45a0a99725b589cd1cac1a",
+    "manifest_path": "doc/msk-garden-ring-cohort-100-v1.json",
+    "split": "development ranks 1–30 only"
+  },
+  "known_conditions": {
+    "dev_addressed": 24,
+    "dev_total": 30,
+    "exact_address_matched": 7,
+    "exact_address_rows": 9,
+    "monument_templates": 7743,
+    "new_verified_photos": 0,
+    "source_pages": 79,
+    "unique_building_rows_inside_intended_dev_polygon": 5
+  },
+  "notes": [
+    "No live Commons requests after HTTP429; candidate is not photo verification.",
+    "All entries remain pending global distinct-physical-footprint validation unless full frozen-pack check supplied. Exact address+coordinate alone cannot authorize display or generation.",
+    "A missing match is not absence of an image. All dev addressless remain denominator."
+  ],
+  "purpose": "offline dev photo discovery pointers only; no photo display, generation, or inherited architectural facts",
+  "schema": "steria-wlm-dev-photo-pointer-v1-draft",
+  "source": {
+    "attribution": "Russian Wikivoyage contributors, source page revisions and Wikimedia WLM Russia monument lists. Normalized structured metadata, no copied narrative, changes: dev address/geometry matching, scope and trust gates.",
+    "bytes": 31159184,
+    "date": "2026-12-01",
+    "license": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sha1": "2621a0f8396db092a9f8f4b39a1ccc45fde42011",
+    "sha256": "55e6a17c989acec42f4cb0f714232d675e7e011449e4a8649062f570d44c10e9",
+    "terms_url": "https://foundation.wikimedia.org/wiki/Legal:Wikimedia_Developer_App_Guidelines",
+    "url": "https://dumps.wikimedia.org/ruwikivoyage/20261201/ruwikivoyage-20261201-pages-articles.xml.bz2"
+  }
+}

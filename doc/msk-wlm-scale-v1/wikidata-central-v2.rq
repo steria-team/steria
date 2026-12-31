@@ -1,0 +1,26 @@
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+SELECT DISTINCT ?item ?loc ?precision ?class ?classLabel ?itemLabel ?image ?heritage ?egrkn ?category ?address WHERE {
+ SERVICE wikibase:box {
+  ?item wdt:P625 ?loc .
+  bd:serviceParam wikibase:cornerSouthWest "Point(37.58 55.72)"^^geo:wktLiteral ;
+                  wikibase:cornerNorthEast "Point(37.67 55.79)"^^geo:wktLiteral .
+ }
+ FILTER EXISTS { ?item wdt:P18|wdt:P373|wdt:P1483|wdt:P5381 ?pointer }
+ OPTIONAL { ?item p:P625 ?statement . ?statement ps:P625 ?loc; psv:P625 ?value . ?value wikibase:geoPrecision ?precision . }
+ OPTIONAL { ?item wdt:P31 ?class . }
+ OPTIONAL { ?item wdt:P18 ?image . }
+ OPTIONAL { ?item wdt:P1483 ?heritage . }
+ OPTIONAL { ?item wdt:P5381 ?egrkn . }
+ OPTIONAL { ?item wdt:P373 ?category . }
+ OPTIONAL { ?item wdt:P6375 ?address . FILTER(LANG(?address)="ru" || LANG(?address)="en" || LANG(?address)="") }
+ SERVICE wikibase:label { bd:serviceParam wikibase:language "ru,en". }
+}
+LIMIT 50000
