@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.9
+  version: 0.25.10
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2041,8 +2041,140 @@ paths:
         '409': {description: Принятие недоступно или решение окончательное}
         '428': {description: Требуется явное действие владельца}
         '503': {description: Очередь или журнал недоступны}
+  /v1/admin/building-research/experiment:
+    get:
+      summary: Владелец, журнал текстовых экспериментов
+      description: Отключено по умолчанию; отдельные экспериментальные сессии не влияют на обычный поиск. Десять подряд оплаченных пустых результатов останавливают сессию; ошибка или неизвестный исход останавливают сразу.
+      responses:
+        '200':
+          description: История сессий, включая остановленные
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnerTextExperimentState'}
+        '403': {description: Только владелец}
+        '503': {description: Журнал недоступен}
+  /v1/admin/building-research/experiment/begin:
+    post:
+      summary: Явно начать отдельную сессию владельца
+      parameters:
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-experiment]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [budget_milli_rub, confirm], properties: {budget_milli_rub: {type: integer, minimum: 3000, maximum: 90000, multipleOf: 3000}, confirm: {type: boolean}}}
+      responses:
+        '200':
+          description: Сессия создана, поисков не запущено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnerTextExperimentState'}
+        '403': {description: Только владелец}
+        '409': {description: Другая сессия не закончена или предел истории}
+        '428': {description: Требуется явное действие}
+        '503': {description: Эксперимент отключён}
+  /v1/admin/building-research/experiment/{session}/stop:
+    post:
+      summary: Остановить сессию, без новых вызовов
+      parameters:
+        - {name: session, in: path, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-experiment]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [confirm], properties: {confirm: {type: boolean}}}
+      responses:
+        '200':
+          description: Сессия остановлена; уже отправленный вызов не поворачивается назад
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnerTextExperimentState'}
+        '403': {description: Только владелец}
+        '428': {description: Требуется явное действие}
+        '503': {description: Недоступно}
+  /v1/admin/building-research/experiment/{session}/review:
+    post:
+      summary: Независимое подтверждение точного нового факта владельцем
+      description: Подтверждение конкретного поля/источника сбрасывает число пустых подряд; отклонение увеличивает. Не запускает поиск и не изменяет уровень надежности карточки.
+      parameters:
+        - {name: session, in: path, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-review]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm, job_id, decision]
+              properties:
+                confirm: {type: boolean}
+                job_id: {type: string}
+                decision: {type: string, enum: [confirmed, rejected]}
+                field: {type: string}
+                source_url: {type: string}
+      responses:
+        '200':
+          description: Решение сохранено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnerTextExperimentState'}
+        '400': {description: Не относится к точному кандидату}
+        '403': {description: Только владелец}
+        '409': {description: Нет ожидающего проверки результата}
+        '428': {description: Требуется явное действие}
+  /v1/admin/building-research/experiment/{session}/search:
+    post:
+      summary: Один явный платный поиск владельца в рамках активной сессии
+      description: Москва, один объект и не более 3000 milli-RUB резерва; действует обычный глобальный бюджет, журнал расходов и запрет повторного поиска. Никакого автоматического запуска.
+      parameters:
+        - {name: session, in: path, required: true, schema: {type: string}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-search]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [building_id, confirm], properties: {building_id: {type: string}, confirm: {type: boolean}}}
+      responses:
+        '200': {description: Уже известный результат, нового запуска нет}
+        '202': {description: Единственная принятая попытка}
+        '403': {description: Только владелец}
+        '409': {description: Сессия не допускает новую попытку}
+        '428': {description: Требуется явное действие}
+        '429': {description: Глобальный бюджет или работники заняты}
 components:
   schemas:
+    OwnerTextExperimentState:
+      type: object
+      required: [enabled, empty_limit, sessions]
+      properties:
+        enabled: {type: boolean}
+        empty_limit: {type: integer, enum: [10]}
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [id, started_at, status, budget_milli_rub, reserved_milli_rub, consecutive_empty, attempts]
+            properties:
+              id: {type: string}
+              started_at: {type: string, format: date-time}
+              status: {type: string, enum: [active, awaiting_review, stopped, halted]}
+              reason: {type: string}
+              budget_milli_rub: {type: integer}
+              reserved_milli_rub: {type: integer}
+              consecutive_empty: {type: integer, maximum: 10}
+              attempts:
+                type: array
+                items:
+                  type: object
+                  required: [job_id, building_key, outcome, candidate_fields]
+                  properties:
+                    job_id: {type: string}
+                    building_key: {type: string}
+                    outcome: {type: string, enum: [pending, empty, candidate, failed_or_unknown, no_paid_dispatch]}
+                    candidate_fields: {type: array, items: {type: string}}
+                    review: {type: string, enum: [confirmed, rejected]}
+                    reviewed_field: {type: string}
     MskPhotoReviewPage:
       type: object
       required: [version, enabled, total, pending, accepted, rejected, unknown, offset, next_offset, frame_count, pointer_count, category_only_count, candidates]

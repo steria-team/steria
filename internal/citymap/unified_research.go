@@ -71,6 +71,7 @@ type UnifiedCall struct {
 	EstimatedMilliRub *int       `json:"estimated_milli_rub,omitempty"`
 }
 type unifiedJob struct {
+	ExperimentID    string              `json:"experiment_id,omitempty"`
 	Diagnostics     *UnifiedDiagnostics `json:"diagnostics,omitempty"`
 	At              time.Time           `json:"at"`
 	ID              string              `json:"id"`
@@ -87,8 +88,9 @@ type unifiedJob struct {
 	Calls           []UnifiedCall       `json:"calls"`
 }
 type unifiedJournal struct {
-	Version int                   `json:"version"`
-	Jobs    map[string]unifiedJob `json:"jobs"`
+	Experiments []UnifiedExperimentSession `json:"experiments,omitempty"`
+	Version     int                        `json:"version"`
+	Jobs        map[string]unifiedJob      `json:"jobs"`
 }
 type UnifiedResearch struct {
 	lock                    *os.File
@@ -176,6 +178,11 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 				u.db.Jobs[k] = j
 				changed = true
 			}
+		}
+		if recovered, e := u.recoverExperiments(); e != nil {
+			return e
+		} else if recovered {
+			changed = true
 		}
 		if changed {
 			if err := u.save(); err != nil {
@@ -541,6 +548,15 @@ func (m *Map) UnifiedRead(city, id, user string, owner bool, legacy *houses.Inde
 	return u.viewLocked(t, user, owner), true
 }
 func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose) (UnifiedDetail, int, error) {
+	return m.unifiedStart(city, id, user, owner, legacy, purpose, "")
+}
+func (m *Map) UnifiedExperimentSearch(session, city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose) (UnifiedDetail, int, error) {
+	if !owner || session == "" || city != "msk" {
+		return UnifiedDetail{}, 403, nil
+	}
+	return m.unifiedStart(city, id, user, owner, legacy, purpose, session)
+}
+func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, experiment string) (UnifiedDetail, int, error) {
 	t, ok := m.unifiedTarget(city, id, legacy, purpose)
 	if !ok {
 		return UnifiedDetail{}, 404, nil
@@ -557,6 +573,18 @@ func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 		d.SearchAvailable = false
 		d.Reason = "auth_required"
 		return d, 401, nil
+	}
+	if experiment != "" {
+		if existing, exists := u.db.Jobs[t.key]; exists && existing.ExperimentID != experiment {
+			d.SearchAvailable = false
+			d.Reason = "existing_job_not_experiment"
+			return d, 409, nil
+		}
+	}
+	if experiment != "" && !u.mayExperimentAdmit(experiment, city, owner) {
+		d.SearchAvailable = false
+		d.Reason = "experiment_stopped"
+		return d, 409, nil
 	}
 	if !d.SearchAvailable {
 		switch d.Status {
@@ -588,8 +616,11 @@ func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 		<-u.slots
 		return d, 503, err
 	}
-	j := unifiedJob{At: u.now().UTC(), ID: jobID, Identity: t.identity, Day: u.now().UTC().Format(time.DateOnly), UserHash: hashUnified(user), Owner: owner, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "queued", Stage: "identify", Missing: append([]string(nil), d.MissingFields...), Calls: []UnifiedCall{}}
+	j := unifiedJob{ExperimentID: experiment, At: u.now().UTC(), ID: jobID, Identity: t.identity, Day: u.now().UTC().Format(time.DateOnly), UserHash: hashUnified(user), Owner: owner, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "queued", Stage: "identify", Missing: append([]string(nil), d.MissingFields...), Calls: []UnifiedCall{}}
 	u.db.Jobs[t.key] = j
+	if experiment != "" {
+		u.experimentAdmission(experiment, t.key, j.ID)
+	}
 	if err = u.persist(); err != nil {
 		<-u.slots
 		return d, 503, err
@@ -709,6 +740,7 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		}
 	}
 	u.db.Jobs[t.key] = j
+	u.finishExperiment(j, t.key, t)
 	if e := u.persist(); e != nil {
 		j.Status = "unknown"
 		j.Reason = "storage_unavailable"
@@ -747,6 +779,12 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 		return nil, errors.New("unified storage unavailable")
 	}
 	j, ok := u.db.Jobs[met.key]
+	if j.ExperimentID != "" {
+		session := u.experimentSession(j.ExperimentID)
+		if session == nil || session.Status != "active" || !unifiedExperimentEnabled() {
+			return nil, ErrUnifiedExperimentConflict
+		}
+	}
 	if !ok || j.ID != met.id || j.Status != "running" || j.Day != u.now().UTC().Format(time.DateOnly) {
 		return nil, errors.New("unified reservation unavailable")
 	}
@@ -759,7 +797,7 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 		if c.Operation == operation {
 			n++
 		}
-		if c.Outcome == "unknown" || c.Outcome == "reserved" || c.Outcome == "not_dispatched" {
+		if c.Outcome == "unknown" || c.Outcome == "reserved" || c.Outcome == "not_dispatched" || j.ExperimentID != "" && c.Outcome != "observed" {
 			return nil, errors.New("previous provider outcome unavailable")
 		}
 	}

@@ -60,6 +60,8 @@ ENV MAP_MSK_PHOTO_EXPERIMENT_MAX_VARIANT=1
 ENV MAP_MSK_PHOTO_EXPERIMENT_V2_ENABLED=true
 # Explicit owner-only fixed four-target smart discovery; no automatic dispatch.
 ENV MAP_MSK_SMART_EXPERIMENT_ENABLED=true
+# Separate owner text experiments require deliberate later opt-in.
+ENV MAP_OWNER_TEXT_EXPERIMENT_ENABLED=false
 # Explicitly approved fixed night cohort; server refuses after UTC21:10 30 Dec.
 ENV MAP_NIGHT_EXPERIMENT_ENABLED=true
 # Canary start intentionally disabled; the owner can read historical status.
