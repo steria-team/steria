@@ -11,7 +11,7 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-const freeBuildingVersion = "free-building-overlay-v1-2026-12-31-batch2"
+const freeBuildingVersion = "free-building-overlay-v1-2026-12-31-batch3"
 
 //go:embed free_building_overlay_v1.json
 var freeBuildingBytes []byte
@@ -122,6 +122,7 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 		}
 		observations := map[string]bool{}
 		licensedAnchor := false
+		reviewedPublicAnchor := true
 		for _, c := range r.Claims {
 			key := c.Field + "\x00" + c.Source.URL + "\x00" + c.Source.SourceID
 			if observations[key] || c.Value == "" || c.RawValue == "" || c.Precision == "" ||
@@ -129,6 +130,9 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 				return bad()
 			}
 			observations[key] = true
+			if !reviewedMoscowPublicAllowed(r, c) {
+				reviewedPublicAnchor = false
+			}
 			switch c.Source.License {
 			case "CC0-1.0":
 				licensedAnchor = true
@@ -163,7 +167,7 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 				// These individually reviewed atomic public facts carry
 				// no asserted dataset licence and cannot expand by adding
 				// arbitrary URLs or copying source text into the manifest.
-				if !reviewedFreeContextAllowed(r, c) {
+				if !reviewedFreeContextAllowed(r, c) && !reviewedMoscowPublicAllowed(r, c) {
 					return bad()
 				}
 			default:
@@ -175,7 +179,7 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 				return bad()
 			}
 		}
-		if !licensedAnchor {
+		if !licensedAnchor && !reviewedPublicAnchor {
 			return bad()
 		}
 		data.byLookup[lookupKey] = r
@@ -230,6 +234,47 @@ func reviewedFreeContextAllowed(r freeBuildingRecord, c freeBuildingClaim) bool 
 		return r.FeatureID == "bangkok-osm-way-32005418" && c.Field == "purpose" &&
 			c.Value == "Католический кафедральный собор" && c.Precision == "source_current_building_use" &&
 			c.Source.Title == "Assumption Cathedral" && c.Source.URL == "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+	}
+	return false
+}
+
+// A narrowly reviewed public factual record can use the exact, versioned
+// ODbL geometry/address as identity anchor even without an open-licensed
+// historical fact. Only these individually approved atomic observations are
+// allowed; no generalized public-site ingestion and no asserted page licence.
+func reviewedMoscowPublicAllowed(r freeBuildingRecord, c freeBuildingClaim) bool {
+	if r.City != "msk" || r.Scope != "building" || !strings.HasPrefix(r.SourceID, "way/") || r.Legacy != nil || r.QID != "" || c.Source.License != "" || c.Source.LicenseURL != "" || c.RawValue != c.Value {
+		return false
+	}
+	switch c.Source.SourceID {
+	case "reviewed-msk/zarechye-office/55ea548f104571702921c76dbbe951acbcce2d91240005133015b01e2f055435/purpose":
+		return r.FeatureID == "msk-osm-way-218601510" && r.OSMAddress == "Старый Толмачёвский переулок, 5" && c.Field == "purpose" &&
+			c.Value == "Офисное здание" && c.Precision == "source_current_building_use" && c.Source.Title == "Fortex: БЦ Заречье" &&
+			c.Source.URL == "https://fortexgroup.ru/bc/zareche/"
+	case "reviewed-msk/degtyarny-expertise/8c8309d5cdf897e0d14028bfbe66b378e4628937c647c27d9c228ccee381ca5a/architect":
+		return r.FeatureID == "msk-osm-way-31251336" && r.OSMAddress == "Дегтярный переулок, 6 с1" && c.Field == "architect" &&
+			c.Value == "О. Г. Пиотрович" && c.Precision == "source_architect_label" && c.Source.Title == "Мосгорнаследие: ГИКЭ 16.09.2021, стр. 9" &&
+			c.Source.URL == "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf"
+	case "reviewed-msk/degtyarny-expertise/8c8309d5cdf897e0d14028bfbe66b378e4628937c647c27d9c228ccee381ca5a/original_purpose":
+		return r.FeatureID == "msk-osm-way-31251336" && r.OSMAddress == "Дегтярный переулок, 6 с1" && c.Field == "original_purpose" &&
+			c.Value == "Доходный жилой дом" && c.Precision == "source_original_building_use" && c.Source.Title == "Мосгорнаследие: ГИКЭ 16.09.2021, стр. 9" &&
+			c.Source.URL == "https://www.mos.ru/upload/documents/files/2155/AktGIKEECPMeriprsohraneniuDegtyarnii_160921.pdf"
+	case "reviewed-msk/pokrovka-venue/56062c4f1652243e957891b7bdfca923ca40ddaf3de6b33e8fd59b4de2fd3c85/purpose":
+		return r.FeatureID == "msk-osm-way-28226980" && r.OSMAddress == "улица Покровка, 47" && c.Field == "purpose" &&
+			c.Value == "Деловое и конференционное пространство" && c.Precision == "source_current_building_use" && c.Source.Title == "Цифровое деловое пространство" &&
+			c.Source.URL == "https://event.cdp.moscow/"
+	case "reviewed-msk/pokrovka-cinema/713176d00f0a4163e645455eaf72b82255cab163ef60070268422623d56f6769/original_purpose":
+		return r.FeatureID == "msk-osm-way-28226980" && r.OSMAddress == "улица Покровка, 47" && c.Field == "original_purpose" &&
+			c.Value == "Кинотеатр «Новороссийск»" && c.Precision == "source_original_building_use" && c.Source.Title == "Московское наследие, стр. 80" &&
+			c.Source.URL == "https://www.mos.ru/upload/documents/files/2224/4%2815%29_web.pdf"
+	case "reviewed-msk/kazansky-repair/229c4371b49f16ec6c90014353084b86cdbda293b73d4fba1a39f0b44df5d274/purpose":
+		return r.FeatureID == "msk-osm-way-39690142" && r.OSMAddress == "Казанский переулок, 8" && c.Field == "purpose" &&
+			c.Value == "Многоквартирный жилой дом" && c.Precision == "source_current_building_use" && c.Source.Title == "Департамент капремонта Москвы, стр. 143" &&
+			c.Source.URL == "https://www.mos.ru/upload/documents/files/4113/13_KP_2021-2023_1.pdf"
+	case "reviewed-msk/ivanovsky-expertise/780661a695a37ca34ee00013ab751740bdbf2dbbb1b97f9707c468fa9b50f8c8/original_purpose":
+		return r.FeatureID == "msk-osm-way-474477687" && r.OSMAddress == "Малый Ивановский переулок, 2/4с3" && c.Field == "original_purpose" &&
+			c.Value == "Дом причта со служебными постройками" && c.Precision == "source_original_building_use" && c.Source.Title == "Мосгорнаследие: Ивановский монастырь, стр. 19" &&
+			c.Source.URL == "https://www.mos.ru/upload/documents/files/8402/AktIvanovskiimonastir211021.pdf"
 	}
 	return false
 }
