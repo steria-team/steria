@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "status": "reviewed candidates only; supplemental to v1+v2, no runtime or cached data; root approval pending",
+  "review_date": "2026-12-31",
+  "fourth_batch_metadata_response_sha256": "f86634dd19f4ad0c346e4cadd5f2d1851e54c4b26a6a6686de5ce0beb0aec630",
+  "visual_checks": 4,
+  "new_reviewed_candidates": [
+    {
+      "feature_id": "nyc-oti-556382",
+      "name": "New York Public Library, Schwarzman Building",
+      "address_or_locality": "476 Fifth Avenue",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "exact central main facade and engraved name; source tonal processing, snow; date literal ambiguous",
+      "source_page": "https://commons.wikimedia.org/wiki/File:N.Y._Public_Library_-_Schwarzman_Bldg._-_exterior.jpg",
+      "commons_page_id": 35486333,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/N.Y._Public_Library_-_Schwarzman_Bldg._-_exterior.jpg",
+      "original_sha1": "aeef2b001f427ef5c8a8dd6864c4f71fed729e50",
+      "original_bytes": 1959942,
+      "original_dimensions": [
+        3637,
+        2309
+      ],
+      "original_sha256": "75b08e33dc5c483bb25465688bb06f8c77bfbf5071a551059f6657934ae89d69",
+      "author": "Bestbudbrian",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "capture_date_source_reported": "2/7/14",
+      "capture_date_precision": "ambiguous source literal; do not normalize day/month or fabricate",
+      "metadata_response_sha256": "f86634dd19f4ad0c346e4cadd5f2d1851e54c4b26a6a6686de5ce0beb0aec630",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    },
+    {
+      "feature_id": "bangkok-osm-relation-20710624",
+      "name": "National Gallery",
+      "address_or_locality": "4 Chao Fa Road",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "exact exterior across Somdet Phra Pin Klao Road; palms partly obscure facade",
+      "source_page": "https://commons.wikimedia.org/wiki/File:National_Gallery_of_Thailand,_February_2024.jpg",
+      "commons_page_id": 156631720,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/f1/National_Gallery_of_Thailand%2C_February_2024.jpg",
+      "original_sha1": "5c6f2560734f3fe6f12836a29ae62e81d0c0d906",
+      "original_bytes": 2474611,
+      "original_dimensions": [
+        3201,
+        2134
+      ],
+      "original_sha256": "7b9edf868d291b34c830b2a77421c46a0f5cab2b673e88e4d2cd62fbc6c6a2d3",
+      "author": "Paul_012",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "capture_date_source_reported": "2024-02-04",
+      "metadata_response_sha256": "f86634dd19f4ad0c346e4cadd5f2d1851e54c4b26a6a6686de5ce0beb0aec630",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    },
+    {
+      "feature_id": "msk-osm-relation-7314898",
+      "name": "Храм Христа Спасителя",
+      "address_or_locality": "Волхонка 15",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "full current main cathedral exterior from Patriarshy Bridge, people/urban context",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Cathedral_of_Christ_the_Saviour_2024.jpg",
+      "commons_page_id": 151460279,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/Cathedral_of_Christ_the_Saviour_2024.jpg",
+      "original_sha1": "4159488ee63921699a6c455afe91ccbdeacbcd33",
+      "original_bytes": 11322650,
+      "original_dimensions": [
+        5496,
+        4120
+      ],
+      "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Cathedral_of_Christ_the_Saviour_2024.jpg/960px-Cathedral_of_Christ_the_Saviour_2024.jpg",
+      "rendition_sha1": "b27678abb34ae7679783afa6c94b7336c48d8bb6",
+      "rendition_sha256": "548fa2ecb45f21a1c9535e7c715952fe3077553a65cf31ec09f3eae2cc0d2e41",
+      "rendition_bytes": 201600,
+      "rendition_dimensions": [
+        960,
+        720
+      ],
+      "author": "Юрий Д.К.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "capture_date_source_reported": "2024-08-10",
+      "metadata_response_sha256": "3ca3228ca38a6e36c573f7e493e293e4b3c1f0ac3d509ce11f46f805a4cc13fc",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    },
+    {
+      "feature_id": "nyc-oti-401853",
+      "name": "Woolworth Building",
+      "address_or_locality": "233 Broadway",
+      "building_identity": "exact stored physical feature; no neighboring or site-scope inheritance",
+      "visual_scope": "exact western rear facade; partial tower, not full iconic spire",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Woolworth_Building_Aug_2022_46.jpg",
+      "commons_page_id": 123636625,
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Woolworth_Building_Aug_2022_46.jpg",
+      "original_sha1": "6a9ec1d05ab82ecc4a0fb306c361476cf88874d0",
+      "original_bytes": 5674779,
+      "original_dimensions": [
+        3456,
+        5184
+      ],
+      "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Woolworth_Building_Aug_2022_46.jpg/960px-Woolworth_Building_Aug_2022_46.jpg",
+      "rendition_sha1": "f2c5fefa1c8627d66dcc7fc83132645d8ffd5c60",
+      "rendition_sha256": "858d7ff80b19f0d878b37467d3a3edd388e1c685a24a21ac39d6fb66d7762918",
+      "rendition_bytes": 294469,
+      "rendition_dimensions": [
+        960,
+        1440
+      ],
+      "author": "Epicgenius",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "capture_date_source_reported": "2022-08-30",
+      "metadata_response_sha256": "3ca3228ca38a6e36c573f7e493e293e4b3c1f0ac3d509ce11f46f805a4cc13fc",
+      "usage": "display_only",
+      "generation_eligible": false,
+      "current_appearance_verified": false,
+      "published": false
+    }
+  ],
+  "combined_counts_if_root_approved_and_lawfully_cached": {
+    "msk": 7,
+    "bangkok": 6,
+    "nyc": 6,
+    "samui": 1,
+    "spb": "existing unchanged"
+  },
+  "live_ready_counts_before_import": {
+    "msk": 4,
+    "bangkok": 1,
+    "nyc": 0,
+    "samui": 0,
+    "spb": "existing unchanged"
+  },
+  "samui_limit": {
+    "current_authorized_blob": "c2a5966f4623a33e9b7dd967587da52767ba4332",
+    "current_blob_bytes": 491907,
+    "current_blob_footprints": 9463,
+    "current_blob_sha256": "eac57166562f761659371531989a03845a412baf627e63cd8f92c5b12355ed51",
+    "wat_plai_target": "samui-osm-way-242668516",
+    "physical_bbox_lonlat": [
+      100.0669863,
+      9.5712459,
+      100.0672887,
+      9.57148
+    ],
+    "geometry_sha256": "abc8cd6eb090747f47d57056faa7c328abf192ad8ed8144567aa4b50dae39e90",
+    "reason": "Generic Commons temple photo depicts distinct hall, but 18 neighboring unnamed physical contours and camera position not subject identity; do not publish. No named Hainan, Sila Ngu, Khao Hua Jook, Kiri Wongkaram, Kunaram, airport terminal in this current pack. Hainan photo 12.6km from Guanyin feature; wrong building. No precise Commons file title for other existing nominated named structures. Existing source pack SHA mismatch with earlier reported hash, no identity remap."
+  },
+  "no_more_source_requests": true
+}
