@@ -36,10 +36,12 @@ type photoFile struct {
 // photoProxy serves photos from Wikimedia Commons, which often refuses the
 // requests of browsers and apps. It only loads the photos of known houses.
 type photoProxy struct {
-	find   func(id string) (*houses.Photo, bool)
-	client *http.Client
-	slots  chan struct{}
-	limit  int
+	curatedDir string
+	curatedMu  sync.Mutex
+	find       func(id string) (*houses.Photo, bool)
+	client     *http.Client
+	slots      chan struct{}
+	limit      int
 
 	mutex   sync.Mutex
 	size    int
@@ -56,13 +58,14 @@ type photoLoad struct {
 
 func newPhotoProxy(find func(id string) (*houses.Photo, bool)) *photoProxy {
 	return &photoProxy{
-		find:    find,
-		client:  &http.Client{},
-		slots:   make(chan struct{}, photoLoads),
-		limit:   photoCacheBytes,
-		files:   map[string]*list.Element{},
-		recent:  list.New(),
-		loading: map[string]*photoLoad{},
+		curatedDir: curatedPhotoCacheDir(),
+		find:       find,
+		client:     &http.Client{},
+		slots:      make(chan struct{}, photoLoads),
+		limit:      photoCacheBytes,
+		files:      map[string]*list.Element{},
+		recent:     list.New(),
+		loading:    map[string]*photoLoad{},
 	}
 }
 
@@ -156,6 +159,9 @@ func (proxy *photoProxy) fetch(ctx context.Context, photo *houses.Photo) (*photo
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+	if photo.SourceBytes > 0 {
+		return proxy.fetchCurated(ctx, photo)
+	}
 	file, wait, err := proxy.request(ctx, photo)
 	if err == nil || wait <= 0 || wait > 5*time.Second {
 		return file, err
@@ -183,7 +189,7 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 	if houses.MapHouseID(photo.ID) {
 		copy := *client
 		copy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 4 || req.URL.Scheme != "https" || (req.URL.Hostname() != "upload.wikimedia.org" && req.URL.Hostname() != "thumb.wikimedia.org") || req.URL.Port() != "" || req.URL.User != nil || !strings.HasPrefix(req.URL.Path, "/wikipedia/commons/") || req.URL.Hostname() == "thumb.wikimedia.org" && !strings.HasPrefix(req.URL.Path, "/wikipedia/commons/thumb/") {
+			if photo.SourceBytes > 0 || len(via) >= 4 || req.URL.Scheme != "https" || (req.URL.Hostname() != "upload.wikimedia.org" && req.URL.Hostname() != "thumb.wikimedia.org") || req.URL.Port() != "" || req.URL.User != nil || !strings.HasPrefix(req.URL.Path, "/wikipedia/commons/") || req.URL.Hostname() == "thumb.wikimedia.org" && !strings.HasPrefix(req.URL.Path, "/wikipedia/commons/thumb/") {
 				return errors.New("restricted photo redirect")
 			}
 			return nil
@@ -196,6 +202,9 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		if photo.SourceBytes > 0 && (response.StatusCode == http.StatusTooManyRequests || response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusUnauthorized) {
+			return nil, 0, errCuratedPolicy
+		}
 		seconds, _ := strconv.Atoi(response.Header.Get("Retry-After"))
 		return nil, time.Duration(seconds) * time.Second, fmt.Errorf("status %d", response.StatusCode)
 	}
@@ -203,11 +212,15 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 	if !strings.HasPrefix(contentType, "image/") || houses.MapHouseID(photo.ID) && !strings.HasPrefix(contentType, "image/jpeg") && !strings.HasPrefix(contentType, "image/png") {
 		return nil, 0, fmt.Errorf("not an image: %q", contentType)
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, photoMaxBytes+1))
+	limit := photoMaxBytes
+	if photo.SourceSHA256 != "" && photo.SourceBytes > 0 && photo.SourceBytes <= 5<<20 {
+		limit = photo.SourceBytes
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
 	if err != nil {
 		return nil, 0, err
 	}
-	if len(body) > photoMaxBytes {
+	if len(body) > limit || photo.SourceBytes > 0 && len(body) != photo.SourceBytes {
 		return nil, 0, errors.New("photo is too large")
 	}
 	if photo.SourceSHA256 != "" {

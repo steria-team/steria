@@ -84,6 +84,12 @@ func run(ctx context.Context) error {
 			log.Printf("optional OSM enrichment unavailable: %v", err)
 		}
 	}
+	// Reviewed metadata only: private mode + explicit operator gate; media is not fetched here.
+	if auth.OwnerOnlyEnabled() && os.Getenv("MAP_CURATED_LANDMARK_PHOTOS_ENABLED") == "true" && os.Getenv("MAP_RESEARCH_DIR") != "" {
+		if e := maps.EnableCuratedLandmarkPhotos(os.Getenv("MAP_DATA_DIR")); e != nil {
+			log.Printf("curated landmarks unavailable: %v", e)
+		}
+	}
 	if drawings != nil && visitors != nil && os.Getenv("MAP_RESEARCH_DIR") != "" {
 		total, err := count("MAP_RESEARCH_PER_DAY", 20)
 		if err != nil {

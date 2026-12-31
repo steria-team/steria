@@ -2,6 +2,7 @@ package citymap
 
 import (
 	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/steria-team/steria/internal/houses"
@@ -17,7 +18,24 @@ var existingFeaturedIDs = map[string][]string{
 
 func (m *Map) FeaturedHouses(city string) []houses.House {
 	out := []houses.House{}
-	for _, id := range existingFeaturedIDs[city] {
+	ids := append([]string{}, existingFeaturedIDs[city]...)
+	var additional []string
+	for _, p := range m.curatedLandmarkPins {
+		if p.City == city {
+			additional = append(additional, p.FeatureID)
+		}
+	}
+	sort.Strings(additional)
+	ids = append(ids, additional...)
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if len(out) >= 7 {
+			break
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
 		d, ok := m.Detail(city, id)
 		if !ok || d.City != city || d.ID != id || d.PhotoStatus != "ready" {
 			continue

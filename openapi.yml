@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.12
+  version: 0.25.14
   description: |
     Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2966,6 +2966,8 @@ components:
         identity_basis: {type: string, enum: [reviewed_exact_subject], description: Проверенная вручную привязка точного фасада}
         subject_id: {type: string, description: Идентификатор проверенного контура}
         source_sha1: {type: string, description: SHA1 точного проверенного исходного файла Commons}
+        original_url: {type: string, format: uri, description: Прямая оригинальная ссылка на файл, отличается от проверенной уменьшенной копии}
+        visual_scope: {type: string, description: Проверенный вид и ограничения кадра; частичный вид не означает целый фасад}
         usage: {type: string, enum: [display_only], description: Подлинное фото только для отображения; ИИ не использует}
         generation_eligible: {type: boolean, description: false для display-only; новое рисование запрещено}
     Suggestion:

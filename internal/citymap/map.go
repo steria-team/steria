@@ -116,23 +116,25 @@ type cityIndex struct {
 	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
 }
 type Map struct {
-	viewportFreeKnown   map[string]bool
-	unifiedFreeProvider UnifiedProvider
-	unifiedAutoGuard    *aiauto.Guard
-	mskPhotoReview      *mskPhotoReview
-	unifiedConfigured   bool
-	unified             *UnifiedResearch
-	unifiedFreeClaims   UnifiedFreeClaims
-	unifiedPaidReady    func() bool
-	sharedFeedMu        sync.Mutex
-	sharedFeeds         map[string]sharedFeedCache
-	cities              []City
-	indexes             map[string]*cityIndex
-	research            *Research
-	samuiSearch         *searchIndex
-	samuiHouses         map[string]string
-	osm                 *osmEnrichment
-	metro               map[string]*diskCity
+	curatedLandmarkPins     map[string]curatedLandmarkPin
+	curatedLandmarkHouseIDs map[string]string
+	viewportFreeKnown       map[string]bool
+	unifiedFreeProvider     UnifiedProvider
+	unifiedAutoGuard        *aiauto.Guard
+	mskPhotoReview          *mskPhotoReview
+	unifiedConfigured       bool
+	unified                 *UnifiedResearch
+	unifiedFreeClaims       UnifiedFreeClaims
+	unifiedPaidReady        func() bool
+	sharedFeedMu            sync.Mutex
+	sharedFeeds             map[string]sharedFeedCache
+	cities                  []City
+	indexes                 map[string]*cityIndex
+	research                *Research
+	samuiSearch             *searchIndex
+	samuiHouses             map[string]string
+	osm                     *osmEnrichment
+	metro                   map[string]*diskCity
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -176,7 +178,7 @@ func Load(dir string, legacy *houses.Index, cacheDirs ...string) (*Map, error) {
 			if err == nil {
 				var compressed io.Reader = file
 				compressedHash := sha256.New()
-				if c.ID == "spb" {
+				if c.ID == "spb" || c.ID == "samui" {
 					compressed = io.TeeReader(file, compressedHash)
 				}
 				var stream *gzip.Reader
@@ -184,7 +186,7 @@ func Load(dir string, legacy *houses.Index, cacheDirs ...string) (*Map, error) {
 				if err == nil {
 					err = readFeatures(stream, c, idx, legacy)
 					stream.Close()
-					if err == nil && c.ID == "spb" {
+					if err == nil && (c.ID == "spb" || c.ID == "samui") {
 						// Hash the exact transport while the existing decoder reads.
 						idx.freeTransportSHA256 = hex.EncodeToString(compressedHash.Sum(nil))
 					}

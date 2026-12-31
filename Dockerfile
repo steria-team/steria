@@ -80,6 +80,8 @@ ENV MAP_APPROXIMATE_ILLUSTRATION_ENABLED=true
 ENV MAP_UNIFIED_BUILDING_RESEARCH_ENABLED=true
 ENV AUTO_AI_ENABLED=false
 ENV AUTO_AI_INITIAL_ENABLED=false
+# Curated source pins staged; never activate implicitly with the auto budget.
+ENV MAP_CURATED_LANDMARK_PHOTOS_ENABLED=false
 ENV MAP_UNIFIED_RESEARCH_SOURCE_HOSTS=ru.wikipedia.org,en.wikipedia.org,th.wikipedia.org,www.gov.spb.ru,www.mos.ru,um.mos.ru,www.nps.gov
 ENV MAP_UNIFIED_RESEARCH_PER_VISITOR=5
 ENV MAP_UNIFIED_RESEARCH_PER_DAY=100

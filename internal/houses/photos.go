@@ -42,6 +42,9 @@ type Photo struct {
 	SubjectID                 string `json:"subject_id,omitempty"`
 	SourceSHA1                string `json:"source_sha1,omitempty"`
 	SourceSHA256              string `json:"-"`
+	SourceBytes               int    `json:"-"`
+	OriginalURL               string `json:"original_url,omitempty"`
+	VisualScope               string `json:"visual_scope,omitempty"`
 	CaptureDate               string `json:"capture_date,omitempty"`
 	CurrentAppearanceVerified *bool  `json:"current_appearance_verified,omitempty"`
 	Usage                     string `json:"usage,omitempty"`

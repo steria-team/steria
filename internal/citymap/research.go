@@ -1352,6 +1352,13 @@ func (m *Map) HouseByID(id string) (houses.House, bool) {
 		}
 	}
 	if !ok {
+		if pinned, exists := m.curatedLandmarkHouseIDs[id]; exists {
+			if p, found := m.curatedLandmarkPins[pinned]; found {
+				city, feature, ok = p.City, p.FeatureID, true
+			}
+		}
+	}
+	if !ok {
 		return houses.House{}, false
 	}
 	d, ok := m.Detail(city, feature)
