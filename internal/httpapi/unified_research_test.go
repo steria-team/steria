@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestUnifiedHTTPEqualForAllExplicitIntentOwnerUsage(t *testing.T) {
 	})
 	if e = m.EnableUnifiedResearch(dir, 5, 100, 600000, true, func(context.Context, citymap.ResearchRequest, func(string)) (citymap.ResearchResult, error) {
 		calls.Add(1)
-		return citymap.ResearchResult{Facts: map[string]citymap.Fact{"style": {Value: "Modernism", Source: citymap.Source{URL: "https://museum.example/building"}}}}, nil
+		return citymap.ResearchResult{Facts: map[string]citymap.Fact{"style": {Value: "Modernism", Source: citymap.Source{URL: "https://museum.example/building"}}}, UnifiedDiagnostics: &citymap.UnifiedDiagnostics{CandidateResults: 1, Hosts: []citymap.UnifiedHostDiagnostic{{Host: "www.mos.ru", Results: 1, NotApproved: 1}}}}, nil
 	}); e != nil {
 		t.Fatal(e)
 	}
@@ -100,10 +101,27 @@ func TestUnifiedHTTPEqualForAllExplicitIntentOwnerUsage(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if d.BuildingFacts["style"].Value != "Modernism" || d.BuildingFacts["style"].Confidence != "ai_found" || d.SearchAvailable || calls.Load() != 1 {
+	if d.BuildingFacts["style"].Value != "Modernism" || d.BuildingFacts["style"].Confidence != "ai_found" || d.SearchAvailable || d.Diagnostics != nil || calls.Load() != 1 {
 		t.Fatal(d)
 	}
 	job := d.JobID
+	ownerView := do("GET", path+"&accuracy=expanded", owner, "")
+	var ownerDetail citymap.UnifiedDetail
+	if ownerView.Code != 200 || json.Unmarshal(ownerView.Body.Bytes(), &ownerDetail) != nil || ownerDetail.Diagnostics == nil || len(ownerDetail.Diagnostics.Hosts) != 1 {
+		t.Fatal(ownerView.Code, ownerView.Body)
+	}
+	tracePath := "/v1/admin/building-research/jobs/" + job
+	if trace := do("GET", tracePath, two, ""); trace.Code != 403 {
+		t.Fatal(trace.Code, trace.Body)
+	}
+	trace := do("GET", tracePath, owner, "")
+	var tr citymap.UnifiedJobTrace
+	if trace.Code != 200 || json.Unmarshal(trace.Body.Bytes(), &tr) != nil || tr.JobID != job || tr.Diagnostics == nil || len(tr.Diagnostics.Hosts) != 1 || tr.JobReservedMilliRub != 3000 || strings.Contains(trace.Body.String(), "user_hash") || strings.Contains(trace.Body.String(), "23 Shore Road") || calls.Load() != 1 {
+		t.Fatal(trace.Code, trace.Body)
+	}
+	if trace := do("GET", "/v1/admin/building-research/jobs/invalid", owner, ""); trace.Code != 404 {
+		t.Fatal(trace.Code, trace.Body)
+	}
 	rr = do("GET", path+"&accuracy=strict", two, "")
 	var strict citymap.UnifiedDetail
 	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &strict) != nil || strict.Accuracy != "strict" || strict.JobID != job || strict.BuildingFacts["style"].Confidence != "unknown" || strict.BuildingFacts["years"].Value != "1920" || len(strict.FilteredFields) != 1 || strict.FilteredFields[0] != "style" || calls.Load() != 1 {

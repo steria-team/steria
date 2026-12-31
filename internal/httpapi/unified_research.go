@@ -102,4 +102,19 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 		writeJSON(w, 200, d)
 	})
 	mux.HandleFunc("OPTIONS /v1/admin/building-research/usage", preflight("GET, HEAD, OPTIONS"))
+	mux.HandleFunc("GET /v1/admin/building-research/jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if token == "" || visitors == nil || !visitors.Owner(token) {
+			writeError(w, 403, "owner required")
+			return
+		}
+		d, ok := m.UnifiedJobTrace(r.PathValue("id"))
+		if !ok {
+			writeError(w, 404, "job unavailable")
+			return
+		}
+		writeJSON(w, 200, d)
+	})
+	mux.HandleFunc("OPTIONS /v1/admin/building-research/jobs/{id}", preflight("GET, HEAD, OPTIONS"))
 }

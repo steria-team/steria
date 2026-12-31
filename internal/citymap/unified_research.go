@@ -481,7 +481,9 @@ func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) U
 		out.Stage = j.Stage
 		out.Reason = j.Reason
 		out.JobID = j.ID
-		out.Diagnostics = j.Diagnostics
+		if owner {
+			out.Diagnostics = j.Diagnostics
+		}
 		out.BuildingFacts = mergeMissing(t.facts, j.Claims)
 		out.MissingFields = targetFields(out.BuildingFacts)
 		for _, field := range j.Missing {
@@ -903,6 +905,41 @@ func (m *Map) unifiedFeed(city string) (uint64, map[string]time.Time) {
 		}
 	}
 	return u.revision, out
+}
+
+// UnifiedJobTrace is an owner-only read of an exact existing admission, with
+// bounded diagnostic counts and the per-job guard journal. It contains no
+// account hash, public building address, source path, query or prompt.
+type UnifiedJobTrace struct {
+	JobID               string              `json:"job_id"`
+	Day                 string              `json:"day"`
+	Status              string              `json:"status"`
+	JobReservedMilliRub int                 `json:"job_reserved_milli_rub"`
+	Calls               []UnifiedCall       `json:"calls"`
+	Diagnostics         *UnifiedDiagnostics `json:"diagnostics,omitempty"`
+}
+
+func (m *Map) UnifiedJobTrace(id string) (UnifiedJobTrace, bool) {
+	if m.unified == nil || len(id) != 32 {
+		return UnifiedJobTrace{}, false
+	}
+	if _, e := hex.DecodeString(id); e != nil {
+		return UnifiedJobTrace{}, false
+	}
+	u := m.unified
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, j := range u.db.Jobs {
+		if j.ID != id {
+			continue
+		}
+		status := j.Status
+		if u.broken && (status == "queued" || status == "running") {
+			status = "unknown"
+		}
+		return UnifiedJobTrace{JobID: j.ID, Day: j.Day, Status: status, JobReservedMilliRub: j.ReserveMilliRub, Calls: append([]UnifiedCall{}, j.Calls...), Diagnostics: j.Diagnostics}, true
+	}
+	return UnifiedJobTrace{}, false
 }
 
 // UnifiedUsage is an owner-only projection. No account identity, source

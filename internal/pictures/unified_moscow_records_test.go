@@ -65,10 +65,18 @@ func TestUnifiedMoscowStructuredRecordsAvoidExtraExtraction(t *testing.T) {
 	u := "https://ru.wikipedia.org/wiki/Exact_building"
 	req := citymap.ResearchRequest{City: "msk", Address: "Тверская улица, 10 к1", Scope: "building", UnifiedFields: []string{"years", "style"}}
 	page := `<table class="infobox"><caption>Жилой дом</caption><tr><th>Адрес</th><td>Москва, ул. Тверская, 10 к1</td></tr><tr><th>Год постройки</th><td>1910</td></tr><tr><th>Архитектурный стиль</th><td>модерн</td></tr></table>`
-	fake := &unifiedFixtureSearch{docs: []webSearchResult{{URL: u}}}
-	r := &managedRetrieval{search: fake, sourceHosts: map[string]bool{"ru.wikipedia.org": true}, wait: func(context.Context) error { return nil }, read: func(context.Context, string) (string, error) { return page, nil }}
+	fake := &unifiedFixtureSearch{docs: []webSearchResult{{URL: "https://catalog.ru/item?raw_query=private"}, {URL: "https://www.mos.ru/upload/official.pdf#page=2"}, {URL: "https://www.mos.ru/page?query=private"}, {URL: "https://www.mos.ru/private"}, {URL: u}}}
+	r := &managedRetrieval{search: fake, sourceHosts: map[string]bool{"ru.wikipedia.org": true, "www.mos.ru": true}, wait: func(context.Context) error { return nil }, read: func(_ context.Context, target string) (string, error) {
+		if target == "https://www.mos.ru/private" {
+			return "", errRetrievalPolicy
+		}
+		if target != u {
+			t.Fatal("unapproved or unsupported read", target)
+		}
+		return page, nil
+	}}
 	got, err := r.unifiedBuilding(t.Context(), req, func(string) {})
-	if err != nil || len(got.Claims) != 2 || fake.calls != 1 || fake.extract != 0 || got.UnifiedDiagnostics == nil || got.UnifiedDiagnostics.StructuredClaims != 2 || got.UnifiedDiagnostics.ExtractAttempts != 0 {
+	if err != nil || len(got.Claims) != 2 || fake.calls != 1 || fake.extract != 0 || got.UnifiedDiagnostics == nil || got.UnifiedDiagnostics.StructuredClaims != 2 || got.UnifiedDiagnostics.ExtractAttempts != 0 || got.UnifiedDiagnostics.PDFCandidates != 1 || len(got.UnifiedDiagnostics.Hosts) != 3 || got.UnifiedDiagnostics.Hosts[0].Host != "catalog.ru" || got.UnifiedDiagnostics.Hosts[0].NotApproved != 1 || got.UnifiedDiagnostics.Hosts[1].PDF != 1 || got.UnifiedDiagnostics.Hosts[1].UnsafeURL != 1 || got.UnifiedDiagnostics.Hosts[1].PolicyDenied != 1 || got.UnifiedDiagnostics.Hosts[2].AcceptedEvidence != 1 {
 		t.Fatal(got, err, fake.calls, fake.extract)
 	}
 }

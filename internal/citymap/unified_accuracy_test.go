@@ -1,7 +1,10 @@
 package citymap
 
 import (
+	"encoding/json"
+	"fmt"
 	"github.com/steria-team/steria/internal/houses"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +43,44 @@ func TestUnifiedAccuracySameJobPreserveBaselineAndHideOnlyUnsupported(t *testing
 	}
 	if _, ok := UnifiedAccuracy("unsafe"); ok {
 		t.Fatal("unsupported mode")
+	}
+}
+
+func TestUnifiedDiagnosticHostsBoundedNoPathOrPrivateNames(t *testing.T) {
+	d := &UnifiedDiagnostics{CandidateResults: 15}
+	h := d.AddCandidateURL("https://WWW.MOS.RU/path?raw_query=private#anchor")
+	if h == nil || h.Host != "www.mos.ru" {
+		t.Fatal(h)
+	}
+	h.Record("unsafe_url")
+	d.AddCandidateURL("https://www.mos.ru/another").Record("pdf")
+	for _, u := range []string{"http://127.0.0.1/a", "https://[::1]/", "https://localhost/a", "https://server.local/", "https://server.localdomain/", "https://a.internal/", "https://user:private@public.ru/path", "https://public.ru:443/", "https://bad_host.ru/", "ftp://example.ru/"} {
+		if got := d.AddCandidateURL(u); got != nil {
+			t.Fatal("private/malformed host retained", u, got)
+		}
+	}
+	for i := 0; i < 13; i++ {
+		d.AddCandidateURL(fmt.Sprintf("https://host%d.ru/article", i)).Record("not_approved")
+	}
+	if got := d.AddCandidateURL("https://last.ru"); got == nil {
+		t.Fatal("valid fifteenth host missing")
+	}
+	// At most 15 distinct names; 16 actual candidates would be rejected by
+	// journal validation independently of the bounded collection.
+	if got := d.AddCandidateURL("https://extra.ru"); got != nil || len(d.Hosts) != 15 {
+		t.Fatal(got, len(d.Hosts))
+	}
+	if validUnifiedDiagnostics(d) {
+		t.Fatal("diagnostic candidate total mismatch")
+	}
+	d.Hosts = d.Hosts[:14]
+	if !validUnifiedDiagnostics(d) {
+		t.Fatal(d)
+	}
+	b, _ := json.Marshal(d)
+	for _, bad := range []string{"raw_query", "private#anchor", "/path", "/another", "/article", "127.0.0.1", "localhost", "server.local"} {
+		if strings.Contains(string(b), bad) {
+			t.Fatal("private or raw candidate retained", bad, string(b))
+		}
 	}
 }

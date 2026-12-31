@@ -371,14 +371,37 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 		}
 		for _, d := range docs[:min(5, len(docs))] {
 			diagnostics.CandidateResults++
+			hostDiagnostic := diagnostics.AddCandidateURL(d.URL)
+			if hostDiagnostic != nil && !r.sourceHosts[hostDiagnostic.Host] {
+				hostDiagnostic.Record("not_approved")
+				continue
+			}
 			// Explicitly count reviewed-host PDFs as unsupported candidates.
 			// Never fetch them from this path or relax query/fragment rules.
 			if p, e := url.Parse(d.URL); e == nil && p.Scheme == "https" && p.User == nil && p.Port() == "" && r.sourceHosts[strings.ToLower(p.Hostname())] && strings.HasSuffix(strings.ToLower(p.Path), ".pdf") {
 				diagnostics.PDFCandidates++
+				hostDiagnostic.Record("pdf")
 				continue
 			}
 			u, ok := safeRetrievalURL(d.URL)
-			if !ok || !generalSnippetEligible(req, d.URL) || !r.sourceHosts[strings.ToLower(u.Hostname())] || seenPage[d.URL] || reads >= 5 || generalTitleConflict(req, d.Title) {
+			if !ok || !generalSnippetEligible(req, d.URL) {
+				hostDiagnostic.Record("unsafe_url")
+				continue
+			}
+			if !r.sourceHosts[strings.ToLower(u.Hostname())] {
+				hostDiagnostic.Record("not_approved")
+				continue
+			}
+			if seenPage[d.URL] {
+				hostDiagnostic.Record("duplicate")
+				continue
+			}
+			if reads >= 5 {
+				hostDiagnostic.Record("read_limit")
+				continue
+			}
+			if generalTitleConflict(req, d.Title) {
+				hostDiagnostic.Record("title_conflict")
 				continue
 			}
 			seenPage[d.URL] = true
@@ -392,9 +415,16 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				if !errors.Is(e, errRetrievalPolicy) && !errors.Is(e, errRetrievalNotAllowed) {
 					readFailed = true
 					diagnostics.ReadFailed++
+					hostDiagnostic.Record("read_failed")
 				} else {
 					diagnostics.PolicyDenied++
+					hostDiagnostic.Record("policy_denied")
 				}
+				continue
+			}
+			if !unifiedPageAllowed(page) {
+				diagnostics.PolicyDenied++
+				hostDiagnostic.Record("policy_denied")
 				continue
 			}
 			structured := unifiedMoscowRecordClaims(req, d.URL, page)
@@ -405,6 +435,9 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			windows := unifiedPageWindows(req, page)
 			if len(structured) == 0 && len(windows) == 0 {
 				diagnostics.NoExactEvidence++
+				hostDiagnostic.Record("no_exact_evidence")
+			} else {
+				hostDiagnostic.Record("accepted_evidence")
 			}
 			if len(windows) > 0 {
 				sources = append(sources, generalEvidence{URL: d.URL, Kind: "direct_page", Passages: windows})
