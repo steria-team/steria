@@ -199,7 +199,7 @@ func TestResearchReservationAndRestartOverHTTP(t *testing.T) {
 	restarted := open(t, journal)
 	for _, r := range []*httptest.ResponseRecorder{request(restarted, "GET", public, ""), sessionRequest(restarted, "POST", start, visitor)} {
 		d := readAPIResponse[citymap.Detail](t, r, 200)
-		if d.Status != "partial" || d.PhotoStatus != "not_found" || d.Info["purpose"].Value != "Hotel" {
+		if d.Status != "partial" || d.PhotoStatus != "not_tried" || d.Info["purpose"].Value != "Hotel" {
 			t.Fatalf("restored card: %s", r.Body)
 		}
 	}

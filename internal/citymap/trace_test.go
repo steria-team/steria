@@ -70,7 +70,7 @@ func TestTraceDetachedClientSingleFlightAndPersistence(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if run.FinishedAt == nil || run.DurationMS == nil || run.SavedFacts["purpose"].Value != "Hotel" || run.PhotoStatus != "not_found" || calls.Load() != 1 || len(run.Photos) != 1 {
+	if run.FinishedAt == nil || run.DurationMS == nil || run.SavedFacts["purpose"].Value != "Hotel" || run.PhotoStatus != "not_tried" || calls.Load() != 1 || len(run.Photos) != 1 {
 		t.Fatal(run, calls.Load())
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "research-traces", runID+".json"))
@@ -139,7 +139,7 @@ func TestTraceRawMalformedAndBounds(t *testing.T) {
 // Capture the real durable files at both sides of the card commit, then
 // restore the still-active trace as if the process crashed between writes.
 func TestTraceCardCommitCrashWindows(t *testing.T) {
-	for _, mode := range []string{"initial", "photo", "refresh", "refresh_failed"} {
+	for _, mode := range []string{"initial", "refresh", "refresh_failed"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
 			m := loadFixture(t)
@@ -151,14 +151,11 @@ func TestTraceCardCommitCrashWindows(t *testing.T) {
 			fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
 				calls.Add(1)
 				stage("research")
-				if req.PhotoOnly != (mode == "photo") || req.Refresh != (mode == "refresh" || mode == "refresh_failed") {
+				if req.PhotoOnly || !req.SkipPhoto || req.Refresh != (mode == "refresh" || mode == "refresh_failed") {
 					t.Errorf("wrong mode: %+v", req)
 				}
 				close(started)
 				<-gate
-				if mode == "photo" {
-					return ResearchResult{PhotoAttempted: true, Photo: &LicensedPhoto{Source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/F.jpg/960px-F.jpg", Page: "https://commons.wikimedia.org/wiki/File:F.jpg", License: "CC BY 4.0", LicenseURL: "https://creativecommons.org/licenses/by/4.0/", CheckedAt: "2026-12-30T10:00:00Z", Author: "Public Photographer", Lat: req.Lat, Lon: req.Lon}}, nil
-				}
 				if mode == "refresh_failed" {
 					return ResearchResult{}, context.DeadlineExceeded
 				}
@@ -170,9 +167,7 @@ func TestTraceCardCommitCrashWindows(t *testing.T) {
 			r := m.research
 			if mode != "initial" {
 				rec := record{Status: "partial", Stage: "done", Info: old, At: time.Now().Add(-time.Hour), AlgorithmVersion: 0}
-				if mode != "photo" {
-					rec.PhotoCheckedAt = time.Now()
-				}
+				rec.PhotoCheckedAt = time.Now()
 				r.db.Records[key("samui", id)] = rec
 				if err := r.save(); err != nil {
 					t.Fatal(err)
@@ -263,9 +258,7 @@ func TestTraceCardCommitCrashWindows(t *testing.T) {
 				}
 				q := reopened.Quota("visitor", false)
 				want := 4
-				if mode == "photo" {
-					want = 5
-				}
+
 				if *q.PersonalRemaining != want || *q.GlobalRemaining != want || calls.Load() != 1 {
 					t.Fatal(q, calls.Load())
 				}

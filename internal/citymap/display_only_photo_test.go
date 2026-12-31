@@ -91,7 +91,7 @@ func TestYandexPhotoDiscoveryOnlyOwnerExplicitOnce(t *testing.T) {
 	}
 	m := open()
 	id := "msk-osm-way-128945764"
-	if _, code, _ := m.StartAutomaticPhoto("msk", id, "owner"); code != 202 {
+	if _, code, _ := m.StartPhoto("msk", id, "owner", true); code != 202 {
 		t.Fatal(code)
 	}
 	if q := <-calls; q.AllowYandexPhotoDiscovery || q.YandexPhotoReserved {
@@ -110,7 +110,7 @@ func TestYandexPhotoDiscoveryOnlyOwnerExplicitOnce(t *testing.T) {
 	}
 	wait(m, id)
 	other := "msk-osm-way-49494822"
-	if _, code, _ := m.StartPhoto("msk", other, "visitor", false); code != 202 {
+	if _, code, _ := m.StartPhoto("msk", other, "owner", true); code != 202 {
 		t.Fatal(code)
 	}
 	if q := <-calls; q.AllowYandexPhotoDiscovery || q.YandexPhotoReserved {

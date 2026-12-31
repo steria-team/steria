@@ -223,7 +223,7 @@ func TestNYCFreePhotoAndPaidGate(t *testing.T) {
 		t.Fatal("unexpected provider call", r)
 	default:
 	}
-	if _, code, err := m.StartPhoto("nyc", d.ID, "user", false); code != 202 || err != nil {
+	if _, code, err := m.StartPhoto("nyc", d.ID, "owner", true); code != 202 || err != nil {
 		t.Fatal(code, err)
 	}
 	select {

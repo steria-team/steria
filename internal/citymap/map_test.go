@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/steria-team/steria/internal/houses"
 )
 
 const fixture = `{"type":"FeatureCollection","features":[{"type":"Feature","id":"samui-osm-way-123","geometry":{"type":"Polygon","coordinates":[[[99.99,9.5],[100.01,9.5],[100.01,9.52],[99.99,9.52],[99.99,9.5]],[[99.995,9.505],[100.005,9.505],[100.005,9.515],[99.995,9.515],[99.995,9.505]]]},"properties":{"name":"Test Building","source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/way/123"}},{"type":"Feature","id":"samui-osm-way-124","geometry":{"type":"Point","coordinates":[100.01,9.51]},"properties":{"source":"OpenStreetMap"}}]}`
@@ -155,71 +157,59 @@ func TestCompressedDiskGeometryMatchesMemory(t *testing.T) {
 	}
 }
 
-func TestSamuiCardPhotoBackfillSingleFlight(t *testing.T) {
+func TestSamuiLegacyCardTextNeverBackfillsPhoto(t *testing.T) {
 	m := loadFixture(t)
 	dir := t.TempDir()
 	id := "samui-osm-way-123"
-	// Seed a legacy text-only result from old backend.
 	old := func(context.Context, string, string, string) (map[string]Fact, error) {
 		return map[string]Fact{"purpose": {Value: "Hotel", Source: Source{URL: "https://hotel.example/info"}, CheckedAt: "2026-12-30T10:00:00Z"}, "years": {Value: "2010", Source: Source{URL: "https://hotel.example/info"}, CheckedAt: "2026-12-30T10:00:00Z"}}, nil
 	}
-	if err := m.EnableResearch(dir, 1, 1, old); err != nil {
-		t.Fatal(err)
+	if e := m.EnableResearch(dir, 1, 1, old); e != nil {
+		t.Fatal(e)
 	}
 	if _, status, _ := m.Start(context.Background(), "samui", id, "u"); status != 202 {
 		t.Fatal(status)
 	}
-	wait := func(m *Map, status string) Detail {
-		deadline := time.Now().Add(2 * time.Second)
+	wait := func(m *Map) Detail {
+		until := time.Now().Add(2 * time.Second)
 		for {
 			d, _ := m.Detail("samui", id)
-			if d.Status == status {
+			if d.Status == "partial" {
 				return d
 			}
-			if time.Now().After(deadline) {
+			if time.Now().After(until) {
 				t.Fatal(d)
 			}
 			time.Sleep(time.Millisecond)
 		}
 	}
-	wait(m, "partial")
-	oldCard, _ := m.Detail("samui", id)
-	if oldCard.PhotoStatus != "not_tried" {
-		t.Fatal(oldCard)
+	d := wait(m)
+	if d.PhotoStatus != "not_tried" {
+		t.Fatal(d)
 	}
 	m = loadFixture(t)
-	gate := make(chan struct{})
 	var calls atomic.Int32
-	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+	fn := func(context.Context, ResearchRequest, func(string)) (ResearchResult, error) {
 		calls.Add(1)
-		if !req.PhotoOnly || req.ID != id || req.Name != "Test Building" || req.Lat == 0 {
-			t.Errorf("not a photo-only request: %+v", req)
-		}
-		stage("photos")
-		<-gate
-		return ResearchResult{PhotoAttempted: true}, nil
+		return ResearchResult{}, nil
 	}
-	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
-		t.Fatal(err)
+	if e := m.EnableFullResearch(dir, 1, 1, fn); e != nil {
+		t.Fatal(e)
 	}
-	// Already exhausted the paid quota. Photo-only doesn't consume another order.
-	for _, u := range []string{"u", "other"} {
-		if d, code, _ := m.Start(context.Background(), "samui", id, u); code != 202 || len(d.Info) != 2 || d.Stage != "photos" {
-			t.Fatal(d, code)
-		}
+	// Visitor already exhausted paid quota. No opportunistic photo-only work.
+	if d, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 429 || d.PhotoStatus != "not_tried" || calls.Load() != 0 {
+		t.Fatal(d, code)
 	}
-	close(gate)
-	d := wait(m, "partial")
-	if d.PhotoStatus != "not_found" || len(d.Info) != 2 || calls.Load() != 1 || m.research.db.Total != 1 {
-		t.Fatal(d, calls.Load())
+	if d, code, _ := m.StartPhoto("samui", id, "u", false); code != 403 || d.PhotoStatus != "not_tried" {
+		t.Fatal(d, code)
 	}
-	// Persisted no-match must not loop after a restart or any visitor.
 	m = loadFixture(t)
-	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
-		t.Fatal(err)
+	if e := m.EnableFullResearch(dir, 1, 1, fn); e != nil {
+		t.Fatal(e)
 	}
-	if d, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 429 || d.PhotoStatus != "not_found" || calls.Load() != 1 || d.ResearchRefreshAvailable == nil || !*d.ResearchRefreshAvailable {
-		t.Fatal(d, code, calls.Load())
+	d, _ = m.Detail("samui", id)
+	if d.PhotoStatus != "not_tried" || calls.Load() != 0 {
+		t.Fatal(d)
 	}
 	feed, total, next := m.HouseFeed("samui", 0, 1)
 	if total != 1 || next != nil || len(feed) != 1 || feed[0].Purpose.Now != "Hotel" || *feed[0].Years != "2010" || feed[0].FeatureID != id {
@@ -234,6 +224,12 @@ func TestSamuiStagesAndLicensedPhotoPersist(t *testing.T) {
 	gate := make(chan struct{})
 	step := make(chan struct{})
 	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
+		if req.PhotoOnly {
+			return ResearchResult{PhotoAttempted: true, Photo: &LicensedPhoto{Source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Test.jpg/960px-Test.jpg", Page: "https://commons.wikimedia.org/wiki/File:Test.jpg", Author: "Photographer", License: "CC BY 4.0", LicenseURL: "https://creativecommons.org/licenses/by/4.0/", CheckedAt: "2026-12-30T10:00:00Z", Lat: req.Lat, Lon: req.Lon}}, nil
+		}
+		if !req.SkipPhoto {
+			t.Error("ordinary owner text may publish photo")
+		}
 		stage("research")
 		stage("checking_sources")
 		close(step)
@@ -244,7 +240,7 @@ func TestSamuiStagesAndLicensedPhotoPersist(t *testing.T) {
 	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
 		t.Fatal(err)
 	}
-	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 202 {
+	if _, code, _ := m.StartAuthenticated(context.Background(), "samui", id, "owner", true); code != 202 {
 		t.Fatal(code)
 	}
 	<-step
@@ -268,7 +264,24 @@ func TestSamuiStagesAndLicensedPhotoPersist(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	// Restart proves facts, photo and stable ID survive.
+	if d.PhotoStatus != "not_tried" || d.House.(houses.House).Photo != nil {
+		t.Fatal("text published photo", d)
+	}
+	if d, code, _ := m.StartPhoto("samui", id, "owner", true); code != 202 {
+		t.Fatal(d, code)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for {
+		d, _ = m.Detail("samui", id)
+		if d.PhotoStatus == "ready" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// Restart proves the separately published photo, facts and stable ID survive.
 	m = loadFixture(t)
 	if err := m.EnableFullResearch(dir, 1, 1, fn); err != nil {
 		t.Fatal(err)
@@ -328,7 +341,7 @@ func TestLegacyNegativeOneRefreshPersistsAcrossRestart(t *testing.T) {
 	var calls atomic.Int32
 	fn := func(ctx context.Context, req ResearchRequest, stage func(string)) (ResearchResult, error) {
 		calls.Add(1)
-		if !req.Refresh || req.PhotoOnly || req.SkipPhoto {
+		if !req.Refresh || req.PhotoOnly || !req.SkipPhoto {
 			t.Errorf("incorrect refresh %+v", req)
 		}
 		stage("research")
@@ -348,7 +361,7 @@ func TestLegacyNegativeOneRefreshPersistsAcrossRestart(t *testing.T) {
 	}
 	close(gate)
 	d := wait(m, "not_found")
-	if d.ResearchAlgorithmVersion != researchAlgorithmVersion || d.ResearchRefreshAvailable == nil || *d.ResearchRefreshAvailable || d.PhotoStatus != "not_found" || calls.Load() != 1 {
+	if d.ResearchAlgorithmVersion != researchAlgorithmVersion || d.ResearchRefreshAvailable == nil || *d.ResearchRefreshAvailable || d.PhotoStatus != "not_tried" || calls.Load() != 1 {
 		t.Fatal(d, calls.Load())
 	}
 	m = loadFixture(t)
@@ -408,21 +421,18 @@ func TestLegacyPartialEnrichmentKeepsVerifiedFacts(t *testing.T) {
 		t.Fatal(code)
 	}
 	d := wait(m, "partial")
-	if d.PhotoStatus != "not_found" || d.ResearchRefreshAvailable == nil || !*d.ResearchRefreshAvailable {
-		t.Fatal(d)
-	}
-	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 202 {
-		t.Fatal(code)
-	}
-	d = wait(m, "partial")
-	if d.Info["purpose"].Value != "Hotel" || !d.Info["purpose"].IsVerified() || d.Info["years"].Value != "2010" || d.Info["years"].IsVerified() || d.ResearchRefreshAvailable == nil || *d.ResearchRefreshAvailable || d.ResearchAlgorithmVersion != researchAlgorithmVersion || calls.Load() != 2 {
+	if d.PhotoStatus != "not_tried" || d.Info["purpose"].Value != "Hotel" || !d.Info["purpose"].IsVerified() || d.Info["years"].Value != "2010" || d.Info["years"].IsVerified() || d.ResearchRefreshAvailable == nil || *d.ResearchRefreshAvailable || d.ResearchAlgorithmVersion != researchAlgorithmVersion || calls.Load() != 1 {
 		t.Fatal(d, calls.Load())
 	}
+	if _, code, _ := m.Start(context.Background(), "samui", id, "u"); code != 200 {
+		t.Fatal(code)
+	}
+
 	m = loadFixture(t)
 	if err := m.EnableFullResearch(dir, 5, 5, fn); err != nil {
 		t.Fatal(err)
 	}
-	if d, code, _ := m.Start(context.Background(), "samui", id, "other"); code != 200 || d.Info["years"].IsVerified() || calls.Load() != 2 {
+	if d, code, _ := m.Start(context.Background(), "samui", id, "other"); code != 200 || d.Info["years"].IsVerified() || calls.Load() != 1 {
 		t.Fatal(d, code, calls.Load())
 	}
 	feed, total, _ := m.HouseFeed("samui", 0, 20)

@@ -55,7 +55,7 @@ func TestPurposeSearchDurableSeparateAndQuota(t *testing.T) {
 	if _, code, _ := m.StartPurpose("msk", id, "other", false); code != 202 {
 		t.Fatal(code)
 	}
-	if d, code, _ := m.StartPhoto("msk", id, "u", false); code != 429 || d.PhotoReason != "busy" {
+	if d, code, _ := m.StartPhoto("msk", id, "owner", true); code != 429 || d.PhotoReason != "busy" {
 		t.Fatal(code, d)
 	}
 	if _, code, _ := m.StartPurpose("msk", "msk-osm-way-4", "u", false); code != 429 {

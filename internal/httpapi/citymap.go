@@ -130,6 +130,14 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 			writeError(w, 401, "sign in to search photos")
 			return
 		}
+		if !visitors.Owner(token) {
+			writeError(w, http.StatusForbidden, "owner required to add photos")
+			return
+		}
+		if r.Header.Get(paidIntentHeader) != explicitPaidIntent {
+			writeError(w, http.StatusPreconditionRequired, "explicit owner photo action required")
+			return
+		}
 		var d citymap.Detail
 		var status int
 		var err error
@@ -301,21 +309,11 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				return
 			}
 			status := 200
-			if r.Method == http.MethodGet && r.URL.Query().Get("auto_photo") == "1" && visitors != nil {
-				if token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); bearer {
-					if user, authenticated := visitors.User(token); authenticated {
-						// Even a free job is allowed only from a real opted-in card request.
-						// Polls, feeds, guests, HEAD and ordinary GET remain side-effect free.
-						if started, code, err := m.StartAutomaticPhoto(city, id, user); err == nil && code == 202 {
-							if r.URL.Query().Get("enrichment") == "1" {
-								detail, _ = m.EnrichedDetail(city, id)
-							} else {
-								detail = started
-							}
-							w.Header().Set("Retry-After", "3")
-						}
-					}
-				}
+			// Legacy auto_photo=1 is deliberately read-only for everyone.
+			// Only an explicit owner action may add a photo.
+			owner := false
+			if token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); bearer && visitors != nil {
+				owner = visitors.Owner(token)
 			}
 			if r.Method == http.MethodPost {
 				token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -329,7 +327,7 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 					return
 				}
 				var err error
-				owner := visitors.Owner(token)
+				owner = visitors.Owner(token)
 				if r.URL.Query().Get("night") == "1" {
 					if r.URL.Query().Get("algorithm") != "managed" {
 						writeError(w, 400, "night experiment requires managed")
@@ -345,6 +343,23 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 				}
 				quota := m.Quota(user, owner)
 				detail.Quota = &quota
+			}
+			// Public responses retain published photo and provenance, but
+			// cannot advertise owner-only additions.
+			if !owner {
+				off := false
+				if detail.PhotoSearchAvailable != nil {
+					detail.PhotoSearchAvailable = &off
+				}
+				if detail.AutoPhotoAvailable != nil {
+					detail.AutoPhotoAvailable = &off
+				}
+				if detail.YandexPhotoSearchAvailable != nil {
+					detail.YandexPhotoSearchAvailable = &off
+				}
+				if detail.PhotoStatus == "not_tried" && detail.PhotoReason == "" {
+					detail.PhotoReason = "owner_photo_required"
+				}
 			}
 			if h, ok := detail.House.(houses.House); ok {
 				if candidate, yes := m.ApproximateCandidate(detail); yes {
