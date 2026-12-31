@@ -119,7 +119,7 @@ func aiExpenseWorkflow(ctx context.Context) string {
 
 func validAIExpenseWorkflow(s string) bool {
 	switch s {
-	case "drawing_classic", "drawing_beta", "drawing_approximate", "drawing_night_approximate", "drawing_night_geometry", "purpose", "biography", "city_purpose", "city_research", "managed_research", "moscow_pilot", "msk_photo_experiment", "msk_photo_experiment_v2", mskSmartWorkflow, "photo_discovery", "unified_research", "unspecified":
+	case "drawing_classic", "drawing_beta", "drawing_approximate", "drawing_night_approximate", "drawing_night_geometry", "purpose", "biography", "city_purpose", "city_research", "managed_research", "moscow_pilot", "msk_photo_experiment", "msk_photo_experiment_v2", mskSmartWorkflow, mskPDFWorkflow, "photo_discovery", "unified_research", "unspecified":
 		return true
 	}
 	return false
@@ -156,8 +156,20 @@ func validAIExpenseCall(c AIExpenseCall) bool {
 			return false
 		}
 	}
-	if c.Workflow == mskSmartWorkflow || c.Operation == mskSmartOperation || c.ExperimentID != "" {
-		if c.Workflow != mskSmartWorkflow || c.Operation != mskSmartOperation || !validMskSmartID(c.ExperimentID) || c.UnifiedJobID != "" || c.ReservedMilliRub == nil || *c.ReservedMilliRub != mskSmartReserve {
+	if c.Workflow == mskSmartWorkflow || c.Workflow == mskPDFWorkflow || c.Operation == mskSmartOperation || c.ExperimentID != "" {
+		if c.UnifiedJobID != "" || c.ReservedMilliRub == nil {
+			return false
+		}
+		switch c.Workflow {
+		case mskSmartWorkflow:
+			if c.Operation != mskSmartOperation || !validMskSmartID(c.ExperimentID) || *c.ReservedMilliRub != mskSmartReserve {
+				return false
+			}
+		case mskPDFWorkflow:
+			if c.Operation != "web_search" || !validMskPDFID(c.ExperimentID) || *c.ReservedMilliRub != mskPDFReserve {
+				return false
+			}
+		default:
 			return false
 		}
 	}
@@ -390,7 +402,7 @@ func (l *AIExpenseLedger) begin(ctx context.Context, spec aiExpenseSpec) (aiExpe
 	if experiment := mskSmartContextID(ctx); experiment != "" {
 		c.ExperimentID = experiment
 		for _, previous := range l.calls {
-			if previous.ExperimentID == experiment || previous.Workflow == mskSmartWorkflow && previous.Outcome != "observed" {
+			if previous.ExperimentID == experiment || (previous.Workflow == mskSmartWorkflow || previous.Workflow == mskPDFWorkflow) && previous.Outcome != "observed" {
 				return nil, ErrMskSmartLimit
 			}
 		}

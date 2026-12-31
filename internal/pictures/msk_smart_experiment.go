@@ -49,6 +49,7 @@ type MskSmartDiagnostics struct {
 	SnippetHits         int `json:"snippet_hits"`
 	KnownSourceRank     int `json:"known_source_rank"`
 	PDFHits             int `json:"pdf_hits"`
+	OfficialPDFHits     int `json:"official_pdf_hits,omitempty"`
 	ReviewedRouteHits   int `json:"reviewed_route_hits"`
 	UnreviewedRouteHits int `json:"unreviewed_route_hits"`
 	UnsafeHits          int `json:"unsafe_hits"`
@@ -58,12 +59,12 @@ func (d *MskSmartDiagnostics) valid() bool {
 	if d == nil || d.ReturnedHits < 0 || d.ReturnedHits > 5 {
 		return false
 	}
-	for _, n := range []int{d.ExactAddressClues, d.SnippetHits, d.KnownSourceRank, d.PDFHits, d.ReviewedRouteHits, d.UnreviewedRouteHits, d.UnsafeHits} {
+	for _, n := range []int{d.ExactAddressClues, d.SnippetHits, d.KnownSourceRank, d.PDFHits, d.OfficialPDFHits, d.ReviewedRouteHits, d.UnreviewedRouteHits, d.UnsafeHits} {
 		if n < 0 || n > d.ReturnedHits {
 			return false
 		}
 	}
-	return d.ExactAddressClues <= d.SnippetHits && d.ReviewedRouteHits+d.UnreviewedRouteHits+d.UnsafeHits == d.ReturnedHits
+	return d.ExactAddressClues <= d.SnippetHits && d.OfficialPDFHits <= d.PDFHits && d.ReviewedRouteHits+d.UnreviewedRouteHits+d.UnsafeHits == d.ReturnedHits
 }
 
 type MskSmartAttempt struct {
@@ -241,17 +242,20 @@ func (y *Yandex) smartDiscovery(ctx context.Context, id string) (_ *MskSmartDiag
 }
 
 func mskSmartLoad(dir string) (MskSmartStatus, error) {
-	s := MskSmartStatus{Version: 1, MaxMilliRub: mskSmartMax, AllowedIDs: []string{}, Attempts: []MskSmartAttempt{}}
-	b, e := os.ReadFile(filepath.Join(dir, mskSmartFile))
+	return mskDiscoveryLoad(dir, mskSmartFile, 1, mskSmartMax, mskSmartReserve, mskSmartID)
+}
+func mskDiscoveryLoad(dir, file string, version, maxRub, reserve int, trialID func(string) string) (MskSmartStatus, error) {
+	s := MskSmartStatus{Version: version, MaxMilliRub: maxRub, AllowedIDs: []string{}, Attempts: []MskSmartAttempt{}}
+	b, e := os.ReadFile(filepath.Join(dir, file))
 	if errors.Is(e, os.ErrNotExist) {
 		return s, nil
 	}
-	if e != nil || len(b) > 16000 || json.Unmarshal(b, &s) != nil || s.Version != 1 || s.MaxMilliRub != mskSmartMax || len(s.Attempts) > 4 || s.ReservedMilliRub != len(s.Attempts)*mskSmartReserve || s.Enabled || len(s.AllowedIDs) != 0 || s.Attempts == nil {
+	if e != nil || len(b) > 16000 || json.Unmarshal(b, &s) != nil || s.Version != version || s.MaxMilliRub != maxRub || len(s.Attempts) > 4 || s.ReservedMilliRub != len(s.Attempts)*reserve || s.Enabled || len(s.AllowedIDs) != 0 || s.Attempts == nil {
 		return s, ErrMskSmartUnavailable
 	}
 	seen := map[string]bool{}
 	for i, a := range s.Attempts {
-		if citymap.MoscowSmartDevAddress(a.ID) == "" || seen[a.ID] || a.At.IsZero() || a.ExperimentID != mskSmartID(a.ID) {
+		if citymap.MoscowSmartDevAddress(a.ID) == "" || seen[a.ID] || a.At.IsZero() || a.ExperimentID != trialID(a.ID) {
 			return s, ErrMskSmartUnavailable
 		}
 		seen[a.ID] = true
@@ -271,6 +275,9 @@ func mskSmartLoad(dir string) (MskSmartStatus, error) {
 	return s, nil
 }
 func mskSmartSave(dir string, s MskSmartStatus) error {
+	return mskDiscoverySave(dir, mskSmartFile, s)
+}
+func mskDiscoverySave(dir, file string, s MskSmartStatus) error {
 	s.Enabled = false
 	s.AllowedIDs = []string{}
 	b, e := json.Marshal(s)
@@ -292,7 +299,7 @@ func mskSmartSave(dir string, s MskSmartStatus) error {
 	if e != nil {
 		return e
 	}
-	if e = os.Rename(f.Name(), filepath.Join(dir, mskSmartFile)); e != nil {
+	if e = os.Rename(f.Name(), filepath.Join(dir, file)); e != nil {
 		return e
 	}
 	d, e := os.Open(dir)
