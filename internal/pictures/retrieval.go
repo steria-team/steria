@@ -392,9 +392,10 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 			return "", sourceReadFailure(errRetrievalUnavailable, statusReason)
 		}
 		if r.unifiedPolicy && !robots {
-			tag := strings.ToLower(res.Header.Get("X-Robots-Tag"))
-			if strings.Contains(tag, "noai") || strings.Contains(tag, "nosnippet") || strings.Contains(tag, "noindex") {
-				return "", sourceReadFailure(errRetrievalPolicy, "page_header")
+			for _, tag := range res.Header.Values("X-Robots-Tag") {
+				if unifiedDirectiveDenied(tag) {
+					return "", sourceReadFailure(errRetrievalPolicy, "page_header")
+				}
 			}
 		}
 		typ := strings.ToLower(res.Header.Get("Content-Type"))
@@ -419,6 +420,17 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 			return "", sourceReadFailure(errRetrievalUnavailable, fetchReason)
 		}
 		text := string(b)
+		// A unified page is complete or rejected; never discard an
+		// incomplete tail which might contain policy or restricted content.
+		if r.unifiedPolicy && !robots {
+			lower := strings.ToLower(text)
+			for _, tag := range []string{"script", "style", "noscript"} {
+				if i := strings.LastIndex(lower, "<"+tag); i >= 0 && strings.LastIndex(lower, "</"+tag) < i {
+					return "", sourceReadFailure(errRetrievalPolicy, "page_content")
+				}
+			}
+			return text, nil
+		}
 		// Discard incomplete active markup in a bounded prefix.
 		lower := strings.ToLower(text)
 		for _, tag := range []string{"script", "style", "noscript"} {

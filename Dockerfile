@@ -1,6 +1,6 @@
 FROM golang:1.26-alpine AS build
 WORKDIR /src
-COPY go.mod main.go ./
+COPY go.mod go.sum main.go ./
 COPY internal ./internal
 # The build time is what GET /v1/version reports as the last update.
 RUN CGO_ENABLED=0 go build -trimpath \
