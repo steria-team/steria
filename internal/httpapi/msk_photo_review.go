@@ -16,8 +16,8 @@ func addMskPhotoReview(mux *http.ServeMux, visitors *auth.Service, maps *citymap
 	const route = "/v1/admin/msk-photo-review"
 	owner := func(w http.ResponseWriter, r *http.Request) bool {
 		w.Header().Set("Cache-Control", "no-store")
-		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if token == "" || visitors == nil || !visitors.Owner(token) {
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer || len(r.Header.Values("Authorization")) != 1 || token == "" || visitors == nil || !visitors.Owner(token) {
 			writeError(w, 403, "owner required")
 			return false
 		}

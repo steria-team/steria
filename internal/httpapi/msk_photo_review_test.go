@@ -39,4 +39,30 @@ func TestMskPhotoReviewOwnerBoundary(t *testing.T) {
 			t.Fatal(tc.method, tc.path, w.Code, w.Body)
 		}
 	}
+	for _, methodPath := range []struct{ method, path string }{{"GET", root}, {"HEAD", root}, {"GET", root + id}, {"HEAD", root + id + "/preview"}, {"POST", root + id + "/decision"}} {
+		for _, authHeader := range []string{owner, "Basic " + owner, "Bearer", "Bearer  " + owner} {
+			r := httptest.NewRequest(methodPath.method, methodPath.path, strings.NewReader(`{"decision":"reject","confirm":true,"reason":"wrong_building"}`))
+			r.Header.Set("Authorization", authHeader)
+			r.Header.Set("X-Steria-Intent", "explicit-review")
+			w := httptest.NewRecorder()
+			app.ServeHTTP(w, r)
+			if w.Code != 403 {
+				t.Fatal(methodPath, authHeader[:min(len(authHeader), 6)], w.Code, w.Body)
+			}
+		}
+	}
+	// HEAD uses the same owner guard and never serves unverified media.
+	for _, tc := range []struct {
+		path string
+		code int
+	}{{root, 503}, {root + id, 503}, {root + id + "/preview", 404}} {
+		r := httptest.NewRequest("HEAD", tc.path, nil)
+		r.Header.Set("Authorization", "Bearer "+owner)
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, r)
+		if w.Code != tc.code {
+			t.Fatal(tc.path, w.Code)
+		}
+	}
+
 }
