@@ -60,3 +60,8 @@ jobs:
       # Import tests are entirely offline synthetic/real-shaped fixtures.
       - run: python -m unittest -v test_import_nyc
         working-directory: map-data/metropolises/nyc
+      # The public overlay is replayed from pinned evidence and committed transport
+      # bytes; the test performs no acquisition or provider request.
+      - run: python -m unittest -v test_build
+        working-directory: map-data/free-overlay
+      - run: python map-data/free-overlay/build.py --check

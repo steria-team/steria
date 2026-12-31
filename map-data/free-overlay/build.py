@@ -21,7 +21,7 @@ from shapely.geometry import Point, Polygon, shape
 ROOT = Path(__file__).resolve().parents[2]
 MAP = ROOT / "map-data"
 HERE = Path(__file__).resolve().parent
-VERSION = "free-building-overlay-v1-2026-12-31"
+VERSION = "free-building-overlay-v1-2026-12-31-batch2"
 WD = "https://www.wikidata.org/wiki/"
 OSM = "https://www.openstreetmap.org/"
 LEGAL = {
@@ -208,7 +208,8 @@ def build(evidence_raw):
                 if PROPERTY_FIELDS.get(prop) != field:
                     raise ValueError("P571/inception or unsupported property")
                 statements = source_statements(item, prop)
-                if len(statements) != 1 or value(statements[0]).get("id") != c["target_qid"]:
+                if (len(statements) != 1 or value(statements[0]).get("id") != c["target_qid"] or
+                        (c.get("review_sources") and statements[0]["id"].split("$")[0].lower() != qid.lower())):
                     raise ValueError("ambiguous or wrong source claim")
                 target = evidence["wiki_entities"][c["target_qid"]]
                 text = target["labels"].get("ru", target["labels"].get("en"))["value"]
@@ -256,6 +257,37 @@ def build(evidence_raw):
                       "map_snapshot":snapshot,"map_transport_sha256":maps_sha,"footprints_sha256":footprint_sha,
                       "geometry_sha256":sha(compact(f["geometry"])),"qid":qid,
                       "wikidata_point":wd_point,"legacy":legacy,"identity_review":c["identity_review"],"claims":[claim]}
+            # Additional structured claims use the same exact physical
+            # subject and pinned unqualified Wikidata statements. Batch 2
+            # also requires the frozen name and complete numbered address
+            # to equal current OSM tags, plus independent reviewed sources.
+            if city == "msk" and provider == "wikidata":
+                if (not c.get("review_sources") or
+                        not props.get("name") or props["name"] != tags.get("name") or
+                        not tags.get("addr:street") or not tags.get("addr:housenumber") or
+                        props.get("address") != tags["addr:street"] + ", " + tags["addr:housenumber"] or
+                        not all(u.startswith("https://") for u in c["review_sources"])):
+                    raise ValueError("batch 2 exact named/numbered address and review required")
+            for extra in c.get("additional_wikidata_claims", []):
+                ef, ep, eq = extra["field"], extra["property"], extra["target_qid"]
+                if (provider != "wikidata" or city != "msk" or not c.get("review_sources") or
+                        PROPERTY_FIELDS.get(ep) != ef or ef in {x["field"] for x in record["claims"]} or
+                        props.get("reported", {}).get(ef, {}).get("value") or props.get(ef)):
+                    raise ValueError("invalid or already known extra Wikidata field")
+                statements = source_statements(item, ep)
+                if (len(statements) != 1 or value(statements[0]).get("id") != eq or
+                        statements[0]["id"].split("$")[0].lower() != qid.lower()):
+                    raise ValueError("extra Wikidata claim not exact subject")
+                target = evidence["wiki_entities"][eq]
+                et = target["labels"].get("ru", target["labels"].get("en"))["value"]
+                if not et or len(et) > 300:
+                    raise ValueError("invalid extra Wikidata label")
+                record["claims"].append({"field":ef,"value":et,
+                    "precision":"source_architectural_style_label" if ep == "P149" else "source_property_label",
+                    "raw_value":eq,"source":{"title":"Wikidata","url":WD+qid,
+                    "source_id":f"{qid}/rev-{item['lastrevid']}/{ep}/{statements[0]['id']}",
+                    "match":"mapped physical building","license":lic,"license_url":lic_url,
+                    "snapshot":evidence["retrieved_at"]}})
             # Manually checked, atomized public source observations are
             # appended separately. Their source-licence is intentionally
             # unknown; do not treat an entire public page as open data.

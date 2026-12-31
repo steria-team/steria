@@ -100,7 +100,7 @@ func assembleFreeSnapshots(t *testing.T) string {
 }
 
 func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
-	if !freeBuildingOverlayOK || len(freeBuildingOverlay.Records) != 4 {
+	if !freeBuildingOverlayOK || len(freeBuildingOverlay.Records) != 10 {
 		t.Fatal("embedded reviewed overlay invalid")
 	}
 	dir := assembleFreeSnapshots(t)
@@ -191,6 +191,54 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 	// free source fields (including unresolved source disagreements).
 	// No paid provider or unified journal is installed for this check.
 	m.SetUnifiedFreeClaims(m.FreeBuildingClaims)
+	// Batch 2 uses two independent review paths: exact public identifiers
+	// plus a building-specific source corroborating the structured claim.
+	// The immutable pack stays unchanged and ordinary/unified reads agree.
+	expected := make(map[string]map[string]string)
+	expected["msk-osm-way-46932330"] = map[string]string{"architect": "Фёдор Осипович Шехтель", "style": "архитектура модерна"}
+	expected["msk-osm-way-48585251"] = map[string]string{"architect": "Калмыков, Александр Михайлович"}
+	expected["msk-osm-way-163742857"] = map[string]string{"architect": "Сергей Михайлович Гончаров"}
+	expected["msk-osm-way-52132579"] = map[string]string{"architect": "Ричард Нилл Фримен", "style": "неоготика"}
+	expected["msk-osm-way-48859890"] = map[string]string{"style": "русское узорочье"}
+	expected["msk-osm-way-45848497"] = map[string]string{"style": "конструктивистская архитектура"}
+	for id, fields := range expected {
+		t.Run("batch2/"+id, func(t *testing.T) {
+			facts := m.FreeBuildingClaims("msk", id)
+			if len(facts) != len(fields) {
+				t.Fatalf("unexpected new facts: %+v", facts)
+			}
+			raw, ok := m.Feature("msk", id)
+			if !ok {
+				t.Fatal("exact underlying map footprint missing")
+			}
+			d, ok := m.UnifiedRead("msk", id, "", false, index, nil)
+			if !ok || d.SearchAvailable {
+				t.Fatalf("read-only unified projection unavailable: %+v", d)
+			}
+			ordinary, ok := m.Detail("msk", id)
+			if !ok {
+				t.Fatal("ordinary detail missing")
+			}
+			for field, want := range fields {
+				values := facts[field]
+				if len(values) != 1 || values[0].Value != want || values[0].IsVerified() ||
+					values[0].Confidence != "source_reported" || values[0].Source.License != "CC0-1.0" ||
+					values[0].Source.SourceID == "" || raw.Properties.Reported[field].Value != "" {
+					t.Fatalf("missing, ambiguous or misattributed new field %s: %+v", field, values)
+				}
+				unified := d.BuildingFacts[field]
+				projected := ordinary.BuildingFacts[field]
+				if unified.Value != want || unified.Conflict || projected.Value != want ||
+					projected.Conflict || len(unified.Sources) != 1 || len(projected.Sources) != 1 ||
+					fieldIn(d.MissingFields, field) {
+					t.Fatalf("unified/ordinary projection mismatch %s: %+v, %+v", field, unified, projected)
+				}
+			}
+			if len(m.FreeBuildingClaims("bangkok", id)) != 0 {
+				t.Fatal("Moscow claim leaked across cities")
+			}
+		})
+	}
 	for _, tc := range []struct {
 		city, id, field, value string
 		conflict               bool

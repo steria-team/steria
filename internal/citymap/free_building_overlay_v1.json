@@ -1,6 +1,6 @@
 {
   "checked_at": "2026-12-31",
-  "input_sha256": "850f479412a97a7dfe9982472446bce6e130b5966f008e8f38e494b17bbdbe49",
+  "input_sha256": "ed2655e7fad203345670724e7c798898f51523ce6294b27d5468ac7b4b3608cb",
   "legacy_csv_gzip_sha256": "c1496d0ed97c7bae0899a52b7a89fe7412a143319cc10a5e27617e7dee8f61a3",
   "records": [
     {
@@ -136,6 +136,47 @@
       "city": "msk",
       "claims": [
         {
+          "field": "architect",
+          "precision": "source_property_label",
+          "raw_value": "Q4143239",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q118351535/rev-2249319023/P84/Q118351535$99a721b1-4a45-cc7f-e93c-4ce8dae75fa4",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q118351535"
+          },
+          "value": "Сергей Михайлович Гончаров"
+        }
+      ],
+      "feature_id": "msk-osm-way-163742857",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "d947bc0a17d2d037ac8c9b6c5ddfdff287d584352e6938b98e4842cc692d8c32",
+      "identity_review": "Moscow restoration book (page 190) explicitly identifies the Sveshnikova-Novikov mansion at Bolshaya Polyanka 45, credits S.M. Goncharov (not restoration architect), with facade photo.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-163742857",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "улица Большая Полянка, 45",
+      "osm_name": "Особняк Новиковых",
+      "qid": "Q118351535",
+      "scope": "building",
+      "source_id": "way/163742857",
+      "source_url": "https://www.openstreetmap.org/way/163742857",
+      "source_version": 8,
+      "wikidata_point": {
+        "lat": 55.73318333,
+        "lon": 37.62003374,
+        "precision": 1e-06,
+        "statement_id": "Q118351535$432AD112-70CD-47AB-B632-9F45E431BC1C"
+      }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
           "field": "years",
           "precision": "source_building_start_year",
           "raw_value": "1966",
@@ -180,6 +221,241 @@
       "source_url": "https://www.openstreetmap.org/way/30858316",
       "source_version": 11,
       "wikidata_point": null
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "style",
+          "precision": "source_architectural_style_label",
+          "raw_value": "Q841977",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q29413602/rev-1948242497/P149/Q29413602$10df659b-48d0-fea2-2eba-d8834e43c947",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q29413602"
+          },
+          "value": "конструктивистская архитектура"
+        }
+      ],
+      "feature_id": "msk-osm-way-45848497",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "59e50f8b4d1e0c6b906b6ad991685d238f55fabeb1b17efd687766239375f24e",
+      "identity_review": "Moscow capital-repair fund report explicitly identifies the communal residential building at Lesteva 18, not nearby residential ensemble, and calls it constructivism. OSM current complete building way and precise coordinate are tied to this house.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-45848497",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "улица Лестева, 18",
+      "osm_name": "Дом-коммуна РЖСКТ «Первое Замоскворецкое объединение»",
+      "qid": "Q29413602",
+      "scope": "building",
+      "source_id": "way/45848497",
+      "source_url": "https://www.openstreetmap.org/way/45848497",
+      "source_version": 18,
+      "wikidata_point": {
+        "lat": 55.71547923,
+        "lon": 37.61119432,
+        "precision": 1e-06,
+        "statement_id": "Q29413602$C9F8213C-03B1-401B-9ADB-25F10CF382E1"
+      }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "architect",
+          "precision": "source_property_label",
+          "raw_value": "Q1422362",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q4338224/rev-2276926996/P84/Q4338224$f3166e1f-4dd0-bdd2-6d72-a5ffdbcf642a",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q4338224"
+          },
+          "value": "Фёдор Осипович Шехтель"
+        },
+        {
+          "field": "style",
+          "precision": "source_architectural_style_label",
+          "raw_value": "Q1295040",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q4338224/rev-2276926996/P149/Q4338224$525D3A81-5A61-42AE-B45A-DA5E84A1772E",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q4338224"
+          },
+          "value": "архитектура модерна"
+        }
+      ],
+      "feature_id": "msk-osm-way-46932330",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "20e50cd4739df70ad5dbb29e7a4725bd99a6bcacc88b9657981e1e6384a22f0a",
+      "identity_review": "Federal heritage plan (item 1, separate footprint, Malaya Nikitskaya 6 structure 5) and Moscow architectural heritage survey name main mansion, architect F.O. Shekhtel and Art Nouveau, not adjacent service wing.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-46932330",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Малая Никитская улица, 6/2 с5",
+      "osm_name": "Особняк С. П. Рябушинского",
+      "qid": "Q4338224",
+      "scope": "building",
+      "source_id": "way/46932330",
+      "source_url": "https://www.openstreetmap.org/way/46932330",
+      "source_version": 42,
+      "wikidata_point": {
+        "lat": 55.758166666667,
+        "lon": 37.596305555556,
+        "precision": 2.7777777777778e-05,
+        "statement_id": "Q4338224$a89be6f2-4ceb-7e98-593a-0846a5673f55"
+      }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "architect",
+          "precision": "source_property_label",
+          "raw_value": "Q4210187",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q21026877/rev-2513540169/P84/Q21026877$73521a34-4954-238c-530d-cba515ba3d14",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q21026877"
+          },
+          "value": "Калмыков, Александр Михайлович"
+        }
+      ],
+      "feature_id": "msk-osm-way-48585251",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "3a344d0d8c446f0f969128181ecaff6f0f8776bb1862852c1055e4fd2503105b",
+      "identity_review": "The official heritage-register protective-order title expressly attributes the named I.L. Ding mansion to A. Kalmykov; separate current footprint is identified by the exact 3rd Rybinskaya 22 structure 4 address and public industrial heritage route.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-48585251",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "3-я Рыбинская улица, 22 с4",
+      "osm_name": "Особняк И. Л. Динга",
+      "qid": "Q21026877",
+      "scope": "building",
+      "source_id": "way/48585251",
+      "source_url": "https://www.openstreetmap.org/way/48585251",
+      "source_version": 35,
+      "wikidata_point": {
+        "lat": 55.790043,
+        "lon": 37.660772,
+        "precision": 1e-06,
+        "statement_id": "Q21026877$cdd65979-4af1-08a8-8d2a-c7a4f7174151"
+      }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "style",
+          "precision": "source_architectural_style_label",
+          "raw_value": "Q4401046",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q4504834/rev-2570152990/P149/Q4504834$d2619e8c-424b-0c61-e8fd-fbfb1fea36d6",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q4504834"
+          },
+          "value": "русское узорочье"
+        }
+      ],
+      "feature_id": "msk-osm-way-48859890",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "32afcb8878328733f063afd7913a6405f647b8ad26fe90b43a646ed53b2730ed",
+      "identity_review": "The diocesan restoration report and official directory identify the current physical Church of St Nicholas at Bersenevka, explicitly name Russian uzorochye, distinguish neighboring chambers and broader estate.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-48859890",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Берсеневская набережная, 18-20-22 с2",
+      "osm_name": "Церковь Святителя Николая Чудотворца На Берсеневке В Верхних Садовниках",
+      "qid": "Q4504834",
+      "scope": "building",
+      "source_id": "way/48859890",
+      "source_url": "https://www.openstreetmap.org/way/48859890",
+      "source_version": 39,
+      "wikidata_point": {
+        "lat": 55.74375,
+        "lon": 37.610694444444,
+        "precision": 2.7777777777778e-05,
+        "statement_id": "q4504834$39139855-28FE-4932-8A5F-0348E475AADF"
+      }
+    },
+    {
+      "city": "msk",
+      "claims": [
+        {
+          "field": "architect",
+          "precision": "source_property_label",
+          "raw_value": "Q1775325",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q4065175/rev-2570547478/P84/Q4065175$379E8706-D70B-4031-954D-5B9625CDA1B1",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q4065175"
+          },
+          "value": "Ричард Нилл Фримен"
+        },
+        {
+          "field": "style",
+          "precision": "source_architectural_style_label",
+          "raw_value": "Q186363",
+          "source": {
+            "license": "CC0-1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "Q4065175/rev-2570547478/P149/Q4065175$274C1E8E-473D-4842-8F12-E57AC1D83B40",
+            "title": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q4065175"
+          },
+          "value": "неоготика"
+        }
+      ],
+      "feature_id": "msk-osm-way-52132579",
+      "footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
+      "geometry_sha256": "856e219e791fd3c49eaa003097aec1bf0334ea22c4dbafd019ffdca9f2422fe6",
+      "identity_review": "Historic congregation account and 2019 report identify the current stone church building as Richard Knill Freeman design and English Neo-Gothic, not former chapel or current congregation venue.",
+      "legacy": null,
+      "lookup_id": "msk-osm-way-52132579",
+      "map_snapshot": "2026-12-29T00:11:00Z",
+      "map_transport_sha256": "aa90d2acfa5345c787a18a53b40a37ee6d9744373a45a304f03ce58a115e7475",
+      "osm_address": "Вознесенский переулок, 8/5",
+      "osm_name": "Англиканская церковь Святого Андрея",
+      "qid": "Q4065175",
+      "scope": "building",
+      "source_id": "way/52132579",
+      "source_url": "https://www.openstreetmap.org/way/52132579",
+      "source_version": 56,
+      "wikidata_point": {
+        "lat": 55.75795,
+        "lon": 37.60533,
+        "precision": 1e-05,
+        "statement_id": "q4065175$D0D88121-2579-488F-BD0C-240E9ED69104"
+      }
     },
     {
       "city": "spb",
@@ -255,5 +531,5 @@
       }
     }
   ],
-  "version": "free-building-overlay-v1-2026-12-31"
+  "version": "free-building-overlay-v1-2026-12-31-batch2"
 }
