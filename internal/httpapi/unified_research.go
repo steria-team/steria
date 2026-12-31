@@ -10,8 +10,10 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index, purposes Purposes, visitors *auth.Service) {
+func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index, purposes Purposes, visitors *auth.Service, illustrator Illustrator) {
 	const path = "/v1/building-research/{id}"
+	entry := cardEntry{maps: m, legacy: index, illustrator: illustrator}
+	addCardAutoBudget(mux, m, visitors)
 	purpose := func(h houses.House) *houses.Purpose {
 		if purposes == nil {
 			return h.KnownPurpose()
@@ -31,14 +33,63 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 			writeError(w, http.StatusBadRequest, "unsupported city")
 			return
 		}
-		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		user, owner := "", false
-		if token != "" && visitors != nil {
+		if bearer && len(r.Header.Values("Authorization")) == 1 && token != "" && visitors != nil {
 			if uid, ok := visitors.User(token); ok {
 				user, owner = uid, visitors.Owner(token)
 			}
 		}
 		if r.Method == http.MethodPost {
+			if strings.HasSuffix(r.URL.Path, "/entry") {
+				if r.Header.Get("X-Steria-Intent") != "card-open" {
+					writeError(w, 428, "explicit opened card required")
+					return
+				}
+				// Unexpected parameters/body cannot be used to inject source URLs.
+				for k, v := range r.URL.Query() {
+					if (k != "city" && k != "accuracy") || len(v) != 1 {
+						writeError(w, 400, "invalid card entry")
+						return
+					}
+				}
+				if r.ContentLength != 0 {
+					writeError(w, 400, "invalid card entry body")
+					return
+				}
+				var after func()
+				if owner {
+					if card, ok := m.UnifiedRead(city, id, user, owner, index, purpose); ok {
+						canonicalID := card.ID
+						after = func() { entry.startImage(city, canonicalID, user) }
+					}
+				}
+				d, status, e := m.UnifiedEntry(city, id, user, owner, index, purpose, after)
+				if e != nil {
+					writeError(w, 503, "card entry unavailable")
+					return
+				}
+				if status == 404 {
+					writeError(w, 404, "building not found")
+					return
+				}
+				// A source identity may be unsupported while the immutable physical
+				// contour is exact. Only the independently checked geometry-only
+				// image candidate can progress in this case; no fact provider.
+				if owner && status == 409 && (d.Reason == "unidentified_building" || d.Reason == "ambiguous_building") {
+					d2 := entry.decorate(d, owner)
+					if d2.EntryAvailable {
+						entry.startImage(city, d.ID, user)
+						status = 202
+					}
+				}
+				d = entry.decorate(d, owner)
+				if status == 202 {
+					w.Header().Set("Retry-After", "3")
+				}
+				writeJSON(w, status, citymap.ProjectUnifiedAccuracy(d, accuracy))
+				return
+			}
 			if user == "" {
 				writeError(w, http.StatusUnauthorized, "sign in to find building facts")
 				return
@@ -58,7 +109,7 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 			if status == 202 {
 				w.Header().Set("Retry-After", "3")
 			}
-			writeJSON(w, status, citymap.ProjectUnifiedAccuracy(d, accuracy))
+			writeJSON(w, status, citymap.ProjectUnifiedAccuracy(entry.decorate(d, owner), accuracy))
 			return
 		}
 		d, ok := m.UnifiedRead(city, id, user, owner, index, purpose)
@@ -66,11 +117,13 @@ func addUnifiedResearch(mux *http.ServeMux, m *citymap.Map, index *houses.Index,
 			writeError(w, http.StatusNotFound, "building not found")
 			return
 		}
-		writeJSON(w, http.StatusOK, citymap.ProjectUnifiedAccuracy(d, accuracy))
+		writeJSON(w, http.StatusOK, citymap.ProjectUnifiedAccuracy(entry.decorate(d, owner), accuracy))
 	}
 	mux.HandleFunc("GET "+path, serve)
 	mux.HandleFunc("POST "+path, serve)
 	mux.HandleFunc("OPTIONS "+path, preflight("GET, HEAD, POST, OPTIONS"))
+	mux.HandleFunc("POST "+path+"/entry", serve)
+	mux.HandleFunc("OPTIONS "+path+"/entry", preflight("POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/admin/building-research/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

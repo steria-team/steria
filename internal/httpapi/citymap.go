@@ -43,13 +43,22 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		for i, h := range result {
 			result[i] = describe(illustrator, purposes, h)
 		}
+		var featured *[]houses.House
+		if offset == 0 {
+			rows := m.FeaturedHouses(city)
+			for i, h := range rows {
+				rows[i] = describe(illustrator, purposes, h)
+			}
+			featured = &rows
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		mapCityAttribution(w, city)
 		writeJSON(w, 200, struct {
-			Houses     []houses.House `json:"houses"`
-			Total      int            `json:"total"`
-			NextOffset *int           `json:"next_offset,omitempty"`
-		}{result, total, next})
+			FeaturedHouses *[]houses.House `json:"featured_houses,omitempty"`
+			Houses         []houses.House  `json:"houses"`
+			Total          int             `json:"total"`
+			NextOffset     *int            `json:"next_offset,omitempty"`
+		}{featured, result, total, next})
 	})
 
 	mux.HandleFunc("GET /v1/map/features", func(w http.ResponseWriter, r *http.Request) {

@@ -2,7 +2,9 @@ package pictures
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -62,7 +64,7 @@ func approximateValue(s string) bool {
 
 // Only independently accepted source-labelled building facts, never site
 // claims, map guesses, photo metadata or user-provided instructions.
-func approximatePlan(h houses.House) (*record, string) {
+func sourceApproximatePlan(h houses.House) (*record, string) {
 	if !approximateIdentity(h) {
 		reason := h.ApproximateBlockReason
 		switch reason {
@@ -134,6 +136,76 @@ func approximatePlan(h houses.House) (*record, string) {
 	city, id := approximateCityID(h)
 	return &record{Address: h.Address, Facts: Facts{Confidence: Medium, Scene: "Условная иллюстрация по сведениям, не изображение точного фасада", Unique: "Приблизительная иллюстрация по источникам", Sources: sources}, Prompt: prompt, Approximate: true, ApproximateCity: city, ApproximateFeature: id, SourceFacts: facts}, ""
 }
+
+// Shared admission contract. This narrow interface avoids coupling the
+// picture worker to storage; the same persistent guard is injected by main.
+type AutoAIGuard interface {
+	Reserve(city, id, kind string, cost int) error
+	CanDispatch(city, id, kind string) bool
+	Finish(city, id, kind, status string) error
+}
+
+func (s *Service) SetAutoAIGuard(g AutoAIGuard) { s.autoAIGuard = g }
+
+const automaticImageReserve = 3000 // milli RUB; one ART at published 2.230 RUB
+
+func geometryPrompt(shape string) string {
+	base := "Условная абстрактная архитектурная иллюстрация, не фото и не точная реконструкция фасада. "
+	switch shape {
+	case "compact_outline":
+		base += "Компактный условный объём по пропорциям контура. "
+	case "elongated_outline":
+		base += "Вытянутый условный объём по пропорциям контура. "
+	case "multiple_outline":
+		base += "Группа условных архитектурных объёмов по контуру. "
+	case "legacy_catalog":
+		base += "Обобщённый силуэт здания; форма неизвестна. "
+	default:
+		return ""
+	}
+	return base + "Лаконичная тушь и акварель, нейтральные формы, без надписей, достопримечательностей и выдуманных исторических деталей."
+}
+func validApproximateProof(shape, digest string) bool {
+	raw, e := hex.DecodeString(digest)
+	return geometryPrompt(shape) != "" && e == nil && len(raw) == 32 && digest == strings.ToLower(digest)
+}
+func approximatePlan(h houses.House) (*record, string) {
+	known, reason := sourceApproximatePlan(h)
+	proof := validApproximateProof(h.ApproximateGeometry, h.ApproximateFingerprint)
+	if known != nil {
+		if proof {
+			known.ApproximateGeometry = h.ApproximateGeometry
+			known.ApproximateFingerprint = h.ApproximateFingerprint
+			known.ApproximateGeometrySource = h.ApproximateGeometrySource
+		}
+		return known, reason
+	}
+	if !proof {
+		return nil, reason
+	}
+	if h.RequiresLicensedPhoto() {
+		if h.FeatureID == "" || h.ApproximateGeometry == "legacy_catalog" {
+			return nil, "unidentified_building"
+		}
+	} else if !approximateIdentity(h) || h.ApproximateGeometry != "legacy_catalog" {
+		return nil, "unidentified_building"
+	}
+	city, id := approximateCityID(h)
+	prompt := geometryPrompt(h.ApproximateGeometry)
+	if !validImagePrompt(prompt) {
+		return nil, "description_required"
+	}
+	return &record{Address: h.Address, Facts: Facts{Confidence: Medium, Scene: "Условная иллюстрация, фасад неизвестен", Unique: "Условная иллюстрация, не изображение точного фасада"}, Prompt: prompt, Approximate: true, ApproximateCity: city, ApproximateFeature: id, ApproximateGeometry: h.ApproximateGeometry, ApproximateFingerprint: h.ApproximateFingerprint, ApproximateGeometrySource: h.ApproximateGeometrySource, GeometryOnly: true}, ""
+}
+
+func approximateRecordMatches(h houses.House, known *record) bool {
+	if known == nil || known.ApproximateFingerprint == "" {
+		return true
+	} // preserve historical art
+	city, id := approximateCityID(h)
+	return known.ApproximateCity == city && known.ApproximateFeature == id && known.ApproximateGeometry == h.ApproximateGeometry &&
+		known.ApproximateFingerprint == h.ApproximateFingerprint
+}
 func containsSource(s []string, value string) bool {
 	for _, v := range s {
 		if v == value {
@@ -156,17 +228,56 @@ func (s *Service) ApproximateCapability(h houses.House) (available, existing boo
 	if _, e := os.Stat(s.path(id, ".jpg")); e == nil {
 		existing = true
 	}
+	if existing {
+		if known, e := s.recall(id); e != nil || !approximateRecordMatches(h, known) {
+			return false, false, "identity_changed"
+		}
+	}
 	_, reason = approximatePlan(h)
 	return reason == "", existing, reason
 }
 
+// Description identifies the currently stored/accepted variant, or the
+// exact plan that would be used on a new explicit request. It never starts work.
+func (s *Service) ApproximateDescription(h houses.House) (bool, string) {
+	if !s.ApproximateEnabled() {
+		return false, ""
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	id := h.ID() + approximateSuffix
+	if known, e := s.recall(id); e == nil && known != nil {
+		if !approximateRecordMatches(h, known) {
+			return false, ""
+		}
+		if known.GeometryOnly {
+			return true, known.ApproximateGeometry
+		}
+		return false, ""
+	} else if e != nil {
+		return false, ""
+	}
+	if known, _ := approximatePlan(h); known != nil && known.GeometryOnly {
+		return true, known.ApproximateGeometry
+	}
+	return false, ""
+}
 func (s *Service) LookApproximate(h houses.House) (Picture, error) {
 	if !s.ApproximateEnabled() {
 		return Picture{Status: Unknown}, nil
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	p, _, e := s.look(h.ID() + approximateSuffix)
+	id := h.ID() + approximateSuffix
+	p, old, e := s.look(id)
+	if e == nil && p.Status == Absent && old != nil && old.AutoReserved {
+		return Picture{Status: Failed}, nil
+	}
+	if p.Status == Ready || p.Status == Drawing {
+		if known, err := s.recall(id); err != nil || !approximateRecordMatches(h, known) {
+			return Picture{Status: Unknown}, nil
+		}
+	}
 	if e == nil && p.Status == Absent {
 		if plan, _ := approximatePlan(h); plan == nil {
 			return Picture{Status: Unknown}, nil
@@ -177,14 +288,68 @@ func (s *Service) LookApproximate(h houses.House) (Picture, error) {
 
 // StartApproximate is never invoked by a classic/beta pair or a card GET.
 func (s *Service) StartApproximate(h houses.House, user string, owner bool) (Picture, error) {
-	return s.startApproximate(h, user, owner, false)
+	return s.startApproximate(h, user, owner, false, false)
 }
 
 // StartApproximateNight is distinct from the long-lived ordinary feature.
 func (s *Service) StartApproximateNight(h houses.House, user string, owner bool) (Picture, error) {
-	return s.startApproximate(h, user, owner, true)
+	return s.startApproximate(h, user, owner, true, false)
 }
-func (s *Service) startApproximate(h houses.House, user string, owner, night bool) (Picture, error) {
+
+// Only an already authorized server-side card entry can call this. No
+// automatic start is exposed on an existing public illustration endpoint.
+// AutomaticApproximateStatus is a pure read: no image bytes, reservations,
+// provider calls, or mutation. A previous unknown/failed job remains terminal
+// for automatic work even once ordinary retryAfter has elapsed.
+func (s *Service) AutomaticApproximateStatus(h houses.House) string {
+	if h.Photo != nil {
+		return "cached"
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	pending, failed := false, false
+	for _, id := range []string{h.ID(), h.ID() + betaSuffix, h.ID() + approximateSuffix} {
+		if _, ok := s.drawing[id]; ok || s.pausedOrdinary[id] {
+			pending = true
+		}
+		if _, ok := s.failed[id]; ok {
+			failed = true
+		}
+		known, err := s.recall(id)
+		if err != nil {
+			failed = true
+			continue
+		}
+		if _, e := os.Stat(s.path(id, ".jpg")); e == nil {
+			if !strings.HasSuffix(id, approximateSuffix) || approximateRecordMatches(h, known) {
+				return "cached"
+			}
+			failed = true
+		} else if !os.IsNotExist(e) {
+			failed = true
+		}
+		if known != nil {
+			failed = true
+		}
+	}
+	if pending {
+		return "running"
+	}
+	if failed {
+		return "failed"
+	}
+	if !s.ApproximateEnabled() || !h.AutoApproximateEligible || !validApproximateProof(h.ApproximateGeometry, h.ApproximateFingerprint) || s.autoAIGuard == nil {
+		return "ineligible"
+	}
+	return "not_tried"
+}
+func (s *Service) StartAutomaticApproximate(h houses.House, user string) (Picture, error) {
+	if !h.AutoApproximateEligible || h.Photo != nil || !validApproximateProof(h.ApproximateGeometry, h.ApproximateFingerprint) || s.autoAIGuard == nil {
+		return Picture{Status: Unknown}, nil
+	}
+	return s.startApproximate(h, user, true, false, true)
+}
+func (s *Service) startApproximate(h houses.House, user string, owner, night, automatic bool) (Picture, error) {
 
 	if !s.ApproximateEnabled() || user == "" {
 		return Picture{Status: Unknown}, nil
@@ -196,7 +361,27 @@ func (s *Service) startApproximate(h houses.House, user string, owner, night boo
 	if night && (!owner || !activeNight) {
 		return Picture{Status: Limited}, nil
 	}
-	p, _, err := s.look(id)
+	p, old, err := s.look(id)
+	if automatic {
+		// Existing artwork, pending or failed/unknown paid drawing is not
+		// a reason to start a new variant automatically.
+		for _, variant := range []string{h.ID(), h.ID() + betaSuffix} {
+			other, record, e := s.look(variant)
+			if e != nil || other.Status == Ready || other.Status == Drawing || other.Status == Failed || other.Status == Unknown || record != nil {
+				return Picture{Status: Unknown}, e
+			}
+		}
+	}
+	if p.Status == Ready || p.Status == Drawing {
+		if known, e := s.recall(id); e != nil || !approximateRecordMatches(h, known) {
+			return Picture{Status: Unknown}, nil
+		}
+	}
+	// Reserved automatic attempts cannot replay through the manual endpoint.
+	if p.Status == Absent && old != nil && old.AutoReserved {
+		return Picture{Status: Failed}, nil
+	}
+
 	if err != nil || p.Status != Absent {
 		if err == nil && p.Status == Drawing {
 			s.putApproximate(user, h)
@@ -224,6 +409,9 @@ func (s *Service) startApproximate(h houses.House, user string, owner, night boo
 		}
 		s.started++
 	}
+	if automatic && activeNight {
+		return Picture{Status: Limited}, nil
+	}
 	if owner && activeNight {
 		if s.approximateFinish == nil || s.approximateDeadline.IsZero() || !s.now().Before(s.approximateDeadline) {
 			return Picture{Status: Limited}, nil
@@ -234,7 +422,16 @@ func (s *Service) startApproximate(h houses.House, user string, owner, night boo
 		known.NightReserved = true
 		known.NightDeadline = s.approximateDeadline.UTC()
 	}
+	if automatic {
+		if s.autoAIGuard == nil || s.autoAIGuard.Reserve(known.ApproximateCity, known.ApproximateFeature, "image", automaticImageReserve) != nil {
+			return Picture{Status: Limited}, nil
+		}
+		known.AutoReserved = true
+	}
 	fail := func(e error) (Picture, error) {
+		if known.AutoReserved && s.autoAIGuard != nil {
+			_ = s.autoAIGuard.Finish(known.ApproximateCity, known.ApproximateFeature, "image", "failed")
+		}
 		if known.NightReserved && s.approximateFinish != nil {
 			s.approximateFinish(known.ApproximateCity, known.ApproximateFeature, "approximate", false)
 		}
@@ -281,7 +478,13 @@ func (s *Service) StoryApproximate(h houses.House) (*Story, error) {
 	if !s.ApproximateEnabled() {
 		return nil, nil
 	}
-	story, err := s.story(h.ID() + approximateSuffix)
+	id := h.ID() + approximateSuffix
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if known, e := s.recall(id); e != nil || !approximateRecordMatches(h, known) {
+		return nil, e
+	}
+	story, err := s.story(id)
 	if story == nil || err != nil {
 		return story, err
 	}
@@ -289,7 +492,8 @@ func (s *Service) StoryApproximate(h houses.House) (*Story, error) {
 }
 
 func (s *Service) drawApproximate(ctx context.Context, job *job, id string, known *record, stage func(Stage)) (bool, error) {
-	if known == nil || !known.Approximate || !validImagePrompt(known.Prompt) || len(known.SourceFacts) == 0 {
+	if known == nil || !known.Approximate || !validImagePrompt(known.Prompt) || (len(known.SourceFacts) == 0 &&
+		!(known.GeometryOnly && validApproximateProof(known.ApproximateGeometry, known.ApproximateFingerprint) && known.Prompt == geometryPrompt(known.ApproximateGeometry))) {
 		return false, errInvalidPrompt
 	}
 	if ctx.Err() != nil {
@@ -299,6 +503,10 @@ func (s *Service) drawApproximate(ctx context.Context, job *job, id string, know
 	stage(Painting)
 	if ctx.Err() != nil {
 		return false, ctx.Err()
+	}
+	if known.AutoReserved && (job.canaryStageErr != nil || s.autoAIGuard == nil ||
+		!s.autoAIGuard.CanDispatch(known.ApproximateCity, known.ApproximateFeature, "image")) {
+		return false, errors.New("automatic image reservation unavailable")
 	}
 	// Exactly one ART call, never Study/Review/Research/FindPhotos, never
 	// load an input photo (including display-only) and never retry.
@@ -330,7 +538,7 @@ func (s *Service) resumeApproximate(id string, tries int) {
 		delete(s.queue.InFlight, id)
 		return
 	}
-	if err != nil || known == nil || !known.Approximate || started || known.NightReserved || tries >= maxTries {
+	if err != nil || known == nil || !known.Approximate || started || known.NightReserved || known.AutoReserved || tries >= maxTries {
 		s.failed[id] = s.now()
 		_ = s.recordProblems(id, []diagnostic{{stage: "queued", category: "interrupted_unknown"}}, "failed")
 		delete(s.queue.Tries, id)

@@ -132,7 +132,7 @@ func New(index *houses.Index, illustrator Illustrator, biographer Biographer, pu
 
 	if len(maps) > 0 && maps[0] != nil {
 		addCityMap(mux, maps[0], illustrator, purposes, visitors)
-		addUnifiedResearch(mux, maps[0], index, purposes, visitors)
+		addUnifiedResearch(mux, maps[0], index, purposes, visitors, illustrator)
 	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")

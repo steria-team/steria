@@ -86,6 +86,7 @@ type RetrievalIdentity struct {
 }
 type ResearchRequest struct {
 	UnifiedContainsPoint    func(lon, lat float64) bool `json:"-"`
+	UnifiedSourceURLs       []string                    `json:"-"`
 	UnifiedFields           []string                    `json:"-"`
 	NightExperiment         bool                        `json:"-"`
 	AcceptedClaims          *map[string][]Fact          `json:"-"`
@@ -133,12 +134,13 @@ type LicensedPhoto struct {
 	Usage          string   `json:"usage,omitempty"`
 }
 type ResearchResult struct {
-	UnifiedDiagnostics *UnifiedDiagnostics
-	Claims             map[string][]Fact
-	Facts              map[string]Fact
-	Photo              *LicensedPhoto
-	PhotoAttempted     bool
-	PhotoFailure       PhotoFailure
+	UnifiedFreeUnsupported bool
+	UnifiedDiagnostics     *UnifiedDiagnostics
+	Claims                 map[string][]Fact
+	Facts                  map[string]Fact
+	Photo                  *LicensedPhoto
+	PhotoAttempted         bool
+	PhotoFailure           PhotoFailure
 }
 type FullResearcher func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 
@@ -158,6 +160,7 @@ type record struct {
 	PhotoFailureRetryAt   time.Time         `json:"photo_failure_retry_at,omitzero"`
 	PhotoAttemptOrigin    string            `json:"photo_attempt_origin,omitempty"`
 	PhotoAttemptCount     int               `json:"photo_attempt_count,omitempty"`
+	FreePhotoCompleted    bool              `json:"free_photo_completed,omitempty"`
 	PhotoOnly             bool              `json:"photo_only,omitempty"`
 	Refresh               bool              `json:"refresh,omitempty"`
 	AlgorithmVersion      int               `json:"research_algorithm_version,omitempty"`

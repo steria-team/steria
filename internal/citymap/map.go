@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/steria-team/steria/internal/aiauto"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -71,18 +72,19 @@ type Geometry struct {
 	Coordinates json.RawMessage `json:"coordinates"`
 }
 type Properties struct {
-	Name         string          `json:"name,omitempty"`
-	Address      string          `json:"address,omitempty"`
-	Source       string          `json:"source"`
-	HasInfo      bool            `json:"has_info"`
-	LegacyID     string          `json:"legacy_id,omitempty"`
-	SourceURL    string          `json:"source_url,omitempty"`
-	DistrictID   string          `json:"district_id,omitempty"`
-	Reported     map[string]Fact `json:"reported,omitempty"`
-	SiteIdentity *OSMIdentity    `json:"site_identity,omitempty"`
-	SiteScope    string          `json:"site_scope,omitempty"`
-	SiteReported map[string]Fact `json:"site_reported,omitempty"`
-	Aliases      []string        `json:"aliases,omitempty"`
+	Name              string          `json:"name,omitempty"`
+	Address           string          `json:"address,omitempty"`
+	Source            string          `json:"source"`
+	HasMeaningfulInfo *bool           `json:"has_meaningful_info,omitempty"`
+	HasInfo           bool            `json:"has_info"`
+	LegacyID          string          `json:"legacy_id,omitempty"`
+	SourceURL         string          `json:"source_url,omitempty"`
+	DistrictID        string          `json:"district_id,omitempty"`
+	Reported          map[string]Fact `json:"reported,omitempty"`
+	SiteIdentity      *OSMIdentity    `json:"site_identity,omitempty"`
+	SiteScope         string          `json:"site_scope,omitempty"`
+	SiteReported      map[string]Fact `json:"site_reported,omitempty"`
+	Aliases           []string        `json:"aliases,omitempty"`
 }
 type Feature struct {
 	Type       string     `json:"type"`
@@ -114,20 +116,23 @@ type cityIndex struct {
 	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
 }
 type Map struct {
-	mskPhotoReview    *mskPhotoReview
-	unifiedConfigured bool
-	unified           *UnifiedResearch
-	unifiedFreeClaims UnifiedFreeClaims
-	unifiedPaidReady  func() bool
-	sharedFeedMu      sync.Mutex
-	sharedFeeds       map[string]sharedFeedCache
-	cities            []City
-	indexes           map[string]*cityIndex
-	research          *Research
-	samuiSearch       *searchIndex
-	samuiHouses       map[string]string
-	osm               *osmEnrichment
-	metro             map[string]*diskCity
+	viewportFreeKnown   map[string]bool
+	unifiedFreeProvider UnifiedProvider
+	unifiedAutoGuard    *aiauto.Guard
+	mskPhotoReview      *mskPhotoReview
+	unifiedConfigured   bool
+	unified             *UnifiedResearch
+	unifiedFreeClaims   UnifiedFreeClaims
+	unifiedPaidReady    func() bool
+	sharedFeedMu        sync.Mutex
+	sharedFeeds         map[string]sharedFeedCache
+	cities              []City
+	indexes             map[string]*cityIndex
+	research            *Research
+	samuiSearch         *searchIndex
+	samuiHouses         map[string]string
+	osm                 *osmEnrichment
+	metro               map[string]*diskCity
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,120}$`)
@@ -244,6 +249,9 @@ func (m *Map) Close() {
 	}
 	if m.unified != nil {
 		m.unified.close()
+	}
+	if m.unifiedAutoGuard != nil {
+		m.unifiedAutoGuard.Close()
 	}
 	for _, d := range m.metro {
 		d.close()
@@ -581,7 +589,9 @@ func (m *Map) Cities() []City {
 }
 func (m *Map) Features(city string, b Bounds, zoom int) FeatureCollection {
 	if d := m.metro[city]; d != nil {
-		return d.features(b, zoom)
+		r := d.features(b, zoom, true)
+		m.markViewportInfo(city, &r)
+		return r
 	}
 	r := FeatureCollection{Type: "FeatureCollection", Features: []Feature{}}
 	idx := m.indexes[CityID(city)]
@@ -650,6 +660,7 @@ func (m *Map) Features(city string, b Bounds, zoom int) FeatureCollection {
 		}
 		r.Features = append(r.Features, f)
 	}
+	m.markViewportInfo(CityID(city), &r)
 	return r
 }
 func (m *Map) Feature(city, id string) (*Feature, bool) {

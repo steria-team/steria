@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.25.9
+  version: 0.25.11
   description: |
     Поиск зданий поддерживаемых городов. Точный бесплатный офлайн-слой добавляет несколько ранее отсутствующих фактов с источниками без платных запросов; не заменяет известные значения. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -82,6 +82,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/House'
+                  featured_houses:
+                    type: array
+                    maxItems: 7
+                    description: Только первая страница, существующие опубликованные точные карточки с фото; может быть меньше семи, без автоматической загрузки.
+                    items: {$ref: '#/components/schemas/House'}
                   total: {type: integer}
                   next_offset: {type: integer}
         '400':
@@ -122,7 +127,10 @@ paths:
                         id: {type: string}
                         type: {type: string, enum: [Feature]}
                         geometry: {type: object}
-                        properties: {type: object}
+                        properties:
+                          type: object
+                          properties:
+                            has_meaningful_info: {type: boolean, description: Есть точный источник сведений о годе, стиле, архитекторе или текущем/историческом назначении; не имя, адрес, геометрия, фото или сведения арендатора. Не зависит от режима достоверности.}
                   truncated: {type: boolean}
         '400':
           description: Неверный город, bbox или zoom
@@ -316,6 +324,73 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
         '503': {description: Durable storage unavailable; no new external call admitted}
+
+  /v1/building-research/{id}/entry:
+    post:
+      summary: Явное открытие точной карточки, сначала существующий кэш
+      description: Единственный запрос при реальном открытии карточки. Локальная база и одна долговременная бесплатная попытка по уже известным разрешённым источникам. Только владелец с включённой настройкой и доступным совместным лимитом может автоматически получить последний фиксированно оплачиваемый поиск и отдельный приблизительный рисунок; без Flash, без повторов/автоматического replay. GET, режимы, восстановление, список и опрос ничего не запускают.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: city, in: query, required: true, schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}}
+        - {name: accuracy, in: query, schema: {type: string, enum: [strict, balanced, expanded], default: balanced}}
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [card-open]}}
+      responses:
+        '200':
+          description: Кэш или завершившаяся попытка
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '202':
+          description: Единственная принятая попытка, далее только GET
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnifiedBuildingResearch'}
+        '400': {description: Некорректная идентичность/параметры}
+        '404': {description: Объект не найден}
+        '409': {description: Невозможно запустить}
+        '428': {description: Требуется открытие карточки}
+        '429': {description: Работники или бесплатный лимит заняты}
+        '503': {description: Журнал недоступен}
+  /v1/admin/card-auto-budget:
+    get:
+      summary: Совместный суточный лимит автоматического Яндекса для владельца
+      description: День Europe/Moscow, максимум 200000 milli-RUB, резерв не означает списание. Факты и рисунки вместе; отдельный существующий журнал расходов показывает оценки по фактическим вызовам.
+      responses:
+        '200':
+          description: Текущие настройки и консервативные резервы
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardAutoBudget'}
+        '403': {description: Только владелец}
+        '503': {description: Журнал недоступен}
+  /v1/admin/card-auto-budget/settings:
+    post:
+      summary: Явно приостановить или возобновить автоматические действия владельца
+      description: Настройка сама ничего не запускает, прежние резервы и точные попытки сохраняются. Включение возможно только после конфигурации оператором; снятие остановки после ошибки требует отдельного явного подтверждения.
+      parameters:
+        - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-setting]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, confirm]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                confirm: {type: boolean}
+                acknowledge_halt: {type: boolean}
+      responses:
+        '200':
+          description: Сохранённая настройка
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardAutoBudget'}
+        '400': {description: Некорректные параметры}
+        '403': {description: Только владелец}
+        '409': {description: Настройка недоступна}
+        '428': {description: Требуется явное действие}
 
   /v1/admin/building-research/jobs/{id}:
     get:
@@ -1274,6 +1349,8 @@ paths:
                   unique: {type: string, description: Явное предупреждение о приблизительности}
                   photos: {type: integer, enum: [0]}
                   approximate: {type: boolean, enum: [true]}
+                  geometry_only: {type: boolean}
+                  approximate_geometry: {type: string}
                   sources:
                     type: array
                     items: {type: string, format: uri}
@@ -2043,6 +2120,23 @@ paths:
         '503': {description: Очередь или журнал недоступны}
 components:
   schemas:
+    CardAutoBudget:
+      type: object
+      required: [enabled, owner_enabled, configured, day, limit_milli_rub, reserved_milli_rub, remaining_milli_rub, unknown_exposure_milli_rub, actual_milli_rub, halted, facts_count, image_count]
+      properties:
+        enabled: {type: boolean}
+        owner_enabled: {type: boolean}
+        configured: {type: boolean}
+        day: {type: string, format: date}
+        limit_milli_rub: {type: integer, enum: [200000]}
+        reserved_milli_rub: {type: integer}
+        remaining_milli_rub: {type: integer}
+        unknown_exposure_milli_rub: {type: integer}
+        actual_milli_rub: {type: integer, nullable: true, description: Нет счета поставщика}
+        halted: {type: boolean}
+        reason: {type: string}
+        facts_count: {type: integer}
+        image_count: {type: integer}
     MskPhotoReviewPage:
       type: object
       required: [version, enabled, total, pending, accepted, rejected, unknown, offset, next_offset, frame_count, pointer_count, category_only_count, candidates]
@@ -2486,6 +2580,14 @@ components:
         city: {type: string}
         id: {type: string, description: Canonical building/legacy ID}
         requested_id: {type: string, description: Exact requested path ID}
+        facts_revision: {type: string, description: Opaque canonical evidence revision before reliability projection}
+        entry_available: {type: boolean}
+        free_search_available: {type: boolean}
+        free_status: {type: string, enum: [not_tried, running, known, not_found, unsupported, failed, unknown, unavailable]}
+        entry_stage: {type: string, enum: [free_sources, reading_sources, checking_sources]}
+        entry_reason: {type: string}
+        auto_status: {type: string, enum: [not_tried, reserved, running, completed, failed, unknown, disabled]}
+        auto_image_status: {type: string, enum: [not_tried, reserved, running, completed, failed, unknown, disabled, waiting_facts, photo_lookup_pending, photo_searching, photo_lookup_failed, photo_not_found, photo_lookup_not_supported, ready_photo, ineligible, cached]}
         accuracy: {type: string, enum: [strict, balanced, expanded]}
         filtered_fields: {type: array, items: {type: string}, description: Fields omitted only by the selected visibility mode; no additional paid attempt needed}
         diagnostics: {$ref: '#/components/schemas/UnifiedDiagnostics'}
@@ -2732,6 +2834,8 @@ components:
         illustration_approximate: {type: string, description: Независимый приблизительный рисунок; URI содержит точный контур/город для карт}
         illustration_approximate_story: {type: string, description: Источники сведений приблизительного рисунка}
         illustration_approximate_available: {type: boolean, description: Новый явный запуск допустим при текущих сведениях; сохранённый рисунок можно читать и при false}
+        illustration_approximate_geometry_only: {type: boolean}
+        illustration_approximate_geometry: {type: string}
         illustration_approximate_reason: {type: string, enum: [description_required, unidentified_building, ambiguous_building, mode_disabled]}
         purpose:
           $ref: '#/components/schemas/Purpose'

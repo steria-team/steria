@@ -152,7 +152,7 @@ func TestMetroPackFailureAndRecoveryOverHTTP(t *testing.T) {
 	}
 	// The cafe names are advertised only by the POI endpoint. They do not
 	// turn either footprint into a researched building on the home page.
-	checkJSON(t, request(app, "GET", "/v1/city/houses?city=bangkok&offset=0&limit=100", ""), 200, `{"houses":[],"total":0}`)
+	checkJSON(t, request(app, "GET", "/v1/city/houses?city=bangkok&offset=0&limit=100", ""), 200, `{"featured_houses":[],"houses":[],"total":0}`)
 	t.Run("public place search", func(t *testing.T) {
 		search := func(q, limit string) []citymap.OSMSearchResult {
 			t.Helper()

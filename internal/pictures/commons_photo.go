@@ -465,6 +465,9 @@ func findCommonsPhotoStrict(ctx context.Context, req citymap.ResearchRequest, cl
 			reason = "missing_coordinates"
 		}
 		req.Trace.Photos([]citymap.TracePhoto{{Decision: "rejected", Reason: reason}})
+		if explicit {
+			return nil, fmt.Errorf("photo identity unavailable")
+		}
 		return nil, nil
 	}
 	base := func() url.Values {

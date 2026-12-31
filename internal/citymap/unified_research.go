@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/steria-team/steria/internal/aiauto"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -27,7 +28,7 @@ const unifiedTariffVersion = "2026-12-31-RUB-VAT"
 const unifiedMaxRecords = 20000
 const unifiedMaxJournalBytes = 64 << 20
 
-var unifiedFields = []string{"years", "architect", "style", "purpose", "original_purpose"}
+var unifiedFields = []string{"years", "style", "purpose", "original_purpose", "architect"}
 
 type UnifiedProvider func(context.Context, ResearchRequest, func(string)) (ResearchResult, error)
 type UnifiedFreeClaims func(city, id string) map[string][]Fact
@@ -41,21 +42,29 @@ type UnifiedQuota struct {
 	BudgetRemainingMilliRub int       `json:"budget_remaining_milli_rub"`
 }
 type UnifiedDetail struct {
-	Accuracy        string                         `json:"accuracy"`
-	FilteredFields  []string                       `json:"filtered_fields"`
-	Diagnostics     *UnifiedDiagnostics            `json:"diagnostics,omitempty"`
-	City            string                         `json:"city"`
-	ID              string                         `json:"id"`
-	RequestedID     string                         `json:"requested_id"`
-	Status          string                         `json:"status"`
-	Stage           string                         `json:"stage,omitempty"`
-	SearchAvailable bool                           `json:"search_available"`
-	Reason          string                         `json:"reason,omitempty"`
-	MissingFields   []string                       `json:"missing_fields"`
-	FoundFields     []string                       `json:"found_fields"`
-	BuildingFacts   map[string]houses.BuildingFact `json:"building_facts"`
-	Quota           UnifiedQuota                   `json:"quota"`
-	JobID           string                         `json:"job_id,omitempty"`
+	AutoImageStatus     string                         `json:"auto_image_status"`
+	FactsRevision       string                         `json:"facts_revision,omitempty"`
+	FreeStatus          string                         `json:"free_status"`
+	FreeSearchAvailable bool                           `json:"free_search_available"`
+	EntryAvailable      bool                           `json:"entry_available"`
+	EntryReason         string                         `json:"entry_reason,omitempty"`
+	EntryStage          string                         `json:"entry_stage,omitempty"`
+	AutoStatus          string                         `json:"auto_status"`
+	Accuracy            string                         `json:"accuracy"`
+	FilteredFields      []string                       `json:"filtered_fields"`
+	Diagnostics         *UnifiedDiagnostics            `json:"diagnostics,omitempty"`
+	City                string                         `json:"city"`
+	ID                  string                         `json:"id"`
+	RequestedID         string                         `json:"requested_id"`
+	Status              string                         `json:"status"`
+	Stage               string                         `json:"stage,omitempty"`
+	SearchAvailable     bool                           `json:"search_available"`
+	Reason              string                         `json:"reason,omitempty"`
+	MissingFields       []string                       `json:"missing_fields"`
+	FoundFields         []string                       `json:"found_fields"`
+	BuildingFacts       map[string]houses.BuildingFact `json:"building_facts"`
+	Quota               UnifiedQuota                   `json:"quota"`
+	JobID               string                         `json:"job_id,omitempty"`
 }
 type UnifiedCall struct {
 	ID                string     `json:"id"`
@@ -71,6 +80,7 @@ type UnifiedCall struct {
 	EstimatedMilliRub *int       `json:"estimated_milli_rub,omitempty"`
 }
 type unifiedJob struct {
+	Automatic       bool                `json:"automatic,omitempty"`
 	Diagnostics     *UnifiedDiagnostics `json:"diagnostics,omitempty"`
 	At              time.Time           `json:"at"`
 	ID              string              `json:"id"`
@@ -87,10 +97,14 @@ type unifiedJob struct {
 	Calls           []UnifiedCall       `json:"calls"`
 }
 type unifiedJournal struct {
-	Version int                   `json:"version"`
-	Jobs    map[string]unifiedJob `json:"jobs"`
+	Free    map[string]unifiedFreeJob `json:"free,omitempty"`
+	Version int                       `json:"version"`
+	Jobs    map[string]unifiedJob     `json:"jobs"`
 }
 type UnifiedResearch struct {
+	freeProvider            UnifiedProvider
+	autoGuard               *aiauto.Guard
+	freeSlots               chan struct{}
 	lock                    *os.File
 	closeOnce               sync.Once
 	workers                 sync.WaitGroup
@@ -109,7 +123,20 @@ type UnifiedResearch struct {
 	slots                   chan struct{}
 }
 
-func (m *Map) SetUnifiedFreeClaims(f UnifiedFreeClaims) { m.unifiedFreeClaims = f }
+func (m *Map) SetUnifiedFreeClaims(f UnifiedFreeClaims) {
+	m.unifiedFreeClaims = f
+	// At most the small immutable reviewed overlay, checked once after pack
+	// load; no extra per-feature lookups on map viewport.
+	m.viewportFreeKnown = map[string]bool{}
+	if freeBuildingOverlayOK {
+		for k := range freeBuildingOverlay.byLookup {
+			city, id, ok := strings.Cut(k, "/")
+			if ok && meaningfulClaims(m.FreeBuildingClaims(city, id)) {
+				m.viewportFreeKnown[k] = true
+			}
+		}
+	}
+}
 
 // SetUnifiedPaidReady installs the common accounting ledger gate before
 // initializing the paid job journal. Existing source facts remain readable.
@@ -138,7 +165,7 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 			cancel()
 		}
 	}()
-	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}}, provider: provider, paidReady: m.unifiedPaidReady, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, enabled: paid, slots: make(chan struct{}, 2)}
+	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}, Free: map[string]unifiedFreeJob{}}, provider: provider, freeProvider: m.unifiedFreeProvider, autoGuard: m.unifiedAutoGuard, freeSlots: make(chan struct{}, 2), paidReady: m.unifiedPaidReady, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, enabled: paid, slots: make(chan struct{}, 2)}
 	if m.research != nil {
 		u.slots = m.research.slots
 	}
@@ -176,6 +203,11 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 				u.db.Jobs[k] = j
 				changed = true
 			}
+		}
+		if recovered, e := u.recoverFree(); e != nil {
+			return e
+		} else if recovered {
+			changed = true
 		}
 		if changed {
 			if err := u.save(); err != nil {
@@ -446,6 +478,7 @@ func (m *Map) unifiedTarget(city, id string, legacy *houses.Index, purpose func(
 	t.req.Accuracy = "strict"
 	t.req.Scope = "building"
 	// Hash the normalized admission identity, not provider input or account PII.
+	t.req.UnifiedSourceURLs = entrySourceURLs(t.facts)
 	t.identity = m.unifiedIdentity(city, t.id, t.req)
 	if t.identity == "" {
 		t.reason = "unidentified_building"
@@ -472,8 +505,12 @@ func (u *UnifiedResearch) quotaLocked(user string, owner bool) UnifiedQuota {
 	q := UnifiedQuota{DailyLimit: u.perUser, Remaining: max(0, u.perUser-mine), GlobalRemaining: max(0, u.global-total), Owner: owner, ResetAt: time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC), BudgetRemainingMilliRub: max(0, u.budget-reserve)}
 	return q
 }
-func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) UnifiedDetail {
-	out := UnifiedDetail{City: strings.SplitN(t.key, "/", 2)[0], ID: t.id, RequestedID: t.requestedID, Status: "not_tried", MissingFields: targetFields(t.facts), FoundFields: []string{}, BuildingFacts: t.facts, Quota: u.quotaLocked(user, owner)}
+func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) (out UnifiedDetail) {
+	if f, ok := u.db.Free[t.key]; ok && f.Identity == t.identity {
+		t.facts = mergeMissing(t.facts, f.Claims)
+	}
+	out = UnifiedDetail{City: strings.SplitN(t.key, "/", 2)[0], ID: t.id, RequestedID: t.requestedID, Status: "not_tried", MissingFields: targetFields(t.facts), FoundFields: []string{}, BuildingFacts: t.facts, Quota: u.quotaLocked(user, owner)}
+	defer u.decorateEntry(t, user, owner, &out)
 	if j, ok := u.db.Jobs[t.key]; ok {
 		if u.broken && (j.Status == "queued" || j.Status == "running") {
 			out.Status = "unknown"
@@ -533,7 +570,7 @@ func (m *Map) UnifiedRead(city, id, user string, owner bool, legacy *houses.Inde
 		return UnifiedDetail{}, false
 	}
 	if m.unified == nil {
-		return UnifiedDetail{City: city, ID: t.id, RequestedID: t.requestedID, Status: "not_tried", Reason: "disabled", MissingFields: targetFields(t.facts), FoundFields: []string{}, BuildingFacts: t.facts}, true
+		return UnifiedDetail{City: city, ID: t.id, RequestedID: t.requestedID, Status: "not_tried", Reason: "disabled", FreeStatus: "unavailable", AutoStatus: "disabled", AutoImageStatus: "disabled", EntryReason: "storage_unavailable", Quota: UnifiedQuota{Owner: owner}, MissingFields: targetFields(t.facts), FoundFields: []string{}, BuildingFacts: t.facts}, true
 	}
 	u := m.unified
 	u.mu.Lock()
@@ -541,6 +578,23 @@ func (m *Map) UnifiedRead(city, id, user string, owner bool, legacy *houses.Inde
 	return u.viewLocked(t, user, owner), true
 }
 func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose) (UnifiedDetail, int, error) {
+	if user != "" && m.unified != nil && m.unified.freeProvider != nil {
+		t, ok := m.unifiedTarget(city, id, legacy, purpose)
+		if ok {
+			u := m.unified
+			u.mu.Lock()
+			_, hasPaid := u.db.Jobs[t.key]
+			f, hasFree := u.db.Free[t.key]
+			u.mu.Unlock()
+			if !hasPaid && (!hasFree || f.Status == "running") {
+				return m.unifiedEntry(city, id, user, owner, legacy, purpose, nil, true)
+			}
+
+		}
+	}
+	return m.unifiedStart(city, id, user, owner, legacy, purpose, false, nil)
+}
+func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Index, purpose func(houses.House) *houses.Purpose, automatic bool, after entryAfter) (UnifiedDetail, int, error) {
 	t, ok := m.unifiedTarget(city, id, legacy, purpose)
 	if !ok {
 		return UnifiedDetail{}, 404, nil
@@ -557,6 +611,14 @@ func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 		d.SearchAvailable = false
 		d.Reason = "auth_required"
 		return d, 401, nil
+	}
+	if automatic {
+		f, ok := u.db.Free[t.key]
+		if !owner || !ok || f.Identity != t.identity || (f.Status != "not_found" && f.Status != "unsupported") || u.autoGuard == nil || !fieldIn(d.MissingFields, "years") {
+			d.SearchAvailable = false
+			d.Reason = "automatic_not_allowed"
+			return d, 409, nil
+		}
 	}
 	if !d.SearchAvailable {
 		switch d.Status {
@@ -588,16 +650,26 @@ func (m *Map) UnifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 		<-u.slots
 		return d, 503, err
 	}
-	j := unifiedJob{At: u.now().UTC(), ID: jobID, Identity: t.identity, Day: u.now().UTC().Format(time.DateOnly), UserHash: hashUnified(user), Owner: owner, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "queued", Stage: "identify", Missing: append([]string(nil), d.MissingFields...), Calls: []UnifiedCall{}}
+	if automatic {
+		if e := u.autoGuard.Reserve(city, t.id, "facts", aiauto.JobMilliRub); e != nil {
+			<-u.slots
+			d.EntryReason = "automatic_budget_unavailable"
+			return d, 409, nil
+		}
+	}
+	j := unifiedJob{Automatic: automatic, At: u.now().UTC(), ID: jobID, Identity: t.identity, Day: u.now().UTC().Format(time.DateOnly), UserHash: hashUnified(user), Owner: owner, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "queued", Stage: "identify", Missing: append([]string(nil), d.MissingFields...), Calls: []UnifiedCall{}}
 	u.db.Jobs[t.key] = j
 	if err = u.persist(); err != nil {
+		if automatic {
+			_ = u.autoGuard.Finish(city, t.id, "facts", "unknown")
+		}
 		<-u.slots
 		return d, 503, err
 	}
 	t.req.UnifiedFields = append([]string(nil), j.Missing...)
 	d = u.viewLocked(t, user, owner)
 	u.workers.Add(1)
-	go u.run(t, j.ID, func() (unifiedTarget, bool) { return m.unifiedTarget(city, id, legacy, purpose) })
+	go u.run(t, j.ID, func() (unifiedTarget, bool) { return m.unifiedTarget(city, id, legacy, purpose) }, automatic, after)
 	return d, 202, nil
 }
 func (u *UnifiedResearch) stage(key, id, stage string) error {
@@ -620,8 +692,21 @@ func (u *UnifiedResearch) stage(key, id, stage string) error {
 	u.db.Jobs[key] = j
 	return u.persist()
 }
-func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifiedTarget, bool)) {
-	defer func() { <-u.slots; u.workers.Done() }()
+func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifiedTarget, bool), automatic bool, after entryAfter) {
+	autoOutcome := "unknown"
+	defer func() {
+		<-u.slots
+		defer u.workers.Done()
+		if automatic {
+			if e := u.autoGuard.Finish(t.req.City, t.id, "facts", autoOutcome); e != nil {
+				return
+			}
+			if autoOutcome == "completed" && after != nil && u.ctx.Err() == nil {
+				after()
+			}
+		}
+	}()
+
 	if u.stage(t.key, id, "free_sources") != nil {
 		return
 	}
@@ -714,6 +799,23 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		j.Reason = "storage_unavailable"
 		j.Claims = nil
 		u.db.Jobs[t.key] = j
+		return
+	}
+	if j.Status == "unknown" {
+		autoOutcome = "unknown"
+	} else if j.Status == "failed" {
+		autoOutcome = "failed"
+	} else {
+		autoOutcome = "completed"
+	}
+	for _, c := range j.Calls {
+		if c.Outcome == "unknown" || c.Outcome == "reserved" {
+			autoOutcome = "unknown"
+			break
+		}
+		if c.Outcome != "observed" {
+			autoOutcome = "failed"
+		}
 	}
 }
 
@@ -750,6 +852,12 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 	if !ok || j.ID != met.id || j.Status != "running" || j.Day != u.now().UTC().Format(time.DateOnly) {
 		return nil, errors.New("unified reservation unavailable")
 	}
+	if j.Automatic && operation != "direct_web" {
+		return nil, aiauto.ErrDenied
+	}
+	if j.Automatic && (u.autoGuard == nil || !u.autoGuard.CanDispatch(strings.SplitN(met.key, "/", 2)[0], strings.SplitN(met.key, "/", 2)[1], "facts")) {
+		return nil, aiauto.ErrDenied
+	}
 	if (operation != "direct_web" || price != 488) && (operation != "flash_extract" || price != 1300) {
 		return nil, errors.New("unapproved unified provider operation")
 	}
@@ -759,7 +867,7 @@ func ReserveUnifiedProviderCall(ctx context.Context, operation string, price int
 		if c.Operation == operation {
 			n++
 		}
-		if c.Outcome == "unknown" || c.Outcome == "reserved" || c.Outcome == "not_dispatched" {
+		if c.Outcome == "unknown" || c.Outcome == "reserved" || c.Outcome == "not_dispatched" || j.Automatic && c.Outcome != "observed" {
 			return nil, errors.New("previous provider outcome unavailable")
 		}
 	}
@@ -835,6 +943,18 @@ func UnifiedJobID(ctx context.Context) string {
 	}
 	return ""
 }
+
+// UnifiedAutomaticContext identifies a durable auto-only admission.
+func UnifiedAutomaticContext(ctx context.Context) bool {
+	met, ok := ctx.Value(unifiedMeterKey{}).(unifiedMeterContext)
+	if !ok {
+		return false
+	}
+	met.u.mu.Lock()
+	defer met.u.mu.Unlock()
+	j, ok := met.u.db.Jobs[met.key]
+	return ok && j.ID == met.id && j.Automatic
+}
 func UnifiedProviderContext(ctx context.Context) bool {
 	_, ok := ctx.Value(unifiedMeterKey{}).(unifiedMeterContext)
 	return ok
@@ -871,7 +991,11 @@ func (m *Map) unifiedProject(city, id, identity string, base map[string]houses.B
 	if u := m.unified; u != nil && identity != "" {
 		u.mu.Lock()
 		j, ok := u.db.Jobs[city+"/"+id]
+		f, free := u.db.Free[city+"/"+id]
 		u.mu.Unlock()
+		if free && f.Identity == identity && len(f.Claims) > 0 {
+			base = mergeMissing(base, f.Claims)
+		}
 		if ok && j.Identity == identity && len(j.Claims) > 0 {
 			base = mergeMissing(base, j.Claims)
 		}
@@ -907,6 +1031,11 @@ func (m *Map) unifiedFeed(city string) (uint64, map[string]time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	out := map[string]time.Time{}
+	for k, f := range u.db.Free {
+		if id, ok := strings.CutPrefix(k, city+"/"); ok && len(f.Claims) > 0 {
+			out[id] = f.At
+		}
+	}
 	for k, j := range u.db.Jobs {
 		if id, ok := strings.CutPrefix(k, city+"/"); ok && len(j.Claims) > 0 {
 			out[id] = j.At

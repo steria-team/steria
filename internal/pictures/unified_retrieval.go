@@ -20,9 +20,6 @@ import (
 // every read. No snippet-only evidence is admitted to this new workflow.
 func (s *Service) EnableUnifiedBuildingResearch(hosts []string) bool {
 	search, ok := s.studio.(webSearcher)
-	if !ok {
-		return false
-	}
 	allowed := map[string]bool{}
 	for _, h := range hosts {
 		h = strings.ToLower(strings.TrimSpace(h))
@@ -47,7 +44,7 @@ func (s *Service) EnableUnifiedBuildingResearch(hosts []string) bool {
 		return r.readAuthorized(ctx, target, publicClient())
 	}
 	s.unifiedRetrieval = r
-	return true
+	return ok
 }
 func (s *Service) ResearchUnifiedBuilding(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
 	if s.unifiedRetrieval == nil || !citymap.UnifiedProviderContext(ctx) {
@@ -332,6 +329,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 	if req.Scope != "building" || len(req.UnifiedFields) == 0 {
 		return out, errInvalidPrompt
 	}
+	automatic := citymap.UnifiedAutomaticContext(ctx)
 	queries := unifiedQueries(req)
 	queries = targetUnifiedQueries(req, queries, r.sourceHosts)
 	seenQ, seenPage := map[string]bool{}, map[string]bool{}
@@ -464,15 +462,23 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			} else {
 				hostDiagnostic.Record("accepted_evidence")
 			}
-			if len(windows) > 0 {
+			if automatic {
+				// Automatic card entry has a contractually fixed Search API
+				// tariff only. Never invoke token-priced Flash. The exact
+				// literal record parser can produce source-backed claims.
+				for field, values := range deterministicWindows(req, d.URL, windows) {
+					out.Claims[field] = append(out.Claims[field], values...)
+					diagnostics.ExtractedClaims += len(values)
+				}
+			} else if len(windows) > 0 {
 				sources = append(sources, generalEvidence{URL: d.URL, Kind: "direct_page", Passages: windows})
 			}
 		}
-		if reads >= 5 || len(sources) >= 3 || len(out.Claims) == len(req.UnifiedFields) {
+		if reads >= 5 || len(sources) >= 3 || len(out.Claims) == len(req.UnifiedFields) || automatic && len(out.Claims["years"]) > 0 {
 			break
 		}
 	}
-	if len(sources) == 0 || len(out.Claims) == len(req.UnifiedFields) {
+	if automatic || len(sources) == 0 || len(out.Claims) == len(req.UnifiedFields) {
 		stage("checking_sources")
 		if readFailed && len(out.Claims) == 0 {
 			return out, errRetrievalUnavailable
