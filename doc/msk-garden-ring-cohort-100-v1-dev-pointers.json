@@ -1,0 +1,476 @@
+{
+  "source": "OSM exact development footprint pointers only; metadata, no protected photo contents or permission claim; no holdout lookup",
+  "sample_ids_sha256": "0bcf7b95a9e1921fc02e369f919b22ee99cc6aee5f693d19ca393922e2c15602",
+  "cohort_commit": "8a1db7b8d4976b90ff45a0a99725b589cd1cac1a",
+  "osm_acquisition_sha256": "5ada4a66bb5807be4c84a0502928c823ba242005396aaf9101600d3a5df33989",
+  "wikidata_acquisition_sha256": "1ffd194835acf288c51a4c47648ceed4ed9debd8fca8edfe4429041f112ce2f5",
+  "license": "OSM ODbL, Wikidata CC0 for structured metadata; image rights unknown until exact source assessment",
+  "rows": [
+    {
+      "id": "msk-osm-way-218601510",
+      "rank": 1,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/218601510",
+      "version": 7,
+      "tags": {
+        "addr:housenumber": "5",
+        "addr:street": "Старый Толмачёвский переулок",
+        "building": "commercial",
+        "building:levels": "8",
+        "start_date": "2009"
+      }
+    },
+    {
+      "id": "msk-osm-way-31251336",
+      "rank": 2,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/31251336",
+      "version": 11,
+      "tags": {
+        "addr:housenumber": "6 с1",
+        "addr:street": "Дегтярный переулок",
+        "building": "yes",
+        "building:levels": "5"
+      }
+    },
+    {
+      "id": "msk-osm-way-28226980",
+      "rank": 3,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/28226980",
+      "version": 15,
+      "tags": {
+        "addr:housenumber": "47",
+        "addr:street": "улица Покровка",
+        "building": "yes",
+        "building:levels": "2",
+        "name": "Цифровое деловое пространство",
+        "start_date": "1977",
+        "wikidata": "Q48948676",
+        "wikipedia": "ru:Центральный дом предпринимателя"
+      },
+      "wikidata": {
+        "qid": "Q48948676",
+        "revision": 2380782757,
+        "labels": {
+          "ru": "Цифровое деловое пространство",
+          "en": "Digital Business Space"
+        },
+        "claims": {
+          "P31": [
+            {
+              "statement_id": "Q48948676$a6fc84b3-47ab-8243-c85c-8803f866fd4b",
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 41176,
+                "id": "Q41176"
+              }
+            },
+            {
+              "statement_id": "Q48948676$5dd06e11-49a7-5f50-87bb-c7971118d627",
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 1378975,
+                "id": "Q1378975"
+              }
+            },
+            {
+              "statement_id": "Q48948676$563bcc9d-4310-e6a4-32c8-05f58f408bbf",
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 96083918,
+                "id": "Q96083918"
+              }
+            }
+          ],
+          "P625": [
+            {
+              "statement_id": "Q48948676$85e0bb91-49cc-d354-83e6-fe4a483336c3",
+              "value": {
+                "latitude": 55.763564,
+                "longitude": 37.653933,
+                "altitude": null,
+                "precision": 0.000001,
+                "globe": "http://www.wikidata.org/entity/Q2"
+              }
+            }
+          ],
+          "P18": [
+            {
+              "statement_id": "Q48948676$8790e719-482a-1d7c-a92a-837c661ad4a7",
+              "value": "CDP 2017-10-12.jpg"
+            }
+          ],
+          "P373": [
+            {
+              "statement_id": "Q48948676$33aedf5d-419c-c972-744c-11b6f3234bca",
+              "value": "Pokrovka Street 47"
+            }
+          ],
+          "P84": [
+            {
+              "statement_id": "Q48948676$496707b2-49de-7f06-ace2-76a29d762761",
+              "value": {
+                "entity-type": "item",
+                "numeric-id": 19721802,
+                "id": "Q19721802"
+              }
+            }
+          ],
+          "P571": [
+            {
+              "statement_id": "Q48948676$9f9fbe90-4067-3aa8-eebf-e11516dc46a0",
+              "value": {
+                "time": "+1977-00-00T00:00:00Z",
+                "timezone": 0,
+                "before": 0,
+                "after": 0,
+                "precision": 9,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+              }
+            }
+          ]
+        },
+        "precision_inside_geometry": true
+      }
+    },
+    {
+      "id": "msk-osm-way-39690142",
+      "rank": 4,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/39690142",
+      "version": 12,
+      "tags": {
+        "addr:housenumber": "8",
+        "addr:street": "Казанский переулок",
+        "building": "apartments",
+        "building:levels": "5",
+        "start_date": "1960"
+      }
+    },
+    {
+      "id": "msk-osm-way-503287431",
+      "rank": 5,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/503287431",
+      "version": 2,
+      "tags": {
+        "addr:housenumber": "7 с4",
+        "addr:street": "улица Малая Молчановка",
+        "building": "yes",
+        "building:levels": "1"
+      }
+    },
+    {
+      "id": "msk-osm-relation-15540951",
+      "rank": 6,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/15540951",
+      "version": 1,
+      "tags": {
+        "addr:housenumber": "3",
+        "addr:street": "Глинищевский переулок",
+        "building": "office",
+        "building:levels": "4"
+      }
+    },
+    {
+      "id": "msk-osm-way-525472146",
+      "rank": 7,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/525472146",
+      "version": 1,
+      "tags": {
+        "building": "yes"
+      }
+    },
+    {
+      "id": "msk-osm-relation-9467004",
+      "rank": 8,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/9467004",
+      "version": 1,
+      "tags": {
+        "addr:housenumber": "27 с2",
+        "addr:street": "Большой Афанасьевский переулок",
+        "building": "yes"
+      }
+    },
+    {
+      "id": "msk-osm-way-1078531646",
+      "rank": 9,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/1078531646",
+      "version": 1,
+      "tags": {
+        "building": "yes"
+      }
+    },
+    {
+      "id": "msk-osm-way-31793990",
+      "rank": 10,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/31793990",
+      "version": 12,
+      "tags": {
+        "addr:housenumber": "18 с2",
+        "addr:street": "Печатников переулок",
+        "building": "apartments",
+        "building:levels": "4"
+      }
+    },
+    {
+      "id": "msk-osm-way-757076559",
+      "rank": 11,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/757076559",
+      "version": 1,
+      "tags": {
+        "addr:housenumber": "4 с20",
+        "addr:street": "Садовая-Черногрязская улица",
+        "building": "yes"
+      }
+    },
+    {
+      "id": "msk-osm-way-430961604",
+      "rank": 12,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/430961604",
+      "version": 4,
+      "tags": {
+        "addr:housenumber": "4 с2",
+        "addr:street": "Малый Козихинский переулок",
+        "building": "service",
+        "building:levels": "1"
+      }
+    },
+    {
+      "id": "msk-osm-way-52955656",
+      "rank": 13,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/52955656",
+      "version": 3,
+      "tags": {
+        "building": "yes"
+      }
+    },
+    {
+      "id": "msk-osm-way-166716623",
+      "rank": 14,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/166716623",
+      "version": 4,
+      "tags": {
+        "addr:housenumber": "8 с1",
+        "addr:street": "Уланский переулок",
+        "building": "service",
+        "building:levels": "1"
+      }
+    },
+    {
+      "id": "msk-osm-way-52597835",
+      "rank": 15,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/52597835",
+      "version": 18,
+      "tags": {
+        "addr:housenumber": "11",
+        "addr:street": "улица Малая Дмитровка",
+        "building": "yes",
+        "building:levels": "6",
+        "name": "Chekhoff Hotel Moscow"
+      }
+    },
+    {
+      "id": "msk-osm-way-48287945",
+      "rank": 16,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/48287945",
+      "version": 6,
+      "tags": {
+        "addr:housenumber": "1",
+        "addr:street": "1-й Новокузнецкий переулок",
+        "building": "kindergarten",
+        "building:levels": "2",
+        "start_date": "1939s"
+      }
+    },
+    {
+      "id": "msk-osm-way-51259124",
+      "rank": 17,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/51259124",
+      "version": 13,
+      "tags": {
+        "addr:housenumber": "20/8 с1",
+        "addr:street": "улица Рождественка",
+        "building": "residential",
+        "building:levels": "3"
+      }
+    },
+    {
+      "id": "msk-osm-way-34319966",
+      "rank": 18,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/34319966",
+      "version": 13,
+      "tags": {
+        "addr:housenumber": "10",
+        "addr:street": "улица Спиридоновка",
+        "building": "apartments",
+        "building:levels": "4"
+      }
+    },
+    {
+      "id": "msk-osm-way-40445939",
+      "rank": 19,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/40445939",
+      "version": 8,
+      "tags": {
+        "addr:housenumber": "3 с3",
+        "addr:street": "улица Воронцово Поле",
+        "building": "office",
+        "building:levels": "2"
+      }
+    },
+    {
+      "id": "msk-osm-relation-368313",
+      "rank": 20,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/368313",
+      "version": 26,
+      "tags": {
+        "addr:housenumber": "5",
+        "addr:street": "Страстной бульвар",
+        "building": "government",
+        "building:levels": "4",
+        "name": "Федеральное агентство по печати и массовым коммуникациям"
+      }
+    },
+    {
+      "id": "msk-osm-way-84675427",
+      "rank": 21,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/84675427",
+      "version": 5,
+      "tags": {
+        "building": "yes",
+        "building:levels": "3"
+      }
+    },
+    {
+      "id": "msk-osm-relation-2861679",
+      "rank": 22,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/2861679",
+      "version": 4,
+      "tags": {
+        "addr:housenumber": "6-8 с1",
+        "addr:street": "улица Воронцово Поле",
+        "building": "government",
+        "building:levels": "3"
+      }
+    },
+    {
+      "id": "msk-osm-way-181599673",
+      "rank": 23,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/181599673",
+      "version": 4,
+      "tags": {
+        "addr:housenumber": "8 с6",
+        "addr:street": "улица Волхонка",
+        "building": "yes",
+        "building:levels": "2"
+      }
+    },
+    {
+      "id": "msk-osm-relation-14277896",
+      "rank": 24,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/14277896",
+      "version": 1,
+      "tags": {
+        "addr:housenumber": "12/1 с2",
+        "addr:street": "Подколокольный переулок",
+        "building": "yes",
+        "building:levels": "2"
+      }
+    },
+    {
+      "id": "msk-osm-relation-7503419",
+      "rank": 25,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/7503419",
+      "version": 1,
+      "tags": {
+        "addr:housenumber": "9 с1",
+        "addr:street": "1-й Кадашёвский переулок",
+        "building": "yes",
+        "building:levels": "3"
+      }
+    },
+    {
+      "id": "msk-osm-way-48014653",
+      "rank": 26,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/48014653",
+      "version": 14,
+      "tags": {
+        "addr:housenumber": "11А",
+        "addr:street": "1-й Хвостов переулок",
+        "building": "office",
+        "building:levels": "4"
+      }
+    },
+    {
+      "id": "msk-osm-relation-8062626",
+      "rank": 27,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/8062626",
+      "version": 2,
+      "tags": {
+        "addr:housenumber": "22А с7",
+        "addr:street": "улица Покровка",
+        "building": "service",
+        "building:levels": "1"
+      }
+    },
+    {
+      "id": "msk-osm-way-474477687",
+      "rank": 28,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/474477687",
+      "version": 3,
+      "tags": {
+        "addr:housenumber": "2/4с3",
+        "addr:street": "Малый Ивановский переулок",
+        "building": "yes",
+        "building:levels": "2",
+        "start_date": "1910"
+      }
+    },
+    {
+      "id": "msk-osm-relation-1428816",
+      "rank": 29,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/relation/1428816",
+      "version": 5,
+      "tags": {
+        "building": "yes",
+        "building:levels": "1"
+      }
+    },
+    {
+      "id": "msk-osm-way-47627160",
+      "rank": 30,
+      "geometry_exact": true,
+      "source_url": "https://www.openstreetmap.org/way/47627160",
+      "version": 3,
+      "tags": {
+        "building": "yes"
+      }
+    }
+  ]
+}

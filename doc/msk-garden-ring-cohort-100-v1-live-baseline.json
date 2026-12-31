@@ -1,0 +1,2552 @@
+{
+  "checked_at": "2026-12-31T05:54:00Z (approx)",
+  "server_version": "0.24.2",
+  "sample_ids_sha256": "0bcf7b95a9e1921fc02e369f919b22ee99cc6aee5f693d19ca393922e2c15602",
+  "cohort_commit": "8a1db7b8d4976b90ff45a0a99725b589cd1cac1a",
+  "operation": "GET /v1/feature/{id}?city=msk; no auth, auto_photo or explicit-search; no image bytes read",
+  "summary": {
+    "http_200": 100,
+    "correct_ids": 100,
+    "photo_status_not_tried": 100,
+    "ready_licensed_photo": 0,
+    "photo_search_available_guest": 87,
+    "any_useful_fact": 41,
+    "known_years": 41,
+    "known_style": 5,
+    "known_architect": 0,
+    "known_purpose": 0,
+    "known_original_purpose": 0,
+    "has_any_missing_useful": 100,
+    "known_name": 19,
+    "known_address": 91
+  },
+  "rows": [
+    {
+      "id": "msk-osm-way-218601510",
+      "rank": 1,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Старый Толмачёвский переулок, 5",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Бизнес-центр",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "2009",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-31251336",
+      "rank": 2,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Дегтярный переулок, 6 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1911",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-28226980",
+      "rank": 3,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Покровка, 47",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Цифровое деловое пространство",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1977",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-39690142",
+      "rank": 4,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Казанский переулок, 8",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-503287431",
+      "rank": 5,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Малая Молчановка, 7 с4",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-15540951",
+      "rank": 6,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Глинищевский переулок, 3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-525472146",
+      "rank": 7,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-9467004",
+      "rank": 8,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Афанасьевский переулок, 27 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-1078531646",
+      "rank": 9,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-31793990",
+      "rank": 10,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Печатников переулок, 18 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-757076559",
+      "rank": 11,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Садовая-Черногрязская улица, 4 с20",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-430961604",
+      "rank": 12,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Малый Козихинский переулок, 4 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52955656",
+      "rank": 13,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-166716623",
+      "rank": 14,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Уланский переулок, 8 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52597835",
+      "rank": 15,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Малая Дмитровка, 11",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Chekhoff Hotel Moscow",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-48287945",
+      "rank": 16,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "1-й Новокузнецкий переулок, 1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1939",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-51259124",
+      "rank": 17,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Рождественка, 20/8 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-34319966",
+      "rank": 18,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Спиридоновка, 10",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1910",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-40445939",
+      "rank": 19,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Воронцово Поле, 3 с3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-368313",
+      "rank": 20,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Страстной бульвар, 5",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Федеральное агентство по печати и массовым коммуникациям",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1874-1878 гг., 1905-1917 гг., 1938 г., 1941-1945 гг.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-84675427",
+      "rank": 21,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-2861679",
+      "rank": 22,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Воронцово Поле, 6-8 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Главный дом, до 1821 г., 1860 г., 1896 г., 1911 г., архитекторы А.В.Иванов, К.К.Гиппиус (интерьеры), И.Т.Барютин",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "до 1821 г., 1860 г., 1896 г., 1911 г.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-181599673",
+      "rank": 23,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Волхонка, 8 с6",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-14277896",
+      "rank": 24,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "ambiguous_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Подколокольный переулок, 12/1 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-7503419",
+      "rank": 25,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "1-й Кадашёвский переулок, 9 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Кадашёвский тупик",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-48014653",
+      "rank": 26,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "1-й Хвостов переулок, 11А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "строение 1934 года",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-8062626",
+      "rank": 27,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Покровка, 22А с7",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-474477687",
+      "rank": 28,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Малый Ивановский переулок, 2/4с3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-1428816",
+      "rank": 29,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-47627160",
+      "rank": 30,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-440800734",
+      "rank": 31,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Знаменка, 8 с3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "2010",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-36358882",
+      "rank": 32,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Уланский переулок, 10 с4",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-53854153",
+      "rank": 33,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Большая Ордынка, 9/4 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Доходный дом, 1915 г., архитектор К.А.Дулин",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "style": {
+          "value": "Неоклассицизм",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1915 г.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-111591248",
+      "rank": 34,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Бахрушина, 9 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1985",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52434909",
+      "rank": 35,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Коробейников переулок, 9 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-11724079",
+      "rank": 36,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Лихов переулок, 4 с6А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-104179436",
+      "rank": 37,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Глазовский переулок, 8",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-32045631",
+      "rank": 38,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Хлебный переулок, 9",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1908",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-10409022",
+      "rank": 39,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "переулок Сивцев Вражек, 41 с4",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-32783701",
+      "rank": 40,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Большая Молчановка, 34 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-45903954",
+      "rank": 41,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Садовая-Самотёчная улица, 8",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Московский городской педагогический университет",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "начало XIX в.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-46837162",
+      "rank": 42,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Каретный переулок, 24",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-31724088",
+      "rank": 43,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Козловский переулок, 6 с3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-1074927785",
+      "rank": 44,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Серебрянический переулок, 12 с3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-9920547",
+      "rank": 45,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Тверской бульвар, 6",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Дом Коробковой на Тверском бульваре",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1914",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-96475627",
+      "rank": 46,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Староваганьковский переулок, 25",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Аптекарский приказ",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-53088969",
+      "rank": 47,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Покровский бульвар, 4/17 с4А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1989",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-45402031",
+      "rank": 48,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Фурманный переулок, 5",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-234899870",
+      "rank": 49,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Каретный переулок, 24 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "ЖК «Каретный Плаза»",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "строение 2013 года",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-46966391",
+      "rank": 50,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Никитский бульвар, 8А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Центральный дом журналиста",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-739312272",
+      "rank": 51,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-68047425",
+      "rank": 52,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Поварская улица, 25А с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-131491820",
+      "rank": 53,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Скатертный переулок, 21",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "style": {
+          "value": "Конструктивизм",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1925",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-6957066",
+      "rank": 54,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Петровка, 28 с7",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Церковь Петра и Павла",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-7555194",
+      "rank": 55,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Успенский переулок, 4 с5А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52673209",
+      "rank": 56,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Пушкарёв переулок, 9",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-1151896461",
+      "rank": 57,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-7719260",
+      "rank": 58,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Кривоколенный переулок, 10 с5",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Палаты Голицыных в Кривоколенном переулке",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "конец XVII — начало XVIII века",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-76633316",
+      "rank": 59,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Остоженка, 51 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Особняк Абрикосовых",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-30528810",
+      "rank": 60,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Земляной Вал, 34",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "ВНИИ труда",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-7503439",
+      "rank": 61,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Кадашёвская набережная, 30",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Комплекс застройки Кадашевской набережной",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "XVIII-XIX вв.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-48235813",
+      "rank": 62,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Бродников переулок, 7",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Бывший доходный дом",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1887",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-181599651",
+      "rank": 63,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Волхонка, 6 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "2008",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-98948493",
+      "rank": 64,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Кремлёвская набережная, 1/9 с10",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "style": {
+          "value": "Классицизм",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1812 г., 1868 г., 1888 г.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-176256107",
+      "rank": 65,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Малый Власьевский переулок, 2/18 с7",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52661722",
+      "rank": 66,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Рождественка, 29 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-53816181",
+      "rank": 67,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "2-й Казачий переулок, 11 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "2003",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52909922",
+      "rank": 68,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Малая Бронная улица, 34",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "style": {
+          "value": "Конструктивизм",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1964",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-440391324",
+      "rank": 69,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "1-й Казачий переулок, 6 с5",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52877765",
+      "rank": 70,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "ambiguous_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Нижний Кисельный переулок, 5/23 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-1390024",
+      "rank": 71,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Знаменка, 14",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-47642632",
+      "rank": 72,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Трубная улица, 25 с3",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-15393022",
+      "rank": 73,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Рождественский бульвар, 16 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-424586665",
+      "rank": 74,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "ambiguous_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Пречистенская набережная, 5",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-333974153",
+      "rank": 75,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Цветной бульвар, 7 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-53662628",
+      "rank": 76,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Большая Якиманка, 8",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-47642619",
+      "rank": 77,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Малый Сухаревский переулок, 9 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-7503436",
+      "rank": 78,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Кадашёвская набережная, 32/2 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1998",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52673239",
+      "rank": 79,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Головин переулок, 22",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "style": {
+          "value": "Эклектика",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-84675512",
+      "rank": 80,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Черкасский переулок, 13 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-1222932513",
+      "rank": 81,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "unidentified_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {},
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-130654526",
+      "rank": 82,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "ambiguous_building",
+      "photo_search_available": false,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Каретный переулок, 22 с3А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-1840315",
+      "rank": 83,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Николоямская улица, 15",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1982",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-53500404",
+      "rank": 84,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большая Садовая улица, 14 с15",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-254837182",
+      "rank": 85,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Средний Кисловский переулок, 5/6 с2А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-53088956",
+      "rank": 86,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Хохловский переулок, 13 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1846",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52434932",
+      "rank": 87,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "1-й Зачатьевский переулок, 8 с4",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-1427123",
+      "rank": 88,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Малая Дмитровка, 27",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "name": {
+          "value": "Главный дом, кон. XVIII в., нач. XIX в., 1836 г., 1880-е - 1890-е гг.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "XVIII в., нач. XIX в., 1836 г., 1880-е - 1890-е гг.",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-52122758",
+      "rank": 89,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большой Козихинский переулок, 6",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1900",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-40444300",
+      "rank": 90,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Тессинский переулок, 5 с10",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-681738285",
+      "rank": 91,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Остоженка, 36 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-173172375",
+      "rank": 92,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Гагаринский переулок, 8А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-406973100",
+      "rank": 93,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Большая Ордынка, 8/1 с15",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-11730497",
+      "rank": 94,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "1-й Спасоналивковский переулок, 15А",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1966",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-48417413",
+      "rank": 95,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Большая Садовая улица, 16 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-136577541",
+      "rank": 96,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Николоямская улица, 11 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-4137489",
+      "rank": 97,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Никольская улица, 3 с2",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-47642634",
+      "rank": 98,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "Цветной бульвар, 22 с6",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1917",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-relation-7442268",
+      "rank": 99,
+      "http": 200,
+      "status": "metadata_only",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Бахрушина, 12 с1",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    },
+    {
+      "id": "msk-osm-way-45129980",
+      "rank": 100,
+      "http": 200,
+      "status": "known",
+      "photo_status": "not_tried",
+      "photo_reason": "commons_manual_probe_required",
+      "photo_search_available": true,
+      "auto_photo_available": false,
+      "purpose_search_available": false,
+      "research_block_reason": null,
+      "building_facts": {
+        "address": {
+          "value": "улица Покровка, 45 с4",
+          "confidence": "map_derived",
+          "conflict": false,
+          "source_count": 1
+        },
+        "years": {
+          "value": "1906",
+          "confidence": "source_reported",
+          "conflict": false,
+          "source_count": 1
+        }
+      },
+      "photo_metadata": {},
+      "exact_licensed_photo": false
+    }
+  ]
+}
