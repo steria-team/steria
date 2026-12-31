@@ -398,6 +398,7 @@
     }
   ],
   "retrieved_at": "2026-12-31",
+  "review_policy": "Atomic fact labels only from individually manually reviewed accessible official public pages/public legal document; source URL and precision retained; no copied source prose/media or implied open licence. Context claims coexist with licensed dataset observations. Differing labels/periods remain disputed. No unsupported surface, new alias or generation eligibility.",
   "reviewed_candidates": [
     {
       "city": "spb",
@@ -409,6 +410,30 @@
       "property": "P149",
       "provider": "wikidata",
       "qid": "Q4155887",
+      "reviewed_context_claims": [
+        {
+          "field": "style",
+          "licence": null,
+          "precision": "source_reconstruction_style",
+          "retrieved_at": "2026-12-31",
+          "review": "Museum explicitly identifies Fontanka 21 and 1844 reconstruction in a different architectural style. Not a claim about the original palace or a copied passage.",
+          "source_id": "faberge-palace-history/rebuild-1844",
+          "title": "Музей Фаберже",
+          "url": "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca",
+          "value": "Неоренессанс (перестройка 1844 года)"
+        },
+        {
+          "field": "purpose",
+          "licence": null,
+          "precision": "source_current_building_use",
+          "retrieved_at": "2026-12-31",
+          "review": "On this active official visitor website the exact Fontanka 21 building is the operating museum; historic palace use remains separate.",
+          "source_id": "faberge-palace-history/current-museum",
+          "title": "Музей Фаберже",
+          "url": "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca",
+          "value": "Музей Фаберже"
+        }
+      ],
       "source_physical_class": "Q16560",
       "target_qid": "Q54111"
     },
@@ -420,6 +445,19 @@
       "precision": "source_building_start_year",
       "property": "start_date",
       "provider": "osm",
+      "reviewed_context_claims": [
+        {
+          "field": "years",
+          "licence": null,
+          "precision": "source_building_year",
+          "retrieved_at": "2026-12-31",
+          "review": "Published municipal resolution 15/01 (05.12.2024), page 2 table row 6, exact house 12 and building year. Not an inferred year from planned repair.",
+          "source_id": "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6",
+          "title": "Совет депутатов Нагатинского Затона",
+          "url": "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf",
+          "value": "1966"
+        }
+      ],
       "reviewed_value": "1966"
     },
     {
@@ -430,6 +468,19 @@
       "precision": "source_building_start_period",
       "property": "start_date",
       "provider": "osm",
+      "reviewed_context_claims": [
+        {
+          "field": "years",
+          "licence": null,
+          "precision": "source_register_creation_change_period",
+          "retrieved_at": "2026-12-31",
+          "review": "Public text of government order (legal mirror), row 25, explicitly distinguishes the building at proezd 1 structure 37. Period of creation and changes differs in precision from OSM; not a fabricated exact year.",
+          "source_id": "minkultury-1145-2024-06-14/row-25",
+          "title": "Минкультуры России: приказ №1145",
+          "url": "https://pravo.ppt.ru/prikaz/minkultury/n-1145-298894",
+          "value": "1680-е – начало XVIII в."
+        }
+      ],
       "reviewed_value": "конец XVII в."
     },
     {
@@ -440,6 +491,41 @@
       "property": "P149",
       "provider": "wikidata",
       "qid": "Q2495658",
+      "reviewed_context_claims": [
+        {
+          "field": "style",
+          "licence": null,
+          "precision": "source_exterior_mixed_style",
+          "retrieved_at": "2026-12-31",
+          "review": "Official bilingual architecture account explicitly differentiates Romanesque exterior from a mixed overall composition. Not a negation of Romanesque elements; do not present one exclusive style label.",
+          "source_id": "assumption-cathedral/architecture-facade",
+          "title": "Assumption Cathedral",
+          "url": "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/",
+          "value": "Смешанный стиль; романский фасад"
+        },
+        {
+          "field": "years",
+          "licence": null,
+          "precision": "source_construction_period_current_building",
+          "retrieved_at": "2026-12-31",
+          "review": "Current building foundations begun 1909, construction completed 1918, consecration 1919. First church 1821 is a different predecessor.",
+          "source_id": "assumption-cathedral/history-current-1909-1918",
+          "title": "Assumption Cathedral",
+          "url": "https://www.assumption-cathedral.com/2012/05/23/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%A7%E0%B8%B1%E0%B8%95%E0%B8%B4%E0%B8%AD%E0%B8%B2%E0%B8%AA%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%B1%E0%B8%AA%E0%B8%8A%E0%B8%B1%E0%B8%8D/",
+          "value": "1909–1918"
+        },
+        {
+          "field": "purpose",
+          "licence": null,
+          "precision": "source_current_building_use",
+          "retrieved_at": "2026-12-31",
+          "review": "Official building-specific description presents the Catholic sanctuary, liturgical use and architecture of this exact cathedral, separate from nearby school/parish facilities.",
+          "source_id": "assumption-cathedral/architecture-purpose",
+          "title": "Assumption Cathedral",
+          "url": "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/",
+          "value": "Католический кафедральный собор"
+        }
+      ],
       "source_physical_class": "Q2977",
       "target_qid": "Q744373"
     }

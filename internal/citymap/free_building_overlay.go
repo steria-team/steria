@@ -120,15 +120,18 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 		if _, duplicate := data.byFeature[featureKey]; duplicate {
 			return bad()
 		}
-		fields := map[string]bool{}
+		observations := map[string]bool{}
+		licensedAnchor := false
 		for _, c := range r.Claims {
-			if fields[c.Field] || c.Value == "" || c.RawValue == "" || c.Precision == "" ||
+			key := c.Field + "\x00" + c.Source.URL + "\x00" + c.Source.SourceID
+			if observations[key] || c.Value == "" || c.RawValue == "" || c.Precision == "" ||
 				c.Source.Match != "mapped physical building" || c.Source.Snapshot != data.CheckedAt || c.Source.SourceID == "" {
 				return bad()
 			}
-			fields[c.Field] = true
+			observations[key] = true
 			switch c.Source.License {
 			case "CC0-1.0":
+				licensedAnchor = true
 				var property string
 				switch c.Field {
 				case "style":
@@ -149,10 +152,18 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 					return bad()
 				}
 			case "ODbL-1.0":
+				licensedAnchor = true
 				if c.Field != "years" || r.QID != "" || c.Source.Title != "OpenStreetMap" || c.Source.URL != r.SourceURL ||
 					c.Source.LicenseURL != "https://opendatacommons.org/licenses/odbl/1-0/" ||
 					!strings.HasPrefix(c.Source.SourceID, r.SourceID+"/rev-") || !strings.HasSuffix(c.Source.SourceID, "/start_date") ||
 					c.Precision != "source_building_start_year" && c.Precision != "source_building_start_period" {
+					return bad()
+				}
+			case "":
+				// These individually reviewed atomic public facts carry
+				// no asserted dataset licence and cannot expand by adding
+				// arbitrary URLs or copying source text into the manifest.
+				if !reviewedFreeContextAllowed(r, c) {
 					return bad()
 				}
 			default:
@@ -164,6 +175,9 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 				return bad()
 			}
 		}
+		if !licensedAnchor {
+			return bad()
+		}
 		data.byLookup[lookupKey] = r
 		data.byFeature[featureKey] = r
 	}
@@ -172,8 +186,52 @@ func loadFreeBuildingOverlay(raw []byte) (freeBuildingData, bool) {
 
 func (c freeBuildingClaim) fact(checked string) Fact {
 	verified := false
+	evidence := "open_dataset_exact_building"
+	if c.Source.License == "" {
+		evidence = "reviewed_public_facts"
+	}
 	return Fact{Value: c.Value, Source: c.Source, CheckedAt: checked, Confidence: "source_reported",
-		Verified: &verified, Evidence: "open_dataset_exact_building", Precision: c.Precision}
+		Verified: &verified, Evidence: evidence, Precision: c.Precision}
+}
+
+// Exact public factual citations, not a licence for these sites. Distinct
+// source labels/periods are kept as separate observations; BuildBuildingFacts
+// reports disagreements without silently making the Wikidata label primary.
+func reviewedFreeContextAllowed(r freeBuildingRecord, c freeBuildingClaim) bool {
+	if c.Source.License != "" || c.Source.LicenseURL != "" || c.RawValue != c.Value {
+		return false
+	}
+	switch c.Source.SourceID {
+	case "faberge-palace-history/rebuild-1844":
+		return r.FeatureID == "spb-osm-relation-1484228" && c.Field == "style" &&
+			c.Value == "Неоренессанс (перестройка 1844 года)" && c.Precision == "source_reconstruction_style" &&
+			c.Source.Title == "Музей Фаберже" && c.Source.URL == "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca"
+	case "faberge-palace-history/current-museum":
+		return r.FeatureID == "spb-osm-relation-1484228" && c.Field == "purpose" &&
+			c.Value == "Музей Фаберже" && c.Precision == "source_current_building_use" &&
+			c.Source.Title == "Музей Фаберже" && c.Source.URL == "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca"
+	case "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6":
+		return r.FeatureID == "msk-osm-way-30858316" && c.Field == "years" &&
+			c.Value == "1966" && c.Precision == "source_building_year" &&
+			c.Source.Title == "Совет депутатов Нагатинского Затона" && c.Source.URL == "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf"
+	case "minkultury-1145-2024-06-14/row-25":
+		return r.FeatureID == "msk-osm-way-128945764" && c.Field == "years" &&
+			c.Value == "1680-е – начало XVIII в." && c.Precision == "source_register_creation_change_period" &&
+			c.Source.Title == "Минкультуры России: приказ №1145" && c.Source.URL == "https://pravo.ppt.ru/prikaz/minkultury/n-1145-298894"
+	case "assumption-cathedral/architecture-facade":
+		return r.FeatureID == "bangkok-osm-way-32005418" && c.Field == "style" &&
+			c.Value == "Смешанный стиль; романский фасад" && c.Precision == "source_exterior_mixed_style" &&
+			c.Source.Title == "Assumption Cathedral" && c.Source.URL == "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+	case "assumption-cathedral/history-current-1909-1918":
+		return r.FeatureID == "bangkok-osm-way-32005418" && c.Field == "years" &&
+			c.Value == "1909–1918" && c.Precision == "source_construction_period_current_building" &&
+			c.Source.Title == "Assumption Cathedral" && c.Source.URL == "https://www.assumption-cathedral.com/2012/05/23/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%A7%E0%B8%B1%E0%B8%95%E0%B8%B4%E0%B8%AD%E0%B8%B2%E0%B8%AA%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%B1%E0%B8%AA%E0%B8%8A%E0%B8%B1%E0%B8%8D/"
+	case "assumption-cathedral/architecture-purpose":
+		return r.FeatureID == "bangkok-osm-way-32005418" && c.Field == "purpose" &&
+			c.Value == "Католический кафедральный собор" && c.Precision == "source_current_building_use" &&
+			c.Source.Title == "Assumption Cathedral" && c.Source.URL == "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+	}
+	return false
 }
 
 // Preserve only source metadata needed by reviewed local records, without

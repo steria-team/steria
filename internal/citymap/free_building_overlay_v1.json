@@ -1,6 +1,6 @@
 {
   "checked_at": "2026-12-31",
-  "input_sha256": "2dcb707b1da4d4e895cfa0162bb2585c9e522753f06aad0c5d0c567c191696c9",
+  "input_sha256": "c4c22e723f5226333f2451fb7f352a3f0aa8daeaebf1fba343c29ded4127cd65",
   "legacy_csv_gzip_sha256": "c1496d0ed97c7bae0899a52b7a89fe7412a143319cc10a5e27617e7dee8f61a3",
   "records": [
     {
@@ -20,6 +20,45 @@
             "url": "https://www.wikidata.org/wiki/Q2495658"
           },
           "value": "неороманский стиль"
+        },
+        {
+          "field": "style",
+          "precision": "source_exterior_mixed_style",
+          "raw_value": "Смешанный стиль; романский фасад",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "assumption-cathedral/architecture-facade",
+            "title": "Assumption Cathedral",
+            "url": "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+          },
+          "value": "Смешанный стиль; романский фасад"
+        },
+        {
+          "field": "years",
+          "precision": "source_construction_period_current_building",
+          "raw_value": "1909–1918",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "assumption-cathedral/history-current-1909-1918",
+            "title": "Assumption Cathedral",
+            "url": "https://www.assumption-cathedral.com/2012/05/23/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%A7%E0%B8%B1%E0%B8%95%E0%B8%B4%E0%B8%AD%E0%B8%B2%E0%B8%AA%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%B1%E0%B8%AA%E0%B8%8A%E0%B8%B1%E0%B8%8D/"
+          },
+          "value": "1909–1918"
+        },
+        {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Католический кафедральный собор",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "assumption-cathedral/architecture-purpose",
+            "title": "Assumption Cathedral",
+            "url": "https://www.assumption-cathedral.com/2012/05/30/%E0%B8%AA%E0%B8%96%E0%B8%B2%E0%B8%9B%E0%B8%B1%E0%B8%95%E0%B8%A2%E0%B8%81%E0%B8%A3%E0%B8%A3%E0%B8%A1/"
+          },
+          "value": "Католический кафедральный собор"
         }
       ],
       "feature_id": "bangkok-osm-way-32005418",
@@ -61,6 +100,19 @@
             "url": "https://www.openstreetmap.org/way/128945764"
           },
           "value": "конец XVII в."
+        },
+        {
+          "field": "years",
+          "precision": "source_register_creation_change_period",
+          "raw_value": "1680-е – начало XVIII в.",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "minkultury-1145-2024-06-14/row-25",
+            "title": "Минкультуры России: приказ №1145",
+            "url": "https://pravo.ppt.ru/prikaz/minkultury/n-1145-298894"
+          },
+          "value": "1680-е – начало XVIII в."
         }
       ],
       "feature_id": "msk-osm-way-128945764",
@@ -95,6 +147,19 @@
             "source_id": "way/30858316/rev-11/start_date",
             "title": "OpenStreetMap",
             "url": "https://www.openstreetmap.org/way/30858316"
+          },
+          "value": "1966"
+        },
+        {
+          "field": "years",
+          "precision": "source_building_year",
+          "raw_value": "1966",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "nagatinskiy-zaton-2024-12-05-15-01/page-2-row-6",
+            "title": "Совет депутатов Нагатинского Затона",
+            "url": "https://www.amom-mmv.ru/assets/files/resolutions/%D0%AE%D0%90%D0%9E/%D0%AE%D0%90%D0%9E/%D0%9D%D0%B0%D0%B3%D0%B0%D1%82%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B9%20%D0%97%D0%B0%D1%82%D0%BE%D0%BD/municzipalnyij-okrug-nagatinskij-zaton-reshenie-soveta-deputatov-ot-05.12.2024-%E2%84%96-15-01.pdf"
           },
           "value": "1966"
         }
@@ -133,6 +198,32 @@
             "url": "https://www.wikidata.org/wiki/Q4155887"
           },
           "value": "архитектура неоклассицизма"
+        },
+        {
+          "field": "style",
+          "precision": "source_reconstruction_style",
+          "raw_value": "Неоренессанс (перестройка 1844 года)",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "faberge-palace-history/rebuild-1844",
+            "title": "Музей Фаберже",
+            "url": "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca"
+          },
+          "value": "Неоренессанс (перестройка 1844 года)"
+        },
+        {
+          "field": "purpose",
+          "precision": "source_current_building_use",
+          "raw_value": "Музей Фаберже",
+          "source": {
+            "match": "mapped physical building",
+            "snapshot": "2026-12-31",
+            "source_id": "faberge-palace-history/current-museum",
+            "title": "Музей Фаберже",
+            "url": "https://fabergemuseum.ru/o-muzee/shuvalovskiy-dvorets/istoriya-dvortca"
+          },
+          "value": "Музей Фаберже"
         }
       ],
       "feature_id": "spb-osm-relation-1484228",

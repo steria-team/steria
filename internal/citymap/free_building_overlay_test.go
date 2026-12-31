@@ -116,31 +116,51 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 	if err = m.EnableMetropolises(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ city, id, field, value, license string }{
-		{"spb", "3e7bb3794d43ee29", "style", "архитектура неоклассицизма", "CC0-1.0"},
-		{"bangkok", "bangkok-osm-way-32005418", "style", "неороманский стиль", "CC0-1.0"},
-		{"msk", "msk-osm-way-30858316", "years", "1966", "ODbL-1.0"},
-		{"msk", "msk-osm-way-128945764", "years", "конец XVII в.", "ODbL-1.0"},
+	for _, tc := range []struct {
+		city, id, field, datasetValue, license string
+		conflict                               bool
+		fields                                 int
+	}{
+		{"spb", "3e7bb3794d43ee29", "style", "архитектура неоклассицизма", "CC0-1.0", true, 2},
+		{"bangkok", "bangkok-osm-way-32005418", "style", "неороманский стиль", "CC0-1.0", true, 3},
+		{"msk", "msk-osm-way-30858316", "years", "1966", "ODbL-1.0", false, 1},
+		{"msk", "msk-osm-way-128945764", "years", "конец XVII в.", "ODbL-1.0", true, 1},
 	} {
 		t.Run(tc.city+"/"+tc.id, func(t *testing.T) {
 			facts := m.FreeBuildingClaims(tc.city, tc.id)
-			if len(facts) != 1 || len(facts[tc.field]) != 1 {
-				t.Fatalf("missing exact overlay facts: %v, spb digest=%s", facts, m.indexes["spb"].freeTransportSHA256)
+			if len(facts) != tc.fields || len(facts[tc.field]) != 2 {
+				t.Fatalf("missing exact overlay facts/context: %v, spb digest=%s", facts, m.indexes["spb"].freeTransportSHA256)
 			}
 			f := facts[tc.field][0]
-			if f.Value != tc.value || f.Confidence != "source_reported" || f.IsVerified() || f.Verified == nil ||
-				f.Source.License != tc.license || f.Source.SourceID == "" || f.Source.Snapshot != "2026-12-31" {
-				t.Fatalf("incorrect source facts: %+v", f)
+			if f.Value != tc.datasetValue || f.Source.License != tc.license {
+				t.Fatalf("incorrect dataset fact %v", f)
 			}
-			canonical := houses.BuildBuildingFacts(facts)[tc.field]
-			if canonical.Value != tc.value || canonical.Conflict || len(canonical.Sources) != 1 ||
-				canonical.Sources[0].Source.SourceID != f.Source.SourceID {
-				t.Fatalf("canonical source lost: %+v", canonical)
+			for _, values := range facts {
+				for _, v := range values {
+					if v.Confidence != "source_reported" || v.IsVerified() || v.Verified == nil || v.Source.SourceID == "" || v.Source.Snapshot != "2026-12-31" {
+						t.Fatalf("incorrect source provenance: %+v", v)
+					}
+				}
+			}
+			context := facts[tc.field][1]
+			if context.Source.License != "" || context.Source.LicenseURL != "" || context.Evidence != "reviewed_public_facts" {
+				t.Fatalf("misrepresented public citation licence: %+v", context)
+			}
+			canonical := houses.BuildBuildingFacts(facts)
+			field := canonical[tc.field]
+			if len(field.Sources) != 2 || field.Conflict != tc.conflict {
+				t.Fatalf("disagreement/corroboration lost: %+v", field)
+			}
+			if tc.conflict && (field.Value != "" || field.Confidence != "conflict") || !tc.conflict && field.Value != tc.datasetValue {
+				t.Fatalf("silently selected a disputed label: %+v", field)
 			}
 			if tc.city == "spb" {
 				h, ok := index.ByID(tc.id)
-				if !ok || h.Style != nil {
+				if !ok || h.Style != nil || h.Purpose != nil {
 					t.Fatal("legacy immutable field mutated")
+				}
+				if canonical["purpose"].Value != "Музей Фаберже" {
+					t.Fatal("actual building use missing")
 				}
 			} else {
 				raw, ok := m.Feature(tc.city, tc.id)
@@ -148,11 +168,12 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 					t.Fatal("immutable pack mutated")
 				}
 			}
-			// Repeated reads return fresh observations; mutating a caller's copy
-			// cannot poison another user's result.
+			if tc.city == "bangkok" && (canonical["years"].Value != "1909–1918" || canonical["purpose"].Value != "Католический кафедральный собор" || canonical["architect"].Value != "") {
+				t.Fatalf("predecessor/opening year or unnamed architect leaked: %+v", canonical)
+			}
 			facts[tc.field][0].Value = "unexpected"
 			*facts[tc.field][0].Verified = true
-			if again := m.FreeBuildingClaims(tc.city, tc.id)[tc.field][0]; again.Value != tc.value || again.IsVerified() {
+			if again := m.FreeBuildingClaims(tc.city, tc.id)[tc.field][0]; again.Value != tc.datasetValue || again.IsVerified() {
 				t.Fatal("overlay facts shared mutable state")
 			}
 		})
@@ -206,6 +227,13 @@ func TestFreeOverlayManifestRejectsInvalidIdentityAndProvenance(t *testing.T) {
 			d.Records[0].Claims[0].Source.SourceID = "Q2495658/rev-1/P571/fake"
 		}},
 		{"bad digest", func(d *freeBuildingData) { d.Records[0].GeometrySHA256 = "bad" }},
+		{"unlicensed context outside exact allowlist", func(d *freeBuildingData) { d.Records[0].Claims[1].Source.URL = "https://evil.example/style" }},
+		{"context claim fabricated value", func(d *freeBuildingData) {
+			d.Records[0].Claims[1].Value = "fake"
+			d.Records[0].Claims[1].RawValue = "fake"
+		}},
+		{"context without licensed anchor", func(d *freeBuildingData) { d.Records[0].Claims = d.Records[0].Claims[1:] }},
+		{"duplicate same fact source", func(d *freeBuildingData) { d.Records[0].Claims[1] = d.Records[0].Claims[0] }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var data freeBuildingData

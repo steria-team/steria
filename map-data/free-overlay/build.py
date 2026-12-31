@@ -256,6 +256,20 @@ def build(evidence_raw):
                       "map_snapshot":snapshot,"map_transport_sha256":maps_sha,"footprints_sha256":footprint_sha,
                       "geometry_sha256":sha(compact(f["geometry"])),"qid":qid,
                       "wikidata_point":wd_point,"legacy":legacy,"identity_review":c["identity_review"],"claims":[claim]}
+            # Manually checked, atomized public source observations are
+            # appended separately. Their source-licence is intentionally
+            # unknown; do not treat an entire public page as open data.
+            for ctx in c.get("reviewed_context_claims", []):
+                cf = ctx["field"]
+                if cf not in ("style", "years", "architect", "purpose") or ctx["licence"] is not None or ctx["retrieved_at"] != evidence["retrieved_at"] or not ctx["review"]:
+                    raise ValueError("invalid reviewed contextual observation")
+                if props.get("reported", {}).get(cf, {}).get("value"):
+                    raise ValueError("context subject field already known in pack")
+                if legacy and cf in LEGACY_FIELDS and next(r for r in legacy_rows if r["r_adress"] == legacy["address"] and r["r_name"] == legacy["name"])[LEGACY_FIELDS[cf]]:
+                    raise ValueError("context subject legacy field already known")
+                record["claims"].append({"field":cf,"value":ctx["value"],"precision":ctx["precision"],"raw_value":ctx["value"],
+                    "source":{"title":ctx["title"],"url":ctx["url"],"source_id":ctx["source_id"],
+                              "match":"mapped physical building","snapshot":ctx["retrieved_at"]}})
             records.append(record)
     keys=[(r["city"],r["lookup_id"]) for r in records]
     if len(keys)!=len(set(keys)):
