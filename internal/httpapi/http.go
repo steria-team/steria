@@ -10,6 +10,7 @@ import (
 	"github.com/steria-team/steria/internal/auth"
 	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
+	"github.com/steria-team/steria/internal/pictures"
 )
 
 // New works without an illustrator, a biographer and purposes: houses then only
@@ -98,7 +99,8 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 	mux.HandleFunc("GET /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("POST /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
-	mux.Handle("GET "+houses.PhotoPath+"{id}", newPhotoProxy(photoLookup))
+	photos := newPhotoProxy(photoLookup)
+	mux.Handle("GET "+houses.PhotoPath+"{id}", photos)
 	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(lookup, illustrator))
 	drawingLock := &sync.Mutex{}
 	startDrawing := startIllustration(lookup, illustrator, visitors, drawingLock)
@@ -130,7 +132,7 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 	addMskPhotoExperiment(mux, illustrator, visitors, lookup.maps)
 	addMskPhotoExperimentV2(mux, illustrator, visitors, lookup.maps)
 	addMskSmartExperiment(mux, illustrator, visitors, lookup.maps)
-	addMskPhotoReview(mux, visitors, lookup.maps)
+	addMskPhotoReview(mux, visitors, lookup.maps, photos, pictures.CommonsFile)
 	mux.HandleFunc("GET /v1/illustrations/stats", illustrationStats(illustrator, visitors))
 	mux.HandleFunc("OPTIONS /v1/illustrations/stats", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("GET /v1/illustrations/mine", userIllustrations(lookup, illustrator, visitors))

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	"github.com/steria-team/steria/internal/citymap"
 )
 
-func addMskPhotoReview(mux *http.ServeMux, visitors *auth.Service, maps *citymap.Map) {
+func addMskPhotoReview(mux *http.ServeMux, visitors *auth.Service, maps *citymap.Map, photos *photoProxy, file citymap.PhotoFile) {
 	const route = "/v1/admin/msk-photo-review"
 	owner := func(w http.ResponseWriter, r *http.Request) bool {
 		w.Header().Set("Cache-Control", "no-store")
@@ -86,8 +87,21 @@ func addMskPhotoReview(mux *http.ServeMux, visitors *auth.Service, maps *citymap
 		if !owner(w, r) {
 			return
 		}
-		// This v1 snapshot has no verified individual file rights, and no cached previews.
-		writeError(w, 404, "verified preview unavailable")
+		sources, ok := maps.MskPhotoReviewPictures(r.PathValue("id"))
+		if !ok {
+			writeError(w, 404, "candidate not found")
+			return
+		}
+		got, _, e := photos.first(r.Context(), "review-"+r.PathValue("id"), sources)
+		if e == nil {
+			w.Header().Set("Content-Type", got.contentType)
+			w.Header().Set("Content-Length", strconv.Itoa(len(got.body)))
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Write(got.body)
+			return
+		}
+		log.Printf("photo review %s: %v", r.PathValue("id"), e)
+		writeError(w, 502, "Could not load the photo")
 	})
 	mux.HandleFunc("POST "+route+"/{id}/decision", func(w http.ResponseWriter, r *http.Request) {
 		if !owner(w, r) {
@@ -104,7 +118,17 @@ func addMskPhotoReview(mux *http.ServeMux, visitors *auth.Service, maps *citymap
 			writeError(w, 400, "invalid explicit review")
 			return
 		}
-		c, p, e := maps.MskPhotoReviewDecide(r.PathValue("id"), in)
+		if in.Decision == "accept" {
+			sources, ok := maps.MskPhotoReviewPictures(r.PathValue("id"))
+			if !ok {
+				writeError(w, 404, "candidate not found")
+				return
+			}
+			// The owner has seen the picture in the app. Wikimedia refusing
+			// the server at this moment does not undo the decision.
+			_, in.Picture, _ = photos.first(r.Context(), "review-"+r.PathValue("id"), sources)
+		}
+		c, p, e := maps.MskPhotoReviewDecide(r.Context(), r.PathValue("id"), in, file)
 		if e != nil {
 			fail(w, e)
 			return
