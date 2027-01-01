@@ -205,3 +205,33 @@ func TestPublicPrivateClaimCannotLeakThroughLegacyScalars(t *testing.T) {
 		t.Fatal(read, ok)
 	}
 }
+
+func TestPublicLegacySharedCitationsCannotReenterCanonicalFacts(t *testing.T) {
+	h := houses.House{Address: "Fixture Road 1", Name: "Fixture house", Purpose: &houses.Purpose{Now: "Neutral private composite", Was: "Neutral private original", AI: true, Sources: []string{"https://example.org/public", "https://private.local/private"}}}
+	h.BuildingFacts = houses.LegacyBuildingFacts(h)
+	if f := h.BuildingFacts["purpose"]; f.Value != "Neutral private composite" || len(f.Sources) == 0 || f.Sources[0].Evidence != "legacy_ai_citations_shared" {
+		t.Fatal("fixture not shaped like legacy canonical data", f)
+	}
+	house := publicHouseOf(h, nil)
+	if house.Purpose != nil || strings.Contains(mustPublicJSON(t, house), "Neutral private") {
+		t.Fatal("mixed hidden purpose leaked via house", house)
+	}
+	unified := publicUnifiedOf(citymap.UnifiedDetail{BuildingFacts: h.BuildingFacts})
+	if strings.Contains(mustPublicJSON(t, unified), "Neutral private") {
+		t.Fatal("mixed hidden purpose leaked via unified", unified)
+	}
+	if p := publicInfo(map[string]houses.ResearchFact{"purpose": h.BuildingFacts["purpose"].Sources[0]}); len(p) != 0 {
+		t.Fatal("legacy shared info leaked", p)
+	}
+	independent := houses.ResearchFact{Value: "Public Library", Confidence: "verified", Source: houses.ResearchSource{URL: "https://example.org/independent-building-record"}, Evidence: "exact_excerpt"}
+	claims := append(append([]houses.ResearchFact{}, h.BuildingFacts["purpose"].Sources...), independent)
+	h.BuildingFacts = houses.BuildBuildingFacts(map[string][]houses.ResearchFact{"purpose": claims})
+	facts := publicFacts(h.BuildingFacts)
+	if facts["purpose"].Value != "Public Library" || len(facts["purpose"].Sources) != 1 || strings.Contains(mustPublicJSON(t, facts), "Neutral private") {
+		t.Fatal("independent public proof not isolated", facts)
+	}
+	h.Purpose.Sources = []string{"https://example.org/public"}
+	if p := publicPurposeOf(h.Purpose); p == nil || p.Now != "Neutral private composite" {
+		t.Fatal("known all-public legacy purpose omitted")
+	}
+}

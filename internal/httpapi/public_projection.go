@@ -322,7 +322,11 @@ func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFac
 	claims := map[string][]houses.ResearchFact{}
 	for field, f := range in {
 		for _, s := range f.Sources {
-			if publicCitationHost(s.Source.URL) && publicText(s.Value, 300) != "" {
+			// Old SPB AI purpose duplicated the entire composite as one
+			// claim per source. Its original source list can already be
+			// incomplete by this layer. Only independent canonical claims,
+			// not legacy shared citations, may enter public building facts.
+			if s.Evidence != "legacy_ai_citations_shared" && publicCitationHost(s.Source.URL) && publicText(s.Value, 300) != "" {
 				claims[field] = append(claims[field], s)
 			}
 		}
@@ -340,7 +344,7 @@ func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFac
 func publicInfo(in map[string]houses.ResearchFact) map[string]publicFactDTO {
 	out := map[string]publicFactDTO{}
 	for field, f := range in {
-		if !publicCitationHost(f.Source.URL) || publicText(f.Value, 300) == "" {
+		if f.Evidence == "legacy_ai_citations_shared" || !publicCitationHost(f.Source.URL) || publicText(f.Value, 300) == "" {
 			continue
 		}
 		claims := houses.MergeBuildingClaims(nil, map[string]houses.ResearchFact{field: f})
