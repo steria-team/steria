@@ -130,6 +130,10 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 		}
 	})
 	assembleFreeMetroPacks(t, root, dir, "msk", "bangkok")
+	if err := os.Mkdir(filepath.Join(dir, "mytishchi"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	assembleFreeMetroPacks(t, filepath.Join(root, "mytishchi"), filepath.Join(dir, "mytishchi"), "msk")
 	wg.Wait()
 	if err != nil {
 		t.Fatal(err)
@@ -346,6 +350,7 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 	}
 	checkWikidataMonuments(t, m, index)
 	checkHouseRegister(t, m, index)
+	checkMytishchiRealPack(t, m, index)
 	// Existing year conflict cannot be overwritten: the reviewed document
 	// gives 1910, existing map says 1911. A commissioning year is not construction.
 	for id, want := range map[string]string{"msk-osm-way-31251336": "1911", "msk-osm-way-39690142": "", "msk-osm-way-474477687": ""} {

@@ -89,6 +89,9 @@ func decodeDiskEntry(b []byte) diskEntry {
 }
 
 type diskCity struct {
+	mytishchi                                         *diskCity
+	mytishchiBounds                                   Bounds
+	isMytishchi                                       bool
 	manifest                                          packManifest
 	index, tiles, postings, aliases, aliasData, known *os.File
 	data                                              []*os.File
@@ -125,7 +128,11 @@ func fileDigest(p string) (packFile, error) {
 	return packFile{n, hex.EncodeToString(h.Sum(nil))}, nil
 }
 func shardName(n int) string { return fmt.Sprintf("data-%03d.bin", n) }
-func openDiskCity(dir, city string) (*diskCity, error) {
+func openDiskCity(dir, city string, coverage ...string) (*diskCity, error) {
+	expectedCoverage := metroCities[city].Coverage
+	if len(coverage) > 0 {
+		expectedCoverage = coverage[0]
+	}
 	path := filepath.Join(dir, city+".pack")
 	f, e := os.Open(filepath.Join(path, "manifest.json"))
 	if e != nil {
@@ -142,7 +149,7 @@ func openDiskCity(dir, city string) (*diskCity, error) {
 		manifest.KnownCount < 0 || manifest.KnownCount > manifest.Count ||
 		manifest.SiteCount < 0 || manifest.SiteCount > manifest.Count ||
 		manifest.Shards < 1 || manifest.Shards > diskMaxFiles ||
-		len(manifest.Files) != manifest.Shards+6 || manifest.Coverage != metroCities[city].Coverage {
+		len(manifest.Files) != manifest.Shards+6 || manifest.Coverage != expectedCoverage {
 		return nil, errors.New("invalid pack manifest")
 	}
 	if raw, e := hex.DecodeString(manifest.FootprintsSHA256); e != nil || len(raw) != 32 {
@@ -211,6 +218,9 @@ func openDiskCity(dir, city string) (*diskCity, error) {
 	return d, nil
 }
 func (d *diskCity) close() {
+	if d.mytishchi != nil {
+		d.mytishchi.close()
+	}
 	for _, f := range append([]*os.File{d.index, d.tiles, d.postings, d.aliases, d.aliasData, d.known}, d.data...) {
 		if f != nil {
 			f.Close()
@@ -290,10 +300,28 @@ func (d *diskCity) feature(i int) (*Feature, bool) {
 		return nil, false
 	}
 	f.box = a.box
+	if d.isMytishchi {
+		f.Properties.DistrictID = "mytishchi"
+		f.metroSnapshot = d.manifest.Snapshot
+	}
 	f.center = []float64{(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2}
 	return &f, true
 }
 func (d *diskCity) byID(id string) (*Feature, bool) {
+	if f, ok := d.byIDLocal(id); ok {
+		return f, true
+	}
+	if d.mytishchi != nil {
+		return d.mytishchi.byIDLocal(id)
+	}
+	return nil, false
+}
+func (d *diskCity) hasIDLocal(id string) bool {
+	i := sort.Search(d.manifest.Count, func(i int) bool { e, ok := d.entry(i); return !ok || e.id >= id })
+	e, ok := d.entry(i)
+	return ok && e.id == id
+}
+func (d *diskCity) byIDLocal(id string) (*Feature, bool) {
 	i := sort.Search(d.manifest.Count, func(i int) bool { e, ok := d.entry(i); return !ok || e.id >= id })
 	e, ok := d.entry(i)
 	if !ok || e.id != id {
@@ -343,6 +371,27 @@ func metroCells(b Bounds) (int, int, int, int) {
 	return int(math.Floor(b[0] / step)), int(math.Floor(b[1] / step)), int(math.Floor(b[2] / step)), int(math.Floor(b[3] / step))
 }
 func (d *diskCity) features(b Bounds, zoom int, retainMetadata ...bool) FeatureCollection {
+	out := d.featuresLocal(b, zoom, retainMetadata...)
+	if d.mytishchi == nil || zoom < 15 || !b.Valid() || !d.mytishchiBounds.intersects(b) {
+		return out
+	}
+	extra := d.mytishchi.featuresLocal(b, zoom, retainMetadata...)
+	out.Truncated = out.Truncated || extra.Truncated
+	size := 0
+	for _, f := range out.Features {
+		size += len(f.Geometry.Coordinates) + len(f.Properties.Name) + len(f.Properties.Address) + 512
+	}
+	for _, f := range extra.Features {
+		size += len(f.Geometry.Coordinates) + len(f.Properties.Name) + len(f.Properties.Address) + 512
+		if size > 2<<20 || len(out.Features) >= maxFeatures {
+			out.Truncated = true
+			break
+		}
+		out.Features = append(out.Features, f)
+	}
+	return out
+}
+func (d *diskCity) featuresLocal(b Bounds, zoom int, retainMetadata ...bool) FeatureCollection {
 	out := FeatureCollection{Type: "FeatureCollection", Features: []Feature{}}
 	if zoom < 15 || !b.Valid() {
 		return out
@@ -438,6 +487,12 @@ func (d *diskCity) lowerAlias(q string) int {
 	return sort.Search(d.aliasCount, func(i int) bool { k, _, ok := d.alias(i); return !ok || k >= q })
 }
 func (d *diskCity) lookup(q string) (*Feature, bool) {
+	if d.mytishchi != nil && mytishchiQualified(q) {
+		return d.mytishchi.lookupLocal(mytishchiQuery(q))
+	}
+	return d.lookupLocal(q)
+}
+func (d *diskCity) lookupLocal(q string) (*Feature, bool) {
 	if !safeMetroLabel(q, 600) {
 		return nil, false
 	}
@@ -449,6 +504,12 @@ func (d *diskCity) lookup(q string) (*Feature, bool) {
 	return d.feature(i)
 }
 func (d *diskCity) suggest(q string) []SearchSuggestion {
+	if d.mytishchi != nil && mytishchiQualified(q) {
+		return d.mytishchi.suggestLocal(mytishchiQuery(q))
+	}
+	return d.suggestLocal(q)
+}
+func (d *diskCity) suggestLocal(q string) []SearchSuggestion {
 	out := []SearchSuggestion{}
 	if !safeMetroLabel(q, 100) {
 		return out

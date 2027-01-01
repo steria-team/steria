@@ -1,0 +1,41 @@
+{
+  "source": "OpenStreetMap",
+  "source_url": "https://www.openstreetmap.org/relation/376977",
+  "snapshot": "2027-01-01T00:04:00Z",
+  "retrieved_at": "2027-01-01T07:28:37.124548+00:00",
+  "relation": {
+    "id": 376977,
+    "version": 64,
+    "name": "Мытищи",
+    "admin_level": null,
+    "ISO3166-2": null
+  },
+  "bbox": [
+    37.6652465,
+    55.8784053,
+    37.8130949,
+    55.9851894
+  ],
+  "test_points": {
+    "Mytishchi": true,
+    "Kremlin_outside": false,
+    "Korolyov_outside": false,
+    "Khimki_outside": false
+  },
+  "source_md5": "d0b052920b30d077283f7249f1bc8894",
+  "counts": {
+    "ways_total": 3585283,
+    "ways_missing_refs": 117,
+    "missing_way_node_refs": 964,
+    "building_closed_ways": 1760136,
+    "building_relation_areas_assembled": 7507,
+    "building_closed_ways_missing_refs": 13,
+    "building_relations": 7526,
+    "building_relation_members_missing_ways": 47,
+    "building_relations_missing_way_refs": 19,
+    "building_relations_nested_members": 1,
+    "building_relations_unassembled": 19,
+    "mask_members_total": 51,
+    "mask_missing_members": 0
+  }
+}

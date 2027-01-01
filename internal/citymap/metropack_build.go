@@ -23,6 +23,7 @@ import (
 
 type PackBuildOptions struct {
 	City, Input, OutputDir, Snapshot, HOITH, Landmarks, OSM string
+	Mytishchi                                               bool
 }
 type buildEntry struct {
 	diskEntry
@@ -231,6 +232,9 @@ func BuildMetroPack(o PackBuildOptions) error {
 	if !ok {
 		return errors.New("unknown metro city")
 	}
+	if o.Mytishchi && (o.City != "msk" || o.HOITH != "" || o.Landmarks != "" || o.OSM != "") {
+		return errors.New("Mytishchi import accepts only OSM source tags")
+	}
 	if _, e := time.Parse(time.RFC3339, o.Snapshot); e != nil {
 		return errors.New("snapshot must be RFC3339")
 	}
@@ -298,6 +302,10 @@ func BuildMetroPack(o PackBuildOptions) error {
 		if e := enrich.apply(f); e != nil {
 			return e
 		}
+		if o.Mytishchi {
+			attachMytishchiOSMTags(f, o.Snapshot)
+		}
+		f.Properties.OSMTags = nil
 		if city.ID == NYCCityID {
 			// Address-only OTI points are searchable but not historical feed.
 			f.Properties.HasInfo = nycHasLPC(f)
@@ -477,6 +485,9 @@ func BuildMetroPack(o PackBuildOptions) error {
 		return nil
 	}); e != nil {
 		return e
+	}
+	if o.Mytishchi {
+		city.Coverage = mytishchiCoverage
 	}
 	manifest := packManifest{Version: 1, City: o.City, Snapshot: o.Snapshot, Coverage: city.Coverage, Count: len(entries), KnownCount: knownCount, SiteCount: siteCount, Shards: shards, FootprintsSHA256: rawHash, Files: map[string]packFile{}}
 	files, e := os.ReadDir(tmp)

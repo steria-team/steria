@@ -15,6 +15,7 @@ func main() {
 	flag.StringVar(&o.HOITH, "hoith", "", "HOITH matched sidecar")
 	flag.StringVar(&o.Landmarks, "landmarks", "", "landmark JSON")
 	flag.StringVar(&o.OSM, "osm", "", "public POI sidecar")
+	flag.BoolVar(&o.Mytishchi, "mytishchi", false, "import building-tag facts only for the audited Mytishchi extension")
 	flag.Parse()
 	if e := citymap.BuildMetroPack(o); e != nil {
 		log.Fatal(e)

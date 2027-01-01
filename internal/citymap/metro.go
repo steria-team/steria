@@ -52,6 +52,18 @@ func (m *Map) EnableMetropolises(dir string) error {
 		c.Snapshot = d.manifest.Snapshot
 		c.BuildingCount = d.manifest.Count
 		c.SiteCount = d.manifest.SiteCount
+		if id == "msk" {
+			extension, bounds, err := openMytishchiExtension(dir, d)
+			if err == nil {
+				d.mytishchi, d.mytishchiBounds = extension, bounds
+				extension.slots = slots
+				c.BuildingCount += extension.manifest.Count
+				c.Coverage += "; город Мытищи (OSM relation 376977)"
+				c.CoverageNote += " Мытищи: отдельный снимок " + extension.manifest.Snapshot + ", контуры и адреса без платного поиска и рисунков."
+			} else if !os.IsNotExist(err) {
+				failures = append(failures, fmt.Errorf("Mytishchi pack: %w", err))
+			}
+		}
 		d.slots = slots
 		off := false
 		c.ResearchEnabled = &off
@@ -68,6 +80,9 @@ func (m *Map) CityAvailable(city string) bool {
 	return m != nil && m.metro[city] != nil
 }
 func metroDetail(city string, f *Feature, snapshot string) Detail {
+	if f.metroSnapshot != "" {
+		snapshot = f.metroSnapshot
+	}
 	d := Detail{ID: f.ID, City: city, DistrictID: f.Properties.DistrictID, Status: "metadata_only", Name: f.Properties.Name, Address: f.Properties.Address, Lat: f.center[1], Lon: f.center[0], Sources: []Source{}, Reason: "city_research_not_enabled", PhotoStatus: "not_tried", Info: map[string]Fact{}}
 	// OSM canonical identity remains separate from historical source claims.
 	osm := Source{URL: f.Properties.SourceURL, Title: "OpenStreetMap", SourceID: strings.Replace(strings.TrimPrefix(f.ID, city+"-osm-"), "-", "/", 1), License: "ODbL-1.0", LicenseURL: "https://opendatacommons.org/licenses/odbl/1-0/", Snapshot: snapshot}
@@ -156,6 +171,9 @@ func (m *Map) metroFeed(city string, offset, limit int) ([]houses.House, int, *i
 	}
 	additional := m.additionalFeed(city)
 	total := d.manifest.KnownCount + len(additional)
+	if d.mytishchi != nil {
+		total += d.mytishchi.manifest.KnownCount
+	}
 	offset = min(max(0, offset), total)
 	end := min(offset+min(max(1, limit), 100), total)
 	var buf [4]byte
@@ -168,11 +186,15 @@ func (m *Map) metroFeed(city string, offset, limit int) ([]houses.House, int, *i
 			}
 			continue
 		}
-		if _, e := d.known.ReadAt(buf[:], int64(i-len(additional))*4); e != nil {
+		pack, ordinal := d, i-len(additional)
+		if ordinal >= d.manifest.KnownCount && d.mytishchi != nil {
+			pack, ordinal = d.mytishchi, ordinal-d.manifest.KnownCount
+		}
+		if _, e := pack.known.ReadAt(buf[:], int64(ordinal)*4); e != nil {
 			continue
 		}
-		if f, ok := d.feature(int(binary.BigEndian.Uint32(buf[:]))); ok {
-			if h, ok := m.canonicalDetail(m.attachPurpose(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, d.manifest.Snapshot))))).House.(houses.House); ok {
+		if f, ok := pack.feature(int(binary.BigEndian.Uint32(buf[:]))); ok {
+			if h, ok := m.canonicalDetail(m.attachPurpose(m.attachPhoto(m.attachMoscowResearch(metroDetail(city, f, pack.manifest.Snapshot))))).House.(houses.House); ok {
 				out = append(out, h)
 			}
 		}
