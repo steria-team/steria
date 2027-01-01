@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.42.0
+  version: 0.43.0
   description: |
-    Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
+    Все данные и медиа доступны только после входа через Яндекс; без сессии открыты вход, проверка версии и готовности, CORS. Владелец может всё. Гость, то есть любой другой вошедший через Яндекс, только читает: GET/HEAD из явного списка (города, карта, каталог, карточки, сведения здания, поиск адреса, архитекторы, назначение, фото, готовые рисунки). Остальное, включая любой платный запрос, отвечает гостю 403. Ответы гостю собираются отдельной проекцией без служебных полей и не кешируются. Когда гостевых чтений слишком много, ответ 503 с Retry-After. PUBLIC_READ_ONLY_ENABLED=false или PUBLIC_READ_ONLY_EMERGENCY_OFF=true оставляет доступ только владельцу. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
   - url: /
 paths:
@@ -1898,6 +1898,7 @@ paths:
                       type: string
                       enum: [google, yandex]
                   owner_only: {type: boolean, description: Present when server-side owner-only enforcement is enabled}
+                  guest_read_only: {type: boolean, description: "Present and true when anybody may sign in with Yandex and read the catalogue as a guest; a signed-in guest gets 403 from /v1/auth/owner"}
 
   /v1/auth/owner:
     get:
@@ -2648,8 +2649,8 @@ components:
         entry_reason: {type: string}
         auto_status: {type: string, enum: [not_tried, reserved, running, completed, failed, unknown, disabled]}
         auto_image_status: {type: string, enum: [not_tried, reserved, running, completed, failed, unknown, disabled, waiting_facts, photo_lookup_pending, photo_searching, photo_lookup_failed, photo_not_found, photo_lookup_not_supported, ready_photo, ineligible, cached]}
-        accuracy: {type: string, enum: [strict, balanced, expanded]}
-        filtered_fields: {type: array, items: {type: string}, description: Fields omitted only by the selected visibility mode; no additional paid attempt needed}
+        accuracy: {type: string, enum: [strict, balanced, expanded], description: "strict: only explicitly verified nonidentity claims; name/address remain navigational identity. expanded: all accepted stored claims with source provenance. Same visibility for owner and guest; guest public-safe projection still applies."}
+        filtered_fields: {type: array, items: {type: string}, description: Fields fully hidden by the selected visibility mode; strict includes nonverified registry floors/series, without changing admission or triggering a paid attempt}
         diagnostics: {$ref: '#/components/schemas/UnifiedDiagnostics'}
         status: {type: string, enum: [not_tried, queued, running, known, partial, not_found, failed, unknown]}
         stage: {type: string, enum: [identify, free_sources, searching_web, reading_sources, extracting, checking_sources, saving]}
@@ -2671,7 +2672,7 @@ components:
             budget_remaining_milli_rub: {type: integer}
     BuildingFacts:
       type: object
-      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент. Поля floors (число этажей) и series (серия дома) есть, только если они известны. Сведения реестра многоквартирных домов Москвы («Реформа ЖКХ») приходят как verified по решению владельца; evidence у них trusted_house_register.
+      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент. Поля floors (число этажей) и series (серия дома) есть, если они известны или явно скрыты выбранной строгой точностью (confidence unknown). Сведения реестра многоквартирных домов Москвы («Реформа ЖКХ») приходят как verified по решению владельца; evidence у них trusted_house_register.
       additionalProperties:
         type: object
         required: [confidence]

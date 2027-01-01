@@ -16,7 +16,7 @@ const CallbackPath = "/v1/auth/callback"
 
 // addAuth serves the sign-in. Without a service there are no providers and
 // everything is open.
-func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
+func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner, guestReads bool) {
 	mux.HandleFunc("GET /v1/auth", func(writer http.ResponseWriter, request *http.Request) {
 		names := []string{}
 		if visitors != nil {
@@ -28,7 +28,11 @@ func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
 				names = visitors.OwnerProviderNames()
 			}
 			privateOwnerHeaders(writer.Header())
-			writeJSON(writer, http.StatusOK, map[string]any{"providers": names, "owner_only": true})
+			body := map[string]any{"providers": names, "owner_only": true}
+			if guestReads {
+				body["guest_read_only"] = true
+			}
+			writeJSON(writer, http.StatusOK, body)
 			return
 		}
 		writer.Header().Set("Cache-Control", "no-cache")
@@ -68,7 +72,9 @@ func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
 	mux.HandleFunc("GET "+CallbackPath, func(writer http.ResponseWriter, request *http.Request) {
 		var page string
 		var err error
-		if onlyOwner {
+		if guestReads {
+			page, err = visitors.FinishYandex(request.Context(), request.URL.Query())
+		} else if onlyOwner {
 			page, err = visitors.FinishOwnerOnly(request.Context(), request.URL.Query())
 		} else {
 			page, err = visitors.Finish(request.Context(), request.URL.Query())
@@ -87,7 +93,9 @@ func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
 		}
 		var session string
 		var err error
-		if onlyOwner {
+		if guestReads {
+			session, err = visitors.ExchangeYandex(body.Ticket, body.Verifier)
+		} else if onlyOwner {
 			session, err = visitors.ExchangeOwnerOnly(body.Ticket, body.Verifier)
 		} else {
 			session, err = visitors.Exchange(body.Ticket, body.Verifier)

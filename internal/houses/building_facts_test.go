@@ -38,10 +38,19 @@ func TestCanonicalFactPrecedenceConflictAndSafety(t *testing.T) {
 		t.Fatal(f)
 	}
 }
-func TestLegacyCanonicalNeverClaimsIndependentVerification(t *testing.T) {
-	h := House{Name: "Особняк", Address: "Street 1", Purpose: &Purpose{Now: "Museum", AI: true, Sources: []string{"https://example.org/museum"}}}
+
+// The owner counts the old catalogue of Petersburg as verified (1 January
+// 2027). What a name or an AI suggested about the purpose is not from it.
+func TestLegacyCatalogueIsVerifiedExceptPurpose(t *testing.T) {
+	years, style, architect := "1902-1904", "Модерн", "Сюзор П. Ю."
+	h := House{Name: "Особняк", Address: "Street 1", Years: &years, Style: &style, Architect: &architect, Purpose: &Purpose{Now: "Museum", AI: true, Sources: []string{"https://example.org/museum"}}}
 	f := LegacyBuildingFacts(h)
-	if f["name"].Confidence != "source_reported" || f["purpose"].Confidence != "ai_found" || f["purpose"].CheckedAt != "" || f["years"].Confidence != "unknown" {
+	for field, want := range map[string]string{"name": h.Name, "address": h.Address, "years": years, "style": style, "architect": architect} {
+		if f[field].Value != want || f[field].Confidence != "verified" || len(f[field].Sources) != 1 || !f[field].Sources[0].IsVerified() {
+			t.Fatal(field, f[field])
+		}
+	}
+	if f["purpose"].Confidence != "ai_found" || f["purpose"].CheckedAt != "" {
 		t.Fatal(f)
 	}
 	h.Purpose.AI = false

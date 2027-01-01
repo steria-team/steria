@@ -126,15 +126,12 @@ func ownerOnlyHandler(next http.Handler, visitors *auth.Service) http.Handler {
 				writeOwnerGateDenied(w, status)
 				return
 			}
-			// No URL session token, even alongside a valid header.
-			for key := range r.URL.Query() {
-				switch strings.ToLower(key) {
-				case "token", "session", "authorization", "access_token":
-					privateOwnerHeaders(w.Header())
-					writeError(w, http.StatusBadRequest, "Session accepted only in Authorization header")
-					return
-				}
-			}
+
+		}
+		if queryCredentials(r) {
+			privateOwnerHeaders(w.Header())
+			writeError(w, http.StatusBadRequest, "Session accepted only in Authorization header")
+			return
 		}
 		privateOwnerHeaders(w.Header())
 		writer := &privateOwnerWriter{ResponseWriter: w}

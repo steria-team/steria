@@ -34,10 +34,16 @@ func OwnerOnlyEnabled() bool { return auth.OwnerOnlyEnabled() }
 // without requiring Railway variable access; only explicit emergency off
 // restores the prior compatible data API. Existing owner sessions stay valid.
 func NewOwnerOnlyDefault(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
-	return newAPI(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled(), maps...)
+	guests := guestReadsEnabled() && visitors != nil && len(visitors.OwnerProviderNames()) == 1
+	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled(), guests, maps...)
 }
 
 func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner bool, maps ...*citymap.Map) http.Handler {
+	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, onlyOwner, false, maps...)
+}
+
+func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner, guestReads bool, maps ...*citymap.Map) http.Handler {
+	onlyOwner = onlyOwner || guestReads
 	mux := http.NewServeMux()
 	lookup := houseLookup{legacy: index}
 	if len(maps) > 0 {
@@ -141,7 +147,7 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 	mux.HandleFunc("POST "+purposePath+"{id}", startPurpose(index, purposes, visitors))
 	mux.HandleFunc("OPTIONS "+purposePath+"{id}", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
-	addAuth(mux, visitors, onlyOwner)
+	addAuth(mux, visitors, onlyOwner, guestReads)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
@@ -238,6 +244,13 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 		}
 		mux.ServeHTTP(writer, request)
 	})
+	if guestReads {
+		var reads *cityLocalReads
+		if lookup.maps != nil {
+			reads = &cityLocalReads{m: lookup.maps, illustrator: illustrator, purposes: purposes}
+		}
+		return guestReadHandler(handler, ownerOnlyHandler(handler, visitors), visitors, reads)
+	}
 	if onlyOwner {
 		return ownerOnlyHandler(handler, visitors)
 	}

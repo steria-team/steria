@@ -226,8 +226,10 @@ func UnifiedAccuracy(raw string) (string, bool) {
 
 // The mode is *only* a read projection of the same durable job. A setting
 // change cannot change eligibility, cache key, terminal state, cost or reserve.
-// Existing authoritative/imported facts stay visible; no verification status
-// is upgraded simply because the selected mode is more permissive.
+// Expanded retains every accepted source and its original confidence.
+// Strict is a presentation-only verified-source view; exact name/address
+// remain navigational identity, not a verified historical fact. No mode
+// upgrades confidence, changes the durable corpus, or admits another search.
 func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 	d.Accuracy = accuracy
 	d.FilteredFields = []string{}
@@ -241,24 +243,46 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 			continue
 		} // exact map identity is never mode-dependent
 		claims := []Fact{}
+		if accuracy == "strict" {
+			// Selecting strict cannot bless imported/source-reported,
+			// map-derived or model-found evidence. Keep only explicitly
+			// verified source claims; recompute conflicts exclusively from
+			// those claims. A scalar without valid source evidence is not
+			// sufficient, including a stale "verified" compatibility value.
+			for _, f := range v.Sources {
+				if f.Confidence == "verified" && f.IsVerified() {
+					claims = append(claims, f)
+				}
+			}
+			projected := houses.BuildBuildingFacts(map[string][]Fact{k: claims})
+			if f, ok := projected[k]; ok {
+				visible[k] = f
+			} else {
+				// Unknown registry fields otherwise disappear during
+				// canonical assembly. Keep an explicit unknown sentinel so
+				// neither UI nor guest projection falls back to the base row.
+				visible[k] = houses.BuildingFact{Confidence: "unknown"}
+			}
+			continue
+		}
 		filtered := false
 		for _, f := range v.Sources {
-			if f.Confidence == "ai_found" && (accuracy == "strict" || accuracy == "balanced" && (f.Precision == "source_qualified_period" || f.Precision == "source_expanded_literal")) {
+			if f.Confidence == "ai_found" && accuracy == "balanced" && (f.Precision == "source_qualified_period" || f.Precision == "source_expanded_literal") {
 				filtered = true
 				continue
 			}
 			claims = append(claims, f)
-		}
-		// An old unverified field without a usable citation is not verified.
-		if len(v.Sources) == 0 && v.Confidence == "ai_found" && accuracy == "strict" {
-			filtered = true
 		}
 		if filtered {
 			p := houses.BuildBuildingFacts(map[string][]Fact{k: claims})
 			visible[k] = p[k]
 		}
 	}
-	for _, k := range unifiedFields {
+	visibilityFields := unifiedFields
+	if accuracy == "strict" {
+		visibilityFields = append(append([]string{}, unifiedFields...), houses.RegisterFieldNames...)
+	}
+	for _, k := range visibilityFields {
 		before, after := d.BuildingFacts[k], visible[k]
 		if (before.Value != "" || before.Conflict) && (after.Confidence == "" || after.Confidence == "unknown") && !after.Conflict {
 			d.FilteredFields = append(d.FilteredFields, k)

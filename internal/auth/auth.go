@@ -140,6 +140,15 @@ func (service *Service) Start(name, challenge string) (string, error) {
 func (service *Service) Finish(ctx context.Context, query url.Values) (string, error) {
 	return service.finish(ctx, query, false)
 }
+
+// FinishYandex lets in everybody who comes from Yandex: the owner and guests.
+func (service *Service) FinishYandex(ctx context.Context, query url.Values) (string, error) {
+	started, err := service.verify(forState, query.Get("state"))
+	if err == nil && started.Provider != "yandex" {
+		return service.back("signin_error", "expired"), ErrInvalid
+	}
+	return service.finish(ctx, query, false)
+}
 func (service *Service) FinishOwnerOnly(ctx context.Context, query url.Values) (string, error) {
 	return service.finish(ctx, query, true)
 }
@@ -188,6 +197,14 @@ func (service *Service) back(key, value string) string {
 func (service *Service) Exchange(ticket, verifier string) (string, error) {
 	return service.exchange(ticket, verifier, false)
 }
+
+// ExchangeYandex accepts a ticket of the owner or of a guest from Yandex.
+func (service *Service) ExchangeYandex(ticket, verifier string) (string, error) {
+	if granted, err := service.verify(forTicket, ticket); err != nil || granted.Login == "" {
+		return "", ErrInvalid
+	}
+	return service.exchange(ticket, verifier, false)
+}
 func (service *Service) ExchangeOwnerOnly(ticket, verifier string) (string, error) {
 	return service.exchange(ticket, verifier, true)
 }
@@ -211,6 +228,13 @@ func (service *Service) exchange(ticket, verifier string, onlyOwner bool) (strin
 func (service *Service) User(session string) (string, bool) {
 	known, err := service.verify(forSession, session)
 	return known.User, err == nil
+}
+
+// Yandex tells whether somebody signed in with Yandex: only there visitors have
+// logins. Sessions from Google of the time before the owner mode do not count.
+func (service *Service) Yandex(session string) bool {
+	known, err := service.verify(forSession, session)
+	return err == nil && known.User != "" && known.Login != ""
 }
 
 // Owner tells whether it is a session of the owner. A change of the owner works
