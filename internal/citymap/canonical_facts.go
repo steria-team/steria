@@ -190,6 +190,11 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 			m.confirmByRegister(d.City, d.ID, h.BuildingFacts)
 		}
 	}
+	// Thai registry facts are contextual/qualified read-only claims.
+	// Apply after existing immutable and saved claims: no overwrite.
+	if extra := m.bangkokRegisterClaims(d.City, d.ID); len(extra) > 0 {
+		h.BuildingFacts = mergeMissing(h.BuildingFacts, extra)
+	}
 	d.BuildingFacts = h.BuildingFacts
 	d.House = h
 	return d
