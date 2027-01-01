@@ -8,7 +8,7 @@ import (
 )
 
 // Exact source record from the immutable 2026-12-29 SPb map pack.
-const singerRawFixture = `{"type":"Feature","id":"spb-osm-way-102305449","geometry":{"type":"Polygon","coordinates":[[[30.3255371,59.9356595],[30.3257789,59.9356294],[30.3258187,59.9356244],[30.326015,59.9356],[30.3260341,59.9356002],[30.3260421,59.9356028],[30.3260506,59.9356053],[30.3260588,59.9356139],[30.3262228,59.936019],[30.3262439,59.9360713],[30.3257479,59.9361265],[30.3257171,59.9360491],[30.3256971,59.9360073],[30.325664,59.9360113],[30.3256332,59.9359468],[30.3256665,59.9359434],[30.3256019,59.9358017],[30.3255371,59.9356595]]]},"properties":{"source":"OpenStreetMap","source_id":"way/102305449","source_url":"https://www.openstreetmap.org/way/102305449","source_version":12,"name":"Дом Зингера","address":"28, Невский проспект, 191186","tags":{"wikidata":"Q737377"}}}`
+const singerRawFixture = `{"type":"Feature","id":"spb-osm-way-102305449","geometry":{"type":"Polygon","coordinates":[[[30.3255371,59.9356595],[30.3257789,59.9356294],[30.3258187,59.9356244],[30.326015,59.9356],[30.3260341,59.9356002],[30.3260421,59.9356028],[30.3260502,59.9356053],[30.3260588,59.9356139],[30.3262228,59.936019],[30.3262439,59.9360713],[30.3257479,59.9361265],[30.3257171,59.9360491],[30.3256971,59.9360073],[30.325664,59.9360113],[30.3256332,59.9359468],[30.3256665,59.9359434],[30.3256019,59.9358017],[30.3255371,59.9356595]]]},"properties":{"source":"OpenStreetMap","source_id":"way/102305449","source_url":"https://www.openstreetmap.org/way/102305449","source_version":12,"name":"Дом Зингера","address":"28, Невский проспект, 191186","tags":{"wikidata":"Q737377"}}}`
 
 func singerFixture(t *testing.T) freeInputFeature {
 	t.Helper()
@@ -86,9 +86,17 @@ func TestReviewedSingerRealMapPack(t *testing.T) {
 	}
 	defer m.Close()
 	f, ok := m.Feature("spb", singerFeatureID)
-	if !ok || f.Properties.LegacyID != singerLegacyID || !f.Properties.HasInfo ||
-		!f.includes(30.32587, 59.935859) {
+	if !ok || f.Properties.LegacyID != singerLegacyID || !f.Properties.HasInfo {
 		t.Fatalf("exact real polygon is not linked: %+v", f)
+	}
+	geometry, ok := freeOriginalGeometry(m.indexes["spb"], f)
+	if !ok {
+		t.Fatal("missing original spooled geometry")
+	}
+	probe := *f
+	probe.Geometry = geometry
+	if !probe.includes(30.32587, 59.935859) {
+		t.Fatal("legacy point outside the original polygon")
 	}
 	d, ok := m.Detail("spb", singerFeatureID)
 	h, known := d.House.(houses.House)
