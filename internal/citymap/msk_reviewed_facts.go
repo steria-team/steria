@@ -14,7 +14,7 @@ import (
 // This immutable, manually reviewed data is intentionally separate from the
 // pack, provider journal and nightly experiment. Only these exact physical
 // building contours can receive it.
-const mskReviewedVersion = "msk-reviewed-facts-v1-2026-12-30"
+const mskReviewedVersion = "msk-reviewed-facts-v1-2027-01-01"
 
 //go:embed msk_reviewed_facts_v1.json
 var mskReviewedBytes []byte
@@ -34,6 +34,7 @@ type mskReviewedClaim struct {
 }
 type mskReviewedRecord struct {
 	City           string             `json:"city"`
+	CheckedAt      string             `json:"checked_at"`
 	FeatureID      string             `json:"feature_id"`
 	Scope          string             `json:"scope"`
 	OSMSourceURL   string             `json:"osm_source_url"`
@@ -55,13 +56,14 @@ var mskReviewedAllowed = map[string]bool{
 	"msk-osm-way-49494822":     true,
 	"msk-osm-relation-5371132": true,
 	"msk-osm-way-52475408":     true,
+	"msk-osm-relation-5969167": true,
 }
 
 var mskReviewed, mskReviewedOK = loadMskReviewedFacts(mskReviewedBytes)
 
 func loadMskReviewedFacts(raw []byte) (mskReviewedData, bool) {
 	var data mskReviewedData
-	if json.Unmarshal(raw, &data) != nil || data.Version != mskReviewedVersion || data.CheckedAt != "2026-12-30" || len(data.Records) != len(mskReviewedAllowed) {
+	if json.Unmarshal(raw, &data) != nil || data.Version != mskReviewedVersion || data.CheckedAt != "2027-01-01" || len(data.Records) != len(mskReviewedAllowed) {
 		return mskReviewedData{}, false
 	}
 	seen := map[string]bool{}
@@ -73,7 +75,13 @@ func loadMskReviewedFacts(raw []byte) (mskReviewedData, bool) {
 	}
 	for _, r := range data.Records {
 		h, err := hex.DecodeString(r.GeometrySHA256)
-		if r.City != "msk" || r.Scope != "building" || !mskReviewedAllowed[r.FeatureID] || seen[r.FeatureID] || err != nil || len(h) != sha256.Size || r.OSMName == "" || r.OSMAddress == "" || r.OSMSourceURL == "" || len(r.Claims) == 0 {
+		// Keep the earlier review dates; a new record must not relabel old
+		// evidence as if the sources were all checked again today.
+		wantDate := "2026-12-30"
+		if r.FeatureID == "msk-osm-relation-5969167" {
+			wantDate = "2027-01-01"
+		}
+		if r.CheckedAt != wantDate || r.City != "msk" || r.Scope != "building" || !mskReviewedAllowed[r.FeatureID] || seen[r.FeatureID] || err != nil || len(h) != sha256.Size || r.OSMName == "" || r.OSMAddress == "" || r.OSMSourceURL == "" || len(r.Claims) == 0 {
 			return mskReviewedData{}, false
 		}
 		seen[r.FeatureID] = true
@@ -145,7 +153,7 @@ func (data mskReviewedData) observations(r mskReviewedRecord) map[string][]Fact 
 					URL: s.URL, Title: s.Title, SourceID: data.Version + "/" + id,
 					Match: "mapped physical building", Snapshot: s.Published,
 				},
-				CheckedAt: data.CheckedAt, Confidence: confidence, Verified: &verified,
+				CheckedAt: r.CheckedAt, Confidence: confidence, Verified: &verified,
 				Evidence: "reviewed_public_facts", Precision: c.Precision,
 			})
 		}

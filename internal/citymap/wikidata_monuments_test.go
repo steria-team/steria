@@ -67,8 +67,39 @@ func checkWikidataMonuments(t *testing.T, m *Map, index *houses.Index) {
 		}
 	}
 	// The point of this monument is 19 m from the house; its name is the same.
-	if d, ok := m.UnifiedRead("msk", "msk-osm-relation-5969167", "", false, index, nil); !ok || d.BuildingFacts["years"].Value != "1784" {
-		t.Fatalf("Дом Пашкова: %+v", d.BuildingFacts["years"])
+	// P571 represents the beginning of construction. Preserve that source
+	// in the embedded data, but the card and unified read carry the independently
+	// documented interval rather than calling the starting year the completion.
+	const pashkov = "msk-osm-relation-5969167"
+	pashkovFeature, ok := m.metro["msk"].byID(pashkov)
+	if !ok {
+		t.Fatal("Дом Пашкова missing")
+	}
+	if raw := m.monumentFacts("msk", pashkovFeature)["years"]; raw.Value != "1784" || raw.Precision != "source_monument_date" || raw.IsVerified() || raw.Source.URL != "https://www.wikidata.org/wiki/Q949402" {
+		t.Fatalf("Дом Пашкова: changed imported P571: %+v", raw)
+	}
+	pashkovCard, ok := m.Detail("msk", pashkov)
+	if !ok {
+		t.Fatal("Дом Пашкова card missing")
+	}
+	pashkovSearch, ok := m.UnifiedRead("msk", pashkov, "", false, index, nil)
+	if !ok || fieldIn(pashkovSearch.MissingFields, "years") {
+		t.Fatal("Дом Пашкова year not available from unified read")
+	}
+	for _, year := range []houses.BuildingFact{pashkovCard.BuildingFacts["years"], pashkovSearch.BuildingFacts["years"]} {
+		if year.Value != "1784–1786" || year.Confidence != "verified" || year.Conflict || len(year.Sources) != 2 {
+			t.Fatalf("Дом Пашкова: %+v", year)
+		}
+		sources := map[string]bool{}
+		for _, source := range year.Sources {
+			if !source.IsVerified() || source.Evidence != "reviewed_public_facts" || source.Precision != "construction_year_range" || source.CheckedAt != "2027-01-01" {
+				t.Fatalf("Дом Пашкова: invalid range provenance: %+v", source)
+			}
+			sources[source.Source.URL] = true
+		}
+		if !sources["https://pashkovdom.rsl.ru/history"] || !sources["https://www.mos.ru/upload/documents/files/9138/AKTGIKE_RGB.pdf"] {
+			t.Fatalf("Дом Пашкова: missing source provenance: %+v", sources)
+		}
 	}
 	f, _ := m.metro["msk"].byID(example)
 	if !m.viewportReviewed("msk", f) {
