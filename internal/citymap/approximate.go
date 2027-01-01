@@ -17,16 +17,17 @@ func (m *Map) ApproximateCandidate(d Detail) (houses.House, bool) {
 	if !ok || !licensedCity(d.City) || h.CityID != d.City || h.FeatureID != d.ID {
 		return h, false
 	}
-	if h.CityID == "msk" && h.DistrictID == "mytishchi" {
-		h.ApproximateBlockReason = "unsupported_locality"
-		return h, true
-	}
 	// A sketch can be bound to the exact physical contour without
 	// identifying a facade or borrowing the name of a tenant.
 	if f, exists := m.Feature(d.City, d.ID); exists && f.ID == d.ID {
 		h = bindApproximateGeometry(h, f)
 	}
 	req, reason := m.photoIdentity(d)
+	if reason == "unsupported_locality" {
+		// Drawings share the town-aware identity used by the facts search.
+		// The separate photo-search route keeps its existing locality gate.
+		req, reason = m.mytishchiIdentity(d)
+	}
 	h.ApproximateIdentity = reason == "" && req.Scope == "building" && req.ID == d.ID && req.City == d.City
 	h.ApproximateBlockReason = reason
 	return h, true
@@ -144,18 +145,21 @@ func (m *Map) AutomaticApproximateCandidate(city, id string) (houses.House, stri
 	if d.PhotoStatus == "failed" {
 		return h, "photo_lookup_failed"
 	}
-	if reason == "unidentified_building" || reason == "ambiguous_building" {
+	unsupportedMytishchi := reason == "unsupported_locality" && city == "msk" && h.DistrictID == MytishchiLocality
+	if reason == "unidentified_building" || reason == "ambiguous_building" || unsupportedMytishchi {
 		// An old attempted/failed or stale photo is not a fresh unsupported
 		// target. Do not silently reinterpret unknown previous outcomes.
 		if r != nil {
 			prior := r.readKey(photoKey(city, id))
-			if prior.Status != "" || prior.Photo != nil || !prior.PhotoFailureAt.IsZero() {
+			if prior.Status != "" || prior.Photo != nil || !prior.PhotoFailureAt.IsZero() ||
+				prior.PhotoAttemptCount > 0 || !prior.PhotoCheckedAt.IsZero() || prior.PhotoFailureCode != "" ||
+				prior.AutoPhotoAttempt || prior.YandexPhotoAttempted || prior.FreePhotoCompleted {
 				return h, "photo_lookup_failed"
 			}
 		}
 
 		// The local catalog has no published photo and there is no safe
-		// exact subject identity for the current licensed-source lookup.
+		// exact subject identity or supported locality for the photo lookup.
 		h.AutoApproximateEligible = true
 		return h, "photo_lookup_not_supported"
 	}

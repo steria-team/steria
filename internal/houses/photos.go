@@ -64,9 +64,6 @@ func (p *Photo) DisplayOnly() bool {
 // because the drawing searches for photos itself. An unnamed contour without
 // a house number is the exception, as there is nothing to search for.
 func (h House) CanGenerateIllustration() bool {
-	if h.CityID == "msk" && h.DistrictID == "mytishchi" {
-		return false
-	}
 	return !h.RequiresLicensedPhoto() || h.Photo != nil || !GenericBuildingLabel(h.Name) ||
 		strings.ContainsAny(h.Address, "0123456789") && !GenericBuildingLabel(h.Address)
 }

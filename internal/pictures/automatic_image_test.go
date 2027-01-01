@@ -36,9 +36,13 @@ func autoImageHouse(city string) houses.House {
 	return h
 }
 func TestAutomaticApproximateAllCitiesOnePaint(t *testing.T) {
-	for _, city := range []string{"spb", "samui", "msk", "bangkok", "nyc"} {
+	for _, city := range []string{"spb", "samui", "msk", "mytishchi", "bangkok", "nyc"} {
 		t.Run(city, func(t *testing.T) {
 			h := autoImageHouse(city)
+			if city == "mytishchi" {
+				h = autoImageHouse("msk")
+				h.DistrictID = "mytishchi"
+			}
 			studio := &approximateStudio{prompt: make(chan string, 1), gate: make(chan struct{})}
 			s, e := NewService(t.TempDir(), Cities["spb"], studio, 2)
 			if e != nil {
@@ -47,6 +51,19 @@ func TestAutomaticApproximateAllCitiesOnePaint(t *testing.T) {
 			s.SetApproximateEnabled(true)
 			g := &autoImageGuardFake{dispatch: true, finished: make(chan string, 1)}
 			s.SetAutoAIGuard(g)
+			withPhoto := h
+			withPhoto.Photo = &houses.Photo{URL: "/v1/photo/existing"}
+			if s.AutomaticApproximateStatus(withPhoto) != "cached" {
+				t.Fatal("existing photo must suppress automatic drawing")
+			}
+			if p, _ := s.StartAutomaticApproximate(withPhoto, "owner", 1); p.Status != Unknown || g.reserved.Load() != 0 {
+				t.Fatal("existing photo generated a drawing", p)
+			}
+			withoutGeometry := h
+			withoutGeometry.ApproximateFingerprint = ""
+			if p, _ := s.StartAutomaticApproximate(withoutGeometry, "owner", 1); p.Status != Unknown || g.reserved.Load() != 0 {
+				t.Fatal("unproven geometry generated a drawing", p)
+			}
 			if p, _ := s.LookApproximate(h); p.Status != Absent || g.reserved.Load() != 0 {
 				t.Fatal(p)
 			}
@@ -93,7 +110,14 @@ func TestAutomaticApproximateAllCitiesOnePaint(t *testing.T) {
 	}
 }
 func TestAutomaticApproximateStoppedBeforeDispatch(t *testing.T) {
+	for _, district := range []string{"", "mytishchi"} {
+		t.Run("msk/"+district, func(t *testing.T) { testAutomaticApproximateStoppedBeforeDispatch(t, district) })
+	}
+}
+
+func testAutomaticApproximateStoppedBeforeDispatch(t *testing.T, district string) {
 	h := autoImageHouse("msk")
+	h.DistrictID = district
 	studio := &approximateStudio{}
 	s, e := NewService(t.TempDir(), Cities["spb"], studio, 1)
 	if e != nil {

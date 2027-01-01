@@ -30,8 +30,8 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 	return m.buildingIdentity(d, h, f)
 }
 
-// buildingIdentity has no locality check: photos and drawings go through
-// photoIdentity, only the search for facts knows other towns.
+// buildingIdentity has no locality check: photoIdentity and mytishchiIdentity
+// apply the caller's locality policy before photo search, facts or drawings.
 func (m *Map) buildingIdentity(d Detail, h houses.House, f *Feature) (ResearchRequest, string) {
 	name, address := strings.TrimSpace(d.Name), strings.TrimSpace(d.Address)
 	if MetroCity(d.City) {
