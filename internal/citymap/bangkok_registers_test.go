@@ -38,6 +38,7 @@ func TestBangkokRegistryActualPack(t *testing.T) {
 		}
 		expanded := ProjectUnifiedAccuracy(search, "expanded")
 		strict := ProjectUnifiedAccuracy(search, "strict")
+		balanced := ProjectUnifiedAccuracy(search, "balanced")
 		for _, claim := range r.Claims {
 			for _, got := range []string{card.BuildingFacts[claim.Field].Value, expanded.BuildingFacts[claim.Field].Value} {
 				if got != claim.Value {
@@ -54,6 +55,13 @@ func TestBangkokRegistryActualPack(t *testing.T) {
 			}
 			if got.Sources[0].Source.URL != r.SourceURL {
 				t.Fatalf("%s original source URL missing", id)
+			}
+			if strings.HasPrefix(r.Match, "probable") {
+				if balanced.BuildingFacts[claim.Field].Value != "" || len(balanced.BuildingFacts[claim.Field].Sources) != 0 || !fieldIn(balanced.FilteredFields, claim.Field) {
+					t.Fatalf("%s probable registry claim leaked into balanced", id)
+				}
+			} else if balanced.BuildingFacts[claim.Field].Value != claim.Value || fieldIn(balanced.FilteredFields, claim.Field) {
+				t.Fatalf("%s non-probable source report lost from balanced", id)
 			}
 			if strict.BuildingFacts[claim.Field].Value != "" || !fieldIn(strict.FilteredFields, claim.Field) {
 				t.Fatalf("%s %s leaked into strict", id, claim.Field)
