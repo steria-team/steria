@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.29.0
+  version: 0.30.0
   description: |
     Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2669,7 +2669,7 @@ components:
             budget_remaining_milli_rub: {type: integer}
     BuildingFacts:
       type: object
-      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент.
+      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент. Поля floors (число этажей) и series (серия дома) есть, только если они известны.
       additionalProperties:
         type: object
         required: [confidence]
