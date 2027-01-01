@@ -51,6 +51,7 @@ type publicMediaEntry struct {
 type publicMedia struct {
 	root    *os.Root
 	byRoute map[string][]publicMediaEntry
+	lookup  func(publicMediaRecord) (houses.House, bool) // live exact stored association, never remote
 }
 
 var publicMediaID = regexp.MustCompile(`^(?:(?:samui|msk|bangkok|nyc)-)?[0-9a-f]{16}$`)
@@ -260,11 +261,36 @@ func (m *publicMedia) matchHouse(variant, id string, h houses.House) (publicMedi
 	return publicMediaRecord{}, false
 }
 
+// Recheck current catalog identity and credits before a direct media URL can
+// expose bytes. The manifest itself is a trusted, separately reviewed binding;
+// its entry cannot replace the live exact photo association.
+func publicMediaMatchesHouse(rec publicMediaRecord, h houses.House) bool {
+	city := h.CityID
+	if city == "" {
+		city = "spb"
+	}
+	if h.ID() != rec.HouseID || city != rec.City || h.FeatureID != rec.FeatureID {
+		return false
+	}
+	if rec.Variant != "photo" {
+		return true
+	}
+	p := h.Photo
+	return p != nil && p.URL == houses.PhotoPath+rec.ID && p.Page == rec.SourcePage && p.Author == rec.Author && p.License == rec.License && (p.LicenseURL == "" || p.LicenseURL == rec.LicenseURL)
+}
+
 func (m *publicMedia) serve(w http.ResponseWriter, r *http.Request, route publicReadRoute) {
 	if m != nil {
 		for _, entry := range m.byRoute[route.variant+"/"+route.id] {
 			rec := entry.record
 			q := r.URL.Query()
+			if m.lookup == nil {
+				continue
+			}
+			h, exists := m.lookup(rec)
+			if !exists || !publicMediaMatchesHouse(rec, h) {
+				continue
+			}
 			if q.Has("city") && q.Get("city") != rec.City ||
 				q.Has("feature_id") && q.Get("feature_id") != rec.FeatureID {
 				continue
@@ -282,7 +308,7 @@ func (m *publicMedia) serve(w http.ResponseWriter, r *http.Request, route public
 				w.Header().Set("Link", "<"+rec.LicenseURL+`>; rel="license", <`+rec.SourcePage+`>; rel="describedby"`)
 			}
 			// No attachment or filename from the manifest or private cache.
-			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(raw))
+			http.ServeContent(&privateOwnerWriter{ResponseWriter: w}, r, "", time.Time{}, bytes.NewReader(raw))
 			return
 		}
 	}

@@ -20,7 +20,9 @@ import (
 func publicReadMode() (configured, enabled bool) {
 	flag := os.Getenv("PUBLIC_READ_ONLY_ENABLED")
 	configured = flag != "" || os.Getenv("PUBLIC_READ_ONLY_EMERGENCY_OFF") != ""
-	enabled = flag == "true" && os.Getenv("PUBLIC_READ_ONLY_EMERGENCY_OFF") != "true" && auth.OwnerOnlyEnabled()
+	off := os.Getenv("PUBLIC_READ_ONLY_EMERGENCY_OFF")
+	ownerOff := os.Getenv("OWNER_ONLY_EMERGENCY_OFF")
+	enabled = flag == "true" && (off == "" || off == "false") && (ownerOff == "" || ownerOff == "false") && auth.OwnerOnlyEnabled()
 	return
 }
 
@@ -118,10 +120,18 @@ func publicRoute(r *http.Request) (publicReadRoute, bool) {
 }
 
 func queryCredentials(r *http.Request) bool {
-	for k := range r.URL.Query() {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return true
+	}
+	for k, values := range q {
 		switch strings.ToLower(k) {
 		case "token", "session", "session_token", "authorization", "access_token":
 			return true
+		case "code", "state", "signin", "provider", "challenge":
+			if strings.HasPrefix(r.URL.Path, "/v1/auth/") && len(values) != 1 {
+				return true
+			}
 		}
 	}
 	return false
@@ -241,6 +251,14 @@ func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, 
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
+			// The original SPB address lookup uses 500 for a missing or
+			// ambiguous address, not an internal failure. Public guests receive
+			// ordinary 404 without the legacy message containing input text.
+			if route.kind == publicHouseRead && c.status == http.StatusInternalServerError &&
+				(read.URL.Query().Get("city") == "" || read.URL.Query().Get("city") == "spb") {
+				writePublicJSON(w, r, http.StatusNotFound, map[string]string{"message": "building not found"})
+				return
+			}
 			switch c.status {
 			case http.StatusNoContent:
 				w.WriteHeader(http.StatusNoContent)
@@ -253,6 +271,10 @@ func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, 
 		}
 		out, allowed := projectPublicRead(route, c.body.Bytes(), media)
 		if !allowed {
+			if route.kind == publicPurpose || route.kind == publicBiography {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 			writePublicJSON(w, r, http.StatusServiceUnavailable, map[string]string{"message": "public data unavailable"})
 			return
 		}

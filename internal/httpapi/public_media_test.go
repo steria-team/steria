@@ -66,6 +66,9 @@ func TestPublicLocalMediaExactBytes(t *testing.T) {
 	}
 	defer m.root.Close()
 	h := houses.House{CityID: p.City, FeatureID: p.FeatureID}
+	h.Photo = &houses.Photo{URL: houses.PhotoPath + p.ID, Page: p.SourcePage, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL}
+	m.lookup = func(rec publicMediaRecord) (houses.House, bool) { return h, true }
+
 	if _, ok := m.matchHouse("photo", p.ID, h); !ok {
 		t.Fatal("exact binding absent")
 	}
@@ -82,6 +85,9 @@ func TestPublicLocalMediaExactBytes(t *testing.T) {
 		body         []byte
 	}{
 		{"GET", path, nil, 200, raw}, {"HEAD", path, nil, 200, nil}, {"GET", path, map[string]string{"Range": "bytes=0-3"}, 206, raw[:4]},
+		{"GET", path, map[string]string{"Range": "bytes=999999-"}, 416, nil},
+		{"GET", path, map[string]string{"Range": "bad"}, 416, nil},
+		{"GET", path, map[string]string{"If-Match": "\"wrong\""}, 412, nil},
 		{"GET", path, map[string]string{"If-None-Match": `"` + p.SHA256 + `"`}, 304, nil},
 		{"GET", "/v1/illustration/" + d.ID + "?city=msk&feature_id=" + d.FeatureID, nil, 200, raw},
 		{"GET", "/v1/illustration/" + d.ID + "?city=samui", nil, 404, nil},
@@ -93,13 +99,27 @@ func TestPublicLocalMediaExactBytes(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		app.ServeHTTP(w, r)
-		if w.Code != tc.code || tc.code != 404 && !bytes.Equal(w.Body.Bytes(), tc.body) || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+		if w.Code != tc.code || tc.code < 400 && !bytes.Equal(w.Body.Bytes(), tc.body) || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
 			t.Fatalf("%s %s: %d %v", tc.method, tc.path, w.Code, w.Header())
 		}
 		if tc.path == path && tc.code == 200 && (!strings.Contains(w.Header().Get("Link"), p.SourcePage) || strings.Contains(w.Header().Get("Link"), p.RightsReference)) {
 			t.Fatal(w.Header())
 		}
 	}
+	h.Photo.Author = "mismatch"
+	if w := request(app, "GET", path, ""); w.Code != 404 {
+		t.Fatal("wrong live association served")
+	}
+	h.Photo.Author = p.Author
+	m.lookup = nil
+	if w := request(app, "GET", path, ""); w.Code != 404 {
+		t.Fatal("missing catalog lookup")
+	}
+	m.lookup = func(rec publicMediaRecord) (houses.House, bool) { return h, false }
+	if w := request(app, "GET", path, ""); w.Code != 404 {
+		t.Fatal("missing live house")
+	}
+	m.lookup = func(rec publicMediaRecord) (houses.House, bool) { return h, true }
 	altered := append([]byte(nil), raw...)
 	altered[len(altered)-1] ^= 1
 	writeFixture(t, dir, p.localName(), string(altered))
@@ -173,5 +193,67 @@ func TestPublicMediaRejectUnreviewed(t *testing.T) {
 		if publicPhotoLicense(tc.license, tc.link) != tc.ok {
 			t.Fatal(tc)
 		}
+	}
+}
+
+func TestPublicMediaColdConfigAndLegacyBinding(t *testing.T) {
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_APPROVED", "true")
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", "")
+	if configuredPublicMedia(true) != nil {
+		t.Fatal("missing dir")
+	}
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", filepath.Join(t.TempDir(), "missing"))
+	if configuredPublicMedia(true) != nil {
+		t.Fatal("invalid dir")
+	}
+	raw := fixturePublicJPEG(t)
+	rec := fixtureMediaRecord(t, raw, "photo")
+	h := houses.House{Address: "Fixture Address 1", Name: "Fixture legacy photo"}
+	rec.City = "spb"
+	rec.FeatureID = ""
+	rec.HouseID = h.ID()
+	rec.ID = "0123456789abcdef"
+	if !validPublicMediaRecord(rec) {
+		t.Fatal("legacy exact binding")
+	}
+	bad := rec
+	bad.ID = "msk-0123456789abcdef"
+	if validPublicMediaRecord(bad) {
+		t.Fatal("wrong legacy media ID")
+	}
+	bad = fixtureMediaRecord(t, raw, "photo")
+	bad.ID = "msk-0123456789abcdef"
+	if validPublicMediaRecord(bad) {
+		t.Fatal("wrong map house binding")
+	}
+	dir := t.TempDir()
+	if m, e := loadPublicMedia(dir); e == nil || m != nil {
+		t.Fatal("missing manifest")
+	}
+	writeFixture(t, dir, "manifest.json", strings.Repeat(" ", publicManifestMaxBytes+1))
+	if m, e := loadPublicMedia(dir); e == nil || m != nil {
+		t.Fatal("oversize manifest")
+	}
+	writeFixture(t, dir, rec.localName(), string(raw))
+	writePublicManifest(t, dir, []publicMediaRecord{rec})
+	m, e := loadPublicMedia(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.root.Close()
+	h.Photo = &houses.Photo{URL: houses.PhotoPath + rec.ID, Page: rec.SourcePage, Author: rec.Author, License: rec.License}
+	if !publicMediaMatchesHouse(rec, h) || publicMediaMatchesHouse(rec, houses.House{Address: "Other building"}) {
+		t.Fatal("legacy direct live binding")
+	}
+	if _, ok := m.matchHouse("photo", rec.ID, h); !ok {
+		t.Fatal("legacy exact identity")
+	}
+	if _, ok := (*publicMedia)(nil).matchHouse("photo", rec.ID, h); ok {
+		t.Fatal("nil manifest")
+	}
+	invalid := []byte(strings.Repeat("x", len(raw)))
+	writeFixture(t, dir, rec.localName(), string(invalid))
+	if _, _, e := readPublicMedia(m.root, rec); e == nil {
+		t.Fatal("invalid JPEG bytes")
 	}
 }

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -10,12 +11,18 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/steria-team/steria/internal/aiauto"
 	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/pictures"
 )
 
 func TestPublicModePrivateDefault(t *testing.T) {
@@ -24,7 +31,7 @@ func TestPublicModePrivateDefault(t *testing.T) {
 		configured, enabled             bool
 	}{
 		{"", "", "", false, false}, {"false", "", "", true, false}, {"TRUE", "", "", true, false},
-		{"true", "", "", true, true}, {"true", "true", "", true, false}, {"true", "", "true", true, false},
+		{"true", "", "", true, true}, {"true", "true", "", true, false}, {"true", "TRUE", "", true, false}, {"true", "false", "", true, true}, {"true", "", "true", true, false},
 		{"", "", "true", false, false}, {"", "true", "true", true, false},
 	} {
 		t.Run(fmt.Sprintf("%s/%s/%s", tc.flag, tc.emergency, tc.ownerEmergency), func(t *testing.T) {
@@ -334,4 +341,237 @@ func TestPublicNonemptyLargeMapAndFeed(t *testing.T) {
 		t.Fatal("lost known facts")
 	}
 	t.Logf("map polygons=%d; feed rows=%d/%d; map response and catalog nonempty", len(f.Features), len(feed.Houses), feed.Total)
+}
+
+func TestPublicBoundedRecorderRejectsOversize(t *testing.T) {
+	never := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Fatal("private dispatch") })
+	oversized := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(bytes.Repeat([]byte{'x'}, publicResponseMax+1))
+	})
+	app := publicReadOnlyHandler(oversized, never, nil, nil)
+	w := request(app, "GET", "/v1/cities", "")
+	if w.Code != 503 || w.Body.Len() > 500 {
+		t.Fatal(w.Code, w.Body.Len())
+	}
+}
+
+func TestPublicReadNoProviderOrDurableWrites(t *testing.T) {
+	dir := metroPacks(t)
+	journal := t.TempDir()
+	idx, e := loadHouses()
+	if e != nil {
+		t.Fatal(e)
+	}
+	m, e := citymap.Load("", idx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	guard, e := aiauto.Open(journal, true, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer guard.Close()
+	m.SetAutoAIGuard(guard)
+	var free, paid, legacy, network atomic.Int32
+	m.SetUnifiedFreeProvider(func(context.Context, citymap.ResearchRequest, func(string)) (citymap.ResearchResult, error) {
+		free.Add(1)
+		return citymap.ResearchResult{}, fmt.Errorf("unexpected free provider")
+	})
+	if e = m.EnableFullResearch(journal, 1, 1, func(context.Context, citymap.ResearchRequest, func(string)) (citymap.ResearchResult, error) {
+		legacy.Add(1)
+		return citymap.ResearchResult{}, fmt.Errorf("unexpected legacy provider")
+	}); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableUnifiedResearch(journal, 5, 10, 200000, true, func(context.Context, citymap.ResearchRequest, func(string)) (citymap.ResearchResult, error) {
+		paid.Add(1)
+		return citymap.ResearchResult{}, fmt.Errorf("unexpected paid provider")
+	}); e != nil {
+		t.Fatal(e)
+	}
+	s := localVisitors(t)
+	owner, visitor := visitorSession(t, s, "owner"), visitorSession(t, s, "visitor")
+	original := http.DefaultTransport
+	http.DefaultTransport = publicTransport(func(*http.Request) (*http.Response, error) {
+		network.Add(1)
+		return nil, fmt.Errorf("network forbidden")
+	})
+	defer func() { http.DefaultTransport = original }()
+	snapshot := func() map[string]string {
+		out := map[string]string{}
+		e := filepath.WalkDir(journal, func(p string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			raw, e := os.ReadFile(p)
+			if e != nil {
+				return e
+			}
+			out[p] = fmt.Sprintf("%x", sha256.Sum256(raw))
+			return nil
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return out
+	}
+	before := snapshot()
+	illustrator := &fakeIllustrator{picture: pictures.Picture{Status: pictures.Absent}}
+	purposes := &fakePurposes{status: pictures.Absent}
+	biographer := &fakeBiographer{now: pictures.Absent}
+	app := newAPIMode(idx, illustrator, biographer, purposes, "", s, true, true, nil, m)
+	h, ok := idx.Find("Невский 28")
+	if !ok {
+		t.Fatal("existing frozen SPB catalog row missing")
+	}
+	housePath := "/v1/house?city=spb&address=" + url.QueryEscape(h.Address)
+	for _, path := range []string{housePath, "/v1/house/id/" + h.ID() + "?city=spb", "/v1/purpose/" + h.ID(), "/v1/architect/biography?city=spb&name=" + url.QueryEscape("Сюзор П. Ю."), "/v1/building-research/msk-osm-way-1?city=msk", "/v1/feature/msk-osm-way-1?city=msk", "/v1/city/houses?city=msk&limit=100"} {
+		for _, token := range []string{"", visitor} {
+			var w *httptest.ResponseRecorder
+			if token == "" {
+				w = request(app, "GET", path, "")
+			} else {
+				w = sessionRequest(app, "GET", path, token)
+			}
+			if w.Code != 200 && w.Code != 204 && w.Code != 404 {
+				t.Fatal(path, w.Code, w.Body)
+			}
+			if strings.Contains(w.Body.String(), `"photo_reference"`) || strings.Contains(w.Body.String(), `"illustration"`) {
+				t.Fatal("unapproved media exposed", path, w.Body)
+			}
+		}
+	}
+	for _, path := range []string{"/v1/building-research/msk-osm-way-1/entry?city=msk", "/v1/building-research/msk-osm-way-1?city=msk", "/v1/feature/msk-osm-way-1/research?city=msk", "/v1/feature/msk-osm-way-1/photo?city=msk", "/v1/purpose/" + h.ID(), "/v1/illustration/" + h.ID(), "/v1/architect/biography?city=spb&name=" + url.QueryEscape("Сюзор П. Ю."), "/v1/admin/card-auto-budget/settings"} {
+		for _, token := range []string{"", visitor} {
+			r := httptest.NewRequest("POST", path, strings.NewReader("{}"))
+			r.Header.Set("X-Steria-Intent", "paid")
+			if token != "" {
+				r.Header.Set("Authorization", "Bearer "+token)
+			}
+			w := httptest.NewRecorder()
+			app.ServeHTTP(w, r)
+			want := 401
+			if token != "" {
+				want = 403
+			}
+			if w.Code != want {
+				t.Fatal(path, w.Code, w.Body)
+			}
+		}
+	}
+	if free.Load() != 0 || paid.Load() != 0 || legacy.Load() != 0 || network.Load() != 0 || illustrator.started != 0 || illustrator.calls != 0 || purposes.started != 0 || biographer.started != 0 || !reflect.DeepEqual(before, snapshot()) {
+		t.Fatal("guest caused work", free.Load(), paid.Load(), legacy.Load(), network.Load(), illustrator, purposes, biographer, before, snapshot())
+	}
+	ownerCard := sessionRequest(app, "GET", housePath, owner)
+	if ownerCard.Code != 200 || !strings.Contains(ownerCard.Body.String(), `"photo"`) || !strings.Contains(ownerCard.Body.String(), `"illustration"`) {
+		t.Fatal("owner projection unexpectedly changed", ownerCard.Code, ownerCard.Body)
+	}
+	guestAgain := request(app, "GET", housePath, "")
+	if guestAgain.Code != 200 || strings.Contains(guestAgain.Body.String(), `"photo"`) || strings.Contains(guestAgain.Body.String(), `"illustration"`) {
+		t.Fatal("cross-role cache", guestAgain.Code, guestAgain.Body)
+	}
+}
+
+func TestPublicRollbackAndHeadOptionsMatrix(t *testing.T) {
+	s := localVisitors(t)
+	owner, visitor := visitorSession(t, s, "owner"), visitorSession(t, s, "visitor")
+	t.Setenv("PUBLIC_READ_ONLY_ENABLED", "true")
+	t.Setenv("PUBLIC_READ_ONLY_EMERGENCY_OFF", "TRUE")
+	t.Setenv("OWNER_ONLY_EMERGENCY_OFF", "true")
+	app := NewOwnerOnlyDefault(nil, nil, nil, nil, "", s)
+	if w := request(app, "GET", "/v1/cities", ""); w.Code != 401 {
+		t.Fatal("unsafe compatibility rollback", w.Code)
+	}
+	for _, path := range []string{"/v1/suggest?session_token=secret", "/v1/suggest?%73ession=secret", "/v1/suggest?bad=x;y=z", "/v1/auth/start?state=x&state=y", "/v1/auth/session?token=secret", "/v1/auth?session_token=secret"} {
+		if w := sessionRequest(app, "GET", path, owner); w.Code != 400 {
+			t.Fatal("unsafe owner query", path, w.Code, w.Body)
+		}
+	}
+	// Validate bootstrap without calling OAuth provider, malformed state/code
+	// fails before dispatch; standard code and state remain allowed.
+	if queryCredentials(httptest.NewRequest("GET", CallbackPath+"?code=abc&state=def", nil)) {
+		t.Fatal("normal OAuth parameters blocked")
+	}
+	for _, path := range []string{CallbackPath + "?code=one&code=two", CallbackPath + "?state=a&state=b", CallbackPath + "?session_token=x"} {
+		if !queryCredentials(httptest.NewRequest("GET", path, nil)) {
+			t.Fatal("bad OAuth query accepted")
+		}
+	}
+	rows, e := os.ReadFile("../../openapi.yml")
+	if e != nil {
+		t.Fatal(e)
+	}
+	pathRE := regexp.MustCompile(`(?m)^  (/[^:]*):$`)
+	paths := pathRE.FindAllStringSubmatch(string(rows), -1)
+	local, priv := 0, 0
+	gateway := publicReadOnlyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { local++; w.WriteHeader(404) }), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { priv++; w.WriteHeader(299) }), s, nil)
+	replace := regexp.MustCompile(`\{[^}]+\}`)
+	for _, row := range paths {
+		p := replace.ReplaceAllString(row[1], "0123456789abcdef")
+		for _, role := range []struct {
+			token                   string
+			owner, invalid, visitor bool
+		}{{"", false, false, false}, {owner, true, false, false}, {visitor, false, false, true}, {"invalid", false, true, false}} {
+			for _, method := range []string{"HEAD", "OPTIONS"} {
+				r := httptest.NewRequest(method, p, nil)
+				if role.token != "" {
+					r.Header.Set("Authorization", "Bearer "+role.token)
+				}
+				local, priv = 0, 0
+				w := httptest.NewRecorder()
+				gateway.ServeHTTP(w, r)
+				_, safe := publicRoute(r)
+				boot := publicOwnerRoute(r)
+				switch {
+				case method == "OPTIONS" || role.owner || boot:
+					if priv != 1 || local != 0 || w.Code != 299 {
+						t.Fatal(p, method, w.Code, priv, local)
+					}
+				case safe && !role.invalid:
+					if w.Code != 404 || priv != 0 {
+						t.Fatal(p, method, w.Code, priv, local)
+					}
+				default:
+					want := 401
+					if role.visitor {
+						want = 403
+					}
+					if w.Code != want || local != 0 || priv != 0 {
+						t.Fatal(p, method, w.Code, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestPublicAbsentProjectionHonestStatus(t *testing.T) {
+	private := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected private invocation") })
+	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/house" {
+			w.WriteHeader(500)
+			fmt.Fprint(w, "private input")
+			return
+		}
+		fmt.Fprint(w, `{"now":"private@internal.local","ai":true,"sources":["https://private.local/"]}`)
+	})
+	app := publicReadOnlyHandler(local, private, nil, nil)
+	if w := request(app, "GET", "/v1/house?city=spb&address=missing", ""); w.Code != 404 || strings.Contains(w.Body.String(), "private input") {
+		t.Fatal(w.Code, w.Body)
+	}
+	if w := request(app, "GET", "/v1/cities", ""); w.Code != 503 {
+		t.Fatal("invalid public data", w.Code, w.Body)
+	}
+	for _, p := range []string{"/v1/purpose/123", "/v1/architect/biography?name=Fixture"} {
+		if w := request(app, "GET", p, ""); w.Code != 204 || w.Body.Len() != 0 {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
 }

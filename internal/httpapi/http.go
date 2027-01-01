@@ -247,6 +247,22 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 		mux.ServeHTTP(writer, request)
 	})
 	if publicRead {
+		if media != nil {
+			media.lookup = func(rec publicMediaRecord) (houses.House, bool) {
+				if rec.City == "spb" {
+					return lookup.ByID(rec.HouseID)
+				}
+				if lookup.maps == nil {
+					return houses.House{}, false
+				}
+				d, ok := lookup.maps.Detail(rec.City, rec.FeatureID)
+				if !ok {
+					return houses.House{}, false
+				}
+				h, ok := d.House.(houses.House)
+				return h, ok
+			}
+		}
 		return publicReadOnlyHandler(handler, ownerOnlyHandler(handler, visitors), visitors, media)
 	}
 	if onlyOwner {

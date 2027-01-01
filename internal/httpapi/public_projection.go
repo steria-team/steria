@@ -264,7 +264,7 @@ func publicDay(raw string) string {
 	return ""
 }
 func publicCitationHost(raw string) bool {
-	if len(raw) > 1500 || strings.ContainsAny(raw, "\r\n\t") {
+	if len(raw) > 1500 || strings.ContainsAny(raw, "\r\n\t<>\" ") {
 		return false
 	}
 	u, e := url.Parse(raw)
@@ -313,7 +313,7 @@ func projectSource(s houses.ResearchSource, canonical bool) publicSourceDTO {
 func projectFact(s houses.ResearchFact) publicFactDTO {
 	return publicFactDTO{Value: s.Value, Source: projectSource(s.Source, true),
 		CheckedAt: publicDay(s.CheckedAt), Confidence: s.Confidence, Verified: s.Verified,
-		Evidence: s.Evidence, Precision: s.Precision}
+		Evidence: publicText(s.Evidence, 80), Precision: publicText(s.Precision, 80)}
 }
 func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFactDTO {
 	if in == nil {
@@ -322,7 +322,7 @@ func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFac
 	claims := map[string][]houses.ResearchFact{}
 	for field, f := range in {
 		for _, s := range f.Sources {
-			if publicCitationHost(s.Source.URL) {
+			if publicCitationHost(s.Source.URL) && publicText(s.Value, 300) != "" {
 				claims[field] = append(claims[field], s)
 			}
 		}
@@ -340,7 +340,7 @@ func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFac
 func publicInfo(in map[string]houses.ResearchFact) map[string]publicFactDTO {
 	out := map[string]publicFactDTO{}
 	for field, f := range in {
-		if !publicCitationHost(f.Source.URL) {
+		if !publicCitationHost(f.Source.URL) || publicText(f.Value, 300) == "" {
 			continue
 		}
 		claims := houses.MergeBuildingClaims(nil, map[string]houses.ResearchFact{field: f})
@@ -356,6 +356,16 @@ func publicInfo(in map[string]houses.ResearchFact) map[string]publicFactDTO {
 			out[field] = publicFactDTO{Value: publicText(f.Value, 300), Source: projectSource(f.Source, false),
 				CheckedAt: publicDay(f.CheckedAt), Confidence: "source_reported", Verified: f.Verified,
 				Evidence: "source_dataset", Precision: f.Precision}
+		} else if (field == "imported_name" || field == "imported_address") &&
+			f.Source.URL == "https://kontikimaps.ru/how-old/cities250/datasets/" &&
+			f.Source.License == "ODbL-1.0" && f.Confidence == "source_reported" &&
+			f.Verified != nil && !*f.Verified && f.Evidence == "source_dataset" &&
+			(f.Source.Match == "exact_address_geometry" || f.Source.Match == "exact_name_geometry") {
+			// Preserve historical labels explicitly marked as imported alternatives,
+			// never promote them to the canonical current address or name.
+			out[field] = publicFactDTO{Value: publicText(f.Value, 300), Source: projectSource(f.Source, false),
+				CheckedAt: publicDay(f.CheckedAt), Confidence: "source_reported", Verified: f.Verified,
+				Evidence: "source_dataset"}
 		}
 	}
 	if len(out) == 0 {
@@ -372,7 +382,7 @@ func publicSources(facts map[string]publicBuildingFactDTO, infos ...map[string]p
 			out = append(out, s)
 		}
 	}
-	for _, field := range append(append([]string{}, houses.BuildingFieldNames...), houses.RegisterFieldNames...) {
+	for _, field := range append(append(append([]string{}, houses.BuildingFieldNames...), houses.RegisterFieldNames...), "historical_address", "historical_secondary_use", "imported_name", "imported_address") {
 		for _, f := range facts[field].Sources {
 			add(f.Source)
 		}
@@ -431,7 +441,7 @@ func publicMediaLink(raw, variant string, h houses.House, m *publicMedia) string
 	}
 	for k, v := range q {
 		if len(v) != 1 || !containsPublicKey([]string{"city", "feature_id", "v"}, k) ||
-			k == "city" && v[0] != rec.City || k == "feature_id" && v[0] != rec.FeatureID {
+			k == "city" && v[0] != rec.City || k == "feature_id" && v[0] != rec.FeatureID || k == "v" && !publicID.MatchString(v[0]) {
 			return ""
 		}
 	}
@@ -454,13 +464,42 @@ func publicPhotoOf(h houses.House, m *publicMedia) *publicPhotoDTO {
 	return &publicPhotoDTO{URL: p.URL, Page: rec.SourcePage, Author: rec.Author, License: rec.License,
 		LicenseURL: rec.LicenseURL, CaptureDate: publicText(p.CaptureDate, 100), CurrentAppearanceVerified: p.CurrentAppearanceVerified}
 }
+
+// Legacy scalar fields may contain baseline display values as well as
+// canonical researched values. A raw value identical to a rejected private
+// claim must not survive through the compatibility scalar. Independent
+// immutable map/catalog baseline fields are retained.
+func publicRawFact(raw, field string, old map[string]houses.BuildingFact, visible map[string]publicBuildingFactDTO) string {
+	found := false
+	for _, claim := range old[field].Sources {
+		if strings.TrimSpace(claim.Value) == strings.TrimSpace(raw) {
+			found = true
+		}
+	}
+	if found {
+		for _, claim := range visible[field].Sources {
+			if strings.TrimSpace(claim.Value) == strings.TrimSpace(raw) {
+				return raw
+			}
+		}
+		return ""
+	}
+	return raw
+}
+func publicRawOptional(raw *string, field string, old map[string]houses.BuildingFact, visible map[string]publicBuildingFactDTO, max int) *string {
+	if raw == nil {
+		return nil
+	}
+	value := publicRawFact(*raw, field, old, visible)
+	return publicOptional(&value, max)
+}
 func publicHouseOf(h houses.House, m *publicMedia) publicHouseDTO {
 	facts := publicFacts(h.BuildingFacts)
 	info := publicInfo(h.ResearchInfo)
 	site := publicInfo(h.SiteInfo)
 	o := publicHouseDTO{BuildingFacts: facts, ResearchInfo: info, SiteInfo: site, SiteScope: publicSiteScope(h.SiteScope),
 		ResearchSources: publicSources(facts, info, site), DistrictID: publicText(h.DistrictID, 80), CityID: publicText(h.CityID, 16), FeatureID: publicText(h.FeatureID, 120),
-		Name: publicText(h.Name, 600), Address: publicText(h.Address, 600), Architect: publicOptional(h.Architect, 600), Style: publicOptional(h.Style, 300), Years: publicOptional(h.Years, 300),
+		Name: publicText(publicRawFact(h.Name, "name", h.BuildingFacts, facts), 600), Address: publicText(publicRawFact(h.Address, "address", h.BuildingFacts, facts), 600), Architect: publicRawOptional(h.Architect, "architect", h.BuildingFacts, facts, 600), Style: publicRawOptional(h.Style, "style", h.BuildingFacts, facts, 300), Years: publicRawOptional(h.Years, "years", h.BuildingFacts, facts, 300),
 		Lat: h.Lat, Lon: h.Lon, Purpose: publicPurposeOf(h.Purpose), Photo: publicPhotoOf(h, m)}
 	o.Illustration = publicMediaLink(h.Illustration, "classic", h, m)
 	o.IllustrationBeta = publicMediaLink(h.IllustrationBeta, "beta", h, m)
@@ -492,7 +531,7 @@ func publicDetailOf(d citymap.Detail, rawHouse json.RawMessage, m *publicMedia) 
 	facts := publicFacts(d.BuildingFacts)
 	info, site := publicInfo(d.Info), publicInfo(d.SiteInfo)
 	o := publicDetailDTO{BuildingFacts: facts, ID: d.ID, City: d.City, DistrictID: publicText(d.DistrictID, 80),
-		Name: publicText(d.Name, 600), Address: publicText(d.Address, 600), Lat: d.Lat, Lon: d.Lon, Info: info, SiteInfo: site, SiteScope: publicSiteScope(d.SiteScope), PhotoStatus: "not_published"}
+		Name: publicText(publicRawFact(d.Name, "name", d.BuildingFacts, facts), 600), Address: publicText(publicRawFact(d.Address, "address", d.BuildingFacts, facts), 600), Lat: d.Lat, Lon: d.Lon, Info: info, SiteInfo: site, SiteScope: publicSiteScope(d.SiteScope), PhotoStatus: "not_published"}
 	if len(rawHouse) > 0 && string(rawHouse) != "null" {
 		var h houses.House
 		if json.Unmarshal(rawHouse, &h) != nil {
@@ -633,8 +672,17 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 			if !ok {
 				return nil, false
 			}
+			reported, site := publicInfo(p.Reported), publicInfo(p.SiteReported)
+			hasInfo, meaningful := p.HasInfo, p.HasMeaningfulInfo
+			// If the pack reports evidence but none survives the public
+			// projection, do not advertise that hidden evidence on the map.
+			if len(p.Reported)+len(p.SiteReported) > 0 && len(reported)+len(site) == 0 {
+				hasInfo = false
+				no := false
+				meaningful = &no
+			}
 			out = append(out, publicFeatureDTO{f.Type, f.ID, geometry, publicFeatureProperties{publicText(p.Name, 600), publicText(p.Address, 600), publicText(p.Source, 100),
-				publicCitation(p.SourceURL), p.HasInfo, p.HasMeaningfulInfo, publicText(p.LegacyID, 80), publicText(p.DistrictID, 80), publicInfo(p.Reported), publicSiteScope(p.SiteScope), publicInfo(p.SiteReported)}})
+				publicCitation(p.SourceURL), hasInfo, meaningful, publicText(p.LegacyID, 80), publicText(p.DistrictID, 80), reported, publicSiteScope(p.SiteScope), site}})
 		}
 		return struct {
 			Type      string             `json:"type"`
