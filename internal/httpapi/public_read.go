@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/houses"
 )
 
 // The public switch is deliberate and independent of legacy emergency
@@ -196,7 +197,7 @@ func (c *publicCapture) Write(p []byte) (int, error) {
 // any content router, private cache or mutation handler. Valid legacy visitor
 // tokens are projected as guests; malformed or expired supplied credentials
 // cannot silently become a public request.
-func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, media *publicMedia) http.Handler {
+func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, media *publicMedia, spbIndex ...*houses.Index) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		privateOwnerHeaders(w.Header())
@@ -220,6 +221,14 @@ func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, 
 		}
 		if !validPublicQuery(r, route) {
 			writeError(w, http.StatusBadRequest, "invalid public read")
+			return
+		}
+		if route.kind == publicFeed && r.URL.Query().Get("city") == "spb" {
+			var index *houses.Index
+			if len(spbIndex) > 0 {
+				index = spbIndex[0]
+			}
+			servePublicSPBFeed(w, r, index, media)
 			return
 		}
 		if route.kind == publicPhoto || route.kind == publicDrawing {
