@@ -344,6 +344,7 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 			}
 		})
 	}
+	checkWikidataMonuments(t, m, index)
 	// Existing year conflict cannot be overwritten: the reviewed document
 	// gives 1910, existing map says 1911. A commissioning year is not construction.
 	for id, want := range map[string]string{"msk-osm-way-31251336": "1911", "msk-osm-way-39690142": "", "msk-osm-way-474477687": ""} {
