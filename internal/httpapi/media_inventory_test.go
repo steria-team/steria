@@ -1,0 +1,364 @@
+package httpapi
+
+import (
+	"container/list"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/houses"
+	"github.com/steria-team/steria/internal/mediaaudit"
+)
+
+func inventoryApp(t *testing.T, inv mediaInventory) (http.Handler, string, string) {
+	t.Helper()
+	s := localVisitors(t)
+	owner, guest := visitorSession(t, s, "owner"), visitorSession(t, s, "visitor")
+	mux := http.NewServeMux()
+	addMediaInventory(mux, s, inv)
+	return mux, owner, guest
+}
+func inventoryRead(t *testing.T, app http.Handler, token, kind, params string) inventoryResponse {
+	t.Helper()
+	w := sessionRequest(app, "GET", inventoryPath+"?kind="+kind+params, token)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
+	}
+	if !strings.Contains(w.Header().Get("Cache-Control"), "no-store") || !strings.Contains(w.Header().Get("Vary"), "Authorization") {
+		t.Fatal("cache isolation", w.Header())
+	}
+	return readAPIResponse[inventoryResponse](t, w, 200)
+}
+func TestMediaInventoryOwnerOnlyInAllModes(t *testing.T) {
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", "")
+	s := localVisitors(t)
+	owner, guest := visitorSession(t, s, "owner"), visitorSession(t, s, "visitor")
+	for _, flags := range [][2]bool{{false, false}, {true, false}, {true, true}} {
+		app := newAPIMode(nil, nil, nil, nil, "", s, flags[0], flags[1], nil)
+		path := inventoryPath + "?kind=generated"
+		if w := request(app, "GET", path, ""); w.Code != 401 {
+			t.Fatal(flags, w.Code)
+		}
+		if w := sessionRequest(app, "GET", path, guest); w.Code != 403 {
+			t.Fatal(flags, w.Code)
+		}
+		if w := sessionRequest(app, "GET", path, "malformed"); w.Code != 401 {
+			t.Fatal(flags, w.Code)
+		}
+		r := inventoryRead(t, app, owner, "generated", "")
+		if r.ScanState != "unavailable" || r.ManifestState != "not_configured" || r.ManifestActive || len(r.Items) != 0 {
+			t.Fatal(r)
+		}
+		if w := sessionRequest(app, "POST", path, owner); w.Code == 200 {
+			t.Fatal("POST inventory allowed")
+		}
+	}
+	app, owner, _ := inventoryApp(t, mediaInventory{})
+	for _, q := range []string{"", "?kind=unsupported", "?kind=memory&kind=curated", "?kind=memory&path=../../", "?kind=memory&offset=-1", "?kind=memory&offset=5001", "?kind=memory&offset=bad", "?kind=memory&limit=0", "?kind=memory&limit=21", "?kind=memory&session_token=secret", "?kind=memory&limit=bad"} {
+		if w := sessionRequest(app, "GET", inventoryPath+q, owner); w.Code != 400 {
+			t.Fatal(q, w.Code, w.Body)
+		}
+	}
+	if w := sessionRequest(app, "HEAD", inventoryPath+"?kind=memory", owner); w.Code != 200 || w.Body.Len() != 0 {
+		t.Fatal("HEAD", w.Code, w.Body)
+	}
+	r := httptest.NewRequest("GET", inventoryPath+"?kind=memory", nil)
+	r.Header.Add("Authorization", "Bearer "+owner)
+	r.Header.Add("Authorization", "Bearer "+owner)
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, r)
+	if w.Code != 401 {
+		t.Fatal("duplicate authorization", w.Code)
+	}
+	r = httptest.NewRequest("GET", inventoryPath+"?kind=memory", nil)
+	r.Header.Set("Authorization", "Bearer "+owner)
+	r.Header.Set("X-HTTP-Method-Override", "POST")
+	w = httptest.NewRecorder()
+	app.ServeHTTP(w, r)
+	if w.Code != 400 {
+		t.Fatal("method override", w.Code)
+	}
+}
+func TestMediaInventoryMemoryCacheOnlyExactBinding(t *testing.T) {
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", "")
+	idx, e := loadHouses()
+	if e != nil {
+		t.Fatal(e)
+	}
+	h, ok := idx.Find("Невский 28")
+	if !ok || h.Photo == nil {
+		t.Fatal("compiled catalog fixture missing")
+	}
+	key := photoCacheKey(h.Photo)
+	raw := fixturePublicJPEG(t)
+	proxy := newPhotoProxy(func(string) (*houses.Photo, bool) { t.Fatal("normal cache lookup called"); return nil, false })
+	proxy.recent = list.New()
+	proxy.files[key] = proxy.recent.PushFront(&photoFile{id: key, contentType: "image/jpeg", body: raw})
+	proxy.files["private-secret"] = proxy.recent.PushFront(&photoFile{id: "private-secret", contentType: "image/jpeg", body: raw})
+	proxy.files["0123456789abcdef"] = proxy.recent.PushFront(&photoFile{id: "wrong", contentType: "image/jpeg", body: raw})
+	proxy.files["1234567890abcdef"] = proxy.recent.PushFront(&photoFile{id: "1234567890abcdef", contentType: "image/jpeg", body: raw})
+	before := proxy.recent.Front()
+	inv := mediaInventory{legacy: idx, photos: proxy}
+	app, owner, _ := inventoryApp(t, inv)
+	r := inventoryRead(t, app, owner, "memory", "&limit=20")
+	if r.TotalCandidates != 4 || len(r.Items) != 1 || r.SkippedPage != 3 || r.SkippedReasons["invalid_cache_identity"] != 2 || r.SkippedReasons["cache_binding_unresolved"] != 1 || proxy.recent.Front() != before || len(proxy.loading) != 0 {
+		t.Fatal(r)
+	}
+	item := r.Items[0]
+	if item.MediaID != h.Photo.ID || item.Bytes.State != "present" || item.Bytes.SHA256 == "" || item.Bytes.Size != int64(len(raw)) || len(item.Bindings) == 0 {
+		t.Fatal(item)
+	}
+	found := false
+	for _, v := range item.Bindings {
+		if v.HouseID == h.ID() {
+			found = true
+			if v.SourcePage != h.Photo.Page || v.Author != h.Photo.Author || v.RightsState != "metadata_only_unapproved" || v.ManifestMatch != "not_configured" {
+				t.Fatal(v)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("exact house not listed")
+	}
+	body := mustPublicJSON(t, r)
+	for _, bad := range []string{"private-secret", h.Photo.Source, "image_bytes", "prompt", "trace"} {
+		if strings.Contains(body, bad) {
+			t.Fatal("private field leaked", bad)
+		}
+	}
+	// Empty offset page distinguished from unavailable.
+	if next := inventoryRead(t, app, owner, "memory", "&offset=5000"); next.TotalCandidates != 4 || len(next.Items) != 0 || next.NextOffset != nil {
+		t.Fatal(next)
+	}
+}
+func TestMediaInventoryGeneratedAndManifestNoMutation(t *testing.T) {
+	idx, e := loadHouses()
+	if e != nil {
+		t.Fatal(e)
+	}
+	h, ok := idx.Find("Невский 28")
+	if !ok {
+		t.Fatal("known house")
+	}
+	dir := t.TempDir()
+	manifestDir := t.TempDir()
+	fixture := fixturePublicJPEG(t)
+	spbID := h.ID()
+	name := spbID + ".v2.jpg"
+	writeFixture(t, dir, name, string(fixture))
+	writeFixture(t, dir, spbID+".v2.json", `{"prompt":"private-secret-prompt","facts":{"photos":2,"sources":["https://commons.wikimedia.org/wiki/File:Fixture.jpg","https://private.local/secret","https://example.org/record?token=secret"]}}`)
+	writeFixture(t, dir, spbID+".beta.v1.jpg", string(fixture))
+	writeFixture(t, dir, spbID+".beta.v1.json", `{"night_reserved":true,"prompt":"private-night"}`)
+	writeFixture(t, dir, spbID+".geometry.v1.jpg", string(fixture))
+	writeFixture(t, dir, spbID+".v0.jpg", string(fixture))
+	writeFixture(t, dir, "aaaaaaaaaaaaaaaa.v2.jpg", string(fixture))
+	mapPack := metroPacks(t)
+	m, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(mapPack); e != nil {
+		t.Fatal(e)
+	}
+	mapHouse := houses.House{CityID: "msk", FeatureID: "msk-osm-way-1"}
+	mapID := mapHouse.ID()
+	writeFixture(t, dir, mapID+".approx.v1.jpg", string(fixture))
+	writeFixture(t, dir, mapID+".approx.v1.json", `{"approximate_city":"msk","approximate_feature":"msk-osm-way-1","facts":{"photos":0},"prompt":"hidden"}`)
+	// Exact approved synthetic generated record; test only, never real publication.
+	rec := fixtureMediaRecord(t, fixture, "classic")
+	rec.ID = spbID
+	rec.HouseID = spbID
+	rec.City = "spb"
+	rec.FeatureID = ""
+	writeFixture(t, manifestDir, rec.localName(), string(fixture))
+	unresolved := fixtureMediaRecord(t, fixture, "beta")
+	writePublicManifest(t, manifestDir, []publicMediaRecord{rec, unresolved})
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", manifestDir)
+	app, owner, _ := inventoryApp(t, mediaInventory{legacy: idx, maps: m, drawingDir: dir})
+	r := inventoryRead(t, app, owner, "generated", "&limit=20")
+	if r.TotalCandidates != 4 || len(r.Items) != 2 || r.SkippedReasons["excluded_experiment"] != 1 || r.SkippedReasons["generated_provenance_unavailable"] != 1 || r.ManifestState != "metadata_valid" || r.ManifestActive {
+		t.Fatal(r)
+	}
+	for _, item := range r.Items {
+		if item.Bytes.State != "present" || item.Bytes.SHA256 == "" || len(item.Bindings) != 1 {
+			t.Fatal(item)
+		}
+		b := item.Bindings[0]
+		if item.MediaID == spbID {
+			if b.ManifestMatch != "metadata_and_bytes_match" || item.PhotoInputs == nil || *item.PhotoInputs != 2 || len(item.PublicSourcePages) != 1 || item.PublicSourcePages[0] != "https://commons.wikimedia.org/wiki/File:Fixture.jpg" {
+				t.Fatal(item)
+			}
+		} else if item.MediaID != mapID || b.FeatureID != mapHouse.FeatureID || b.RightsState != "unreviewed_generated" {
+			t.Fatal(item)
+		}
+	}
+	body := mustPublicJSON(t, r)
+	for _, bad := range []string{"private-secret", "private-night", "private.local", "token=secret", "hidden", dir, manifestDir} {
+		if strings.Contains(body, bad) {
+			t.Fatal("private leaked", bad)
+		}
+	}
+	page := inventoryRead(t, app, owner, "manifest", "&limit=1")
+	if page.TotalCandidates != 2 || page.NextOffset == nil || *page.NextOffset != 1 || len(page.Items) != 1 {
+		t.Fatal(page)
+	}
+	full := inventoryRead(t, app, owner, "manifest", "&limit=20")
+	if len(full.Items) != 2 {
+		t.Fatal(full)
+	}
+	found := map[string]string{}
+	for _, x := range full.Items {
+		found[x.MediaID] = x.Bindings[0].ManifestMatch
+	}
+	if found[spbID] != "metadata_and_bytes_match" || found[unresolved.ID] != "current_binding_unresolved" {
+		t.Fatal(found)
+	}
+	// Same existing file changed locally in synthetic fixture, audit reports mismatch.
+	writeFixture(t, manifestDir, rec.localName(), string(append(append([]byte{}, fixture...), byte(1))))
+	full = inventoryRead(t, app, owner, "manifest", "&limit=20")
+	for _, x := range full.Items {
+		if x.MediaID == spbID && x.Bytes.State != "approved_hash_mismatch" {
+			t.Fatal(x)
+		}
+	}
+	// No unrelated files added or altered by inventory; compare known bytes.
+	actual, e := os.ReadFile(filepath.Join(dir, name))
+	if e != nil || string(actual) != string(fixture) {
+		t.Fatal("file mutated", e)
+	}
+}
+func TestMediaInventoryManifestMetadataValidation(t *testing.T) {
+	if m := readInventoryManifest(""); m.state != "not_configured" {
+		t.Fatal(m.state)
+	}
+	if m := readInventoryManifest(t.TempDir() + "/missing"); m.state != "unavailable" {
+		t.Fatal(m.state)
+	}
+	d := t.TempDir()
+	m := readInventoryManifest(d)
+	if m.state != "missing_manifest" {
+		t.Fatal(m.state)
+	}
+	m.root.Close()
+	raw := fixturePublicJPEG(t)
+	p := fixtureMediaRecord(t, raw, "photo")
+	for _, v := range []string{`{"version":2,"records":[]}`, `{"version":1,"records":[],"extra":true}`, `{"version":1}`, `{"version":1,"records":[]} {}`} {
+		writeFixture(t, d, "manifest.json", v)
+		m = readInventoryManifest(d)
+		if m.state != "invalid_manifest" {
+			t.Fatal(v, m.state)
+		}
+		m.root.Close()
+	}
+	invalid := p
+	invalid.RightsStatus = "unknown"
+	writePublicManifest(t, d, []publicMediaRecord{invalid})
+	m = readInventoryManifest(d)
+	if m.state != "invalid_manifest" {
+		t.Fatal(m.state)
+	}
+	m.root.Close()
+	writePublicManifest(t, d, []publicMediaRecord{p, p})
+	m = readInventoryManifest(d)
+	if m.state != "invalid_manifest" {
+		t.Fatal(m.state)
+	}
+	m.root.Close()
+	// Valid identity metadata without bytes is not an approval to publish.
+	writePublicManifest(t, d, []publicMediaRecord{p})
+	m = readInventoryManifest(d)
+	defer m.root.Close()
+	if m.state != "metadata_valid" || m.matchesLoaded(nil) {
+		t.Fatal(m.state)
+	}
+	h := houses.House{CityID: p.City, FeatureID: p.FeatureID, Photo: &houses.Photo{URL: houses.PhotoPath + p.ID, Page: p.SourcePage, Author: p.Author, License: p.License, LicenseURL: p.LicenseURL}}
+	b := mediaaudit.Bytes{State: "missing"}
+	if x := m.match("photo", p.ID, h, b); x != "bytes_unavailable" {
+		t.Fatal(x)
+	}
+	b = mediaaudit.Memory(raw, "image/jpeg")
+	if x := m.match("photo", p.ID, h, b); x != "metadata_and_bytes_match" {
+		t.Fatal(x)
+	}
+	h.Photo.Author = "wrong"
+	if x := m.match("photo", p.ID, h, b); x != "binding_or_credit_mismatch" {
+		t.Fatal(x)
+	}
+	h.Photo.Author = p.Author
+	b.SHA256 = strings.Repeat("0", 64)
+	if x := m.match("photo", p.ID, h, b); x != "hash_size_type_mismatch" {
+		t.Fatal(x)
+	}
+	writeFixture(t, d, p.localName(), string(raw))
+	active, e := loadPublicMedia(d)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer active.root.Close()
+	if !m.matchesLoaded(active) {
+		t.Fatal("loaded manifest mismatch")
+	}
+	writePublicManifest(t, d, []publicMediaRecord{})
+	changed := readInventoryManifest(d)
+	defer changed.root.Close()
+	if changed.matchesLoaded(active) {
+		t.Fatal("config not equal to loaded")
+	}
+}
+func TestMediaInventoryCuratedActualMetadataNoFetch(t *testing.T) {
+	dir := os.Getenv("METRO_REAL_PACK_DIR")
+	if dir == "" {
+		t.Skip("actual pinned metadata optional")
+	}
+	m, e := citymap.Load(dir, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableCuratedLandmarkPhotos(dir); e != nil {
+		t.Fatal(e)
+	}
+	cache := t.TempDir()
+	ids := m.InventoryCuratedIDs()
+	if len(ids) != 15 {
+		t.Fatal(ids)
+	}
+	// Synthetic wrong bytes at a known hash path must not be treated as reviewed;
+	// no actual image is fetched, present or disclosed.
+	for _, ref := range m.InventoryPhotoBindings(ids[0]) {
+		if ref.Provenance == "curated_reviewed_reference" {
+			writeFixture(t, cache, ref.House.Photo.SourceSHA256+".jpg", string(fixturePublicJPEG(t)))
+			break
+		}
+	}
+	proxy := newPhotoProxy(func(string) (*houses.Photo, bool) { t.Fatal("unexpected upstream lookup"); return nil, false })
+	proxy.curatedDir = cache
+	app, owner, _ := inventoryApp(t, mediaInventory{maps: m, photos: proxy})
+	r := inventoryRead(t, app, owner, "curated", "&limit=20")
+	if r.TotalCandidates != 15 || len(r.Items) != 15 {
+		t.Fatal(r)
+	}
+	missing, mismatch := 0, 0
+	for _, x := range r.Items {
+		switch x.Bytes.State {
+		case "missing":
+			missing++
+		case "reviewed_hash_mismatch":
+			mismatch++
+		}
+		if len(x.Bindings) != 1 || x.Bindings[0].ExpectedSHA256 == "" || x.Bindings[0].RightsState != "metadata_only_unapproved" {
+			t.Fatal(x)
+		}
+	}
+	if missing != 14 || mismatch != 1 {
+		t.Fatal(missing, mismatch)
+	}
+}

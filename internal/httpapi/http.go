@@ -108,6 +108,12 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 	mux.HandleFunc("POST /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
 	photos := newPhotoProxy(photoLookup)
+	inventory := mediaInventory{legacy: index, maps: lookup.maps, photos: photos, publicMedia: media}
+	if local, ok := illustrator.(interface{ MediaInventoryDirectory() string }); ok {
+		inventory.drawingDir = local.MediaInventoryDirectory()
+	}
+	addMediaInventory(mux, visitors, inventory)
+
 	mux.Handle("GET "+houses.PhotoPath+"{id}", photos)
 	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(lookup, illustrator))
 	drawingLock := &sync.Mutex{}
