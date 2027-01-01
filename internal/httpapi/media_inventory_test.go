@@ -610,3 +610,67 @@ func TestMediaInventoryManifestRejectLimitsAndConflictingRoute(t *testing.T) {
 		t.Fatal(m.state)
 	}
 }
+
+func TestMediaInventoryLegacySharedBindingCapAndOrder(t *testing.T) {
+	key := "1234567890abcdef"
+	rows := []houses.House{}
+	for i := 0; i < inventoryBindingLimit; i++ {
+		rows = append(rows, houses.House{Address: strconv.Itoa(i), Photo: &houses.Photo{ID: key}})
+	}
+	m := inventoryManifest{state: "not_configured"}
+	b := mediaaudit.Bytes{State: "missing"}
+	got, ok := inventoryLegacyPhotoBindings(rows, key, b, m)
+	if !ok || len(got) != inventoryBindingLimit {
+		t.Fatal(len(got), ok)
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i-1].HouseID >= got[i].HouseID {
+			t.Fatal("unstable identity ordering")
+		}
+	}
+	rows = append(rows, houses.House{Address: "other"})
+	if got, ok := inventoryLegacyPhotoBindings(rows, key, b, m); got != nil || ok {
+		t.Fatal("over-shared candidate accepted")
+	}
+	rows = []houses.House{{Address: "wrong", Photo: &houses.Photo{ID: "bad"}}, {Address: "none"}}
+	if got, ok := inventoryLegacyPhotoBindings(rows, key, b, m); len(got) != 0 || !ok {
+		t.Fatal("wrong cache association")
+	}
+}
+func TestMediaInventoryGeneratedDirectoryScanCap(t *testing.T) {
+	d := t.TempDir()
+	for i := 0; i <= mediaaudit.MaxScan; i++ {
+		if e := os.WriteFile(filepath.Join(d, strconv.Itoa(i)), nil, 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	r := inventoryResponse{Limit: 20}
+	(mediaInventory{drawingDir: d}).generated(&r, inventoryManifest{state: "not_configured"})
+	if r.ScanState != "scan_limit" || r.TotalCandidates != 0 || len(r.Items) != 0 {
+		t.Fatal(r)
+	}
+}
+func TestMediaInventoryManifestExactHouseWrongCredit(t *testing.T) {
+	idx, e := loadHouses()
+	if e != nil {
+		t.Fatal(e)
+	}
+	h, ok := idx.Find("Невский 28")
+	if !ok || h.Photo == nil {
+		t.Fatal("fixture")
+	}
+	d := t.TempDir()
+	p := fixtureMediaRecord(t, fixturePublicJPEG(t), "photo")
+	p.ID = h.Photo.ID
+	p.HouseID = h.ID()
+	p.City = "spb"
+	p.FeatureID = ""
+	p.Author = "Different fixture attribution"
+	writePublicManifest(t, d, []publicMediaRecord{p})
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", d)
+	app, owner, _ := inventoryApp(t, mediaInventory{legacy: idx})
+	v := inventoryRead(t, app, owner, "manifest", "")
+	if len(v.Items) != 1 || v.Items[0].Bindings[0].ManifestMatch != "binding_or_credit_mismatch" || v.Items[0].Bindings[0].RightsState != "approval_not_confirmed" {
+		t.Fatal(v)
+	}
+}

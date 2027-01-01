@@ -279,17 +279,12 @@ func (inv mediaInventory) memory(out *inventoryResponse, manifest inventoryManif
 		bytes := mediaaudit.Memory(row.file.body, row.file.contentType)
 		item := inventoryItem{MediaID: id, Variant: "photo", Storage: "memory", Bytes: bytes, Bindings: []inventoryBinding{}}
 		if legacyShareID.MatchString(id) {
-			list := legacy[id]
-			if len(list) > inventoryBindingLimit {
+			bindings, ok := inventoryLegacyPhotoBindings(legacy[id], row.key, bytes, manifest)
+			if !ok {
 				inventorySkip(out, "binding_limit")
 				continue
 			}
-			sort.Slice(list, func(i, j int) bool { return list[i].ID() < list[j].ID() })
-			for _, h := range list {
-				if h.Photo != nil && photoCacheKey(h.Photo) == row.key {
-					item.Bindings = append(item.Bindings, inventoryBindingOf(h, "legacy_catalog_automatic", "exact_catalog_id", item.Variant, id, bytes, manifest))
-				}
-			}
+			item.Bindings = bindings
 		} else if inv.maps != nil {
 			for _, ref := range inv.maps.InventoryPhotoBindings(id) {
 				if ref.House.Photo != nil && photoCacheKey(ref.House.Photo) == row.key {
@@ -308,6 +303,22 @@ func (inv mediaInventory) memory(out *inventoryResponse, manifest inventoryManif
 		}
 		out.Items = append(out.Items, item)
 	}
+}
+
+// Reject an over-shared image instead of returning a misleading truncated
+// association. The caller provides only selected canonical compiled rows.
+func inventoryLegacyPhotoBindings(rows []houses.House, key string, b mediaaudit.Bytes, manifest inventoryManifest) ([]inventoryBinding, bool) {
+	if len(rows) > inventoryBindingLimit {
+		return nil, false
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].ID() < rows[j].ID() })
+	out := []inventoryBinding{}
+	for _, h := range rows {
+		if h.Photo != nil && photoCacheKey(h.Photo) == key {
+			out = append(out, inventoryBindingOf(h, "legacy_catalog_automatic", "exact_catalog_id", "photo", key, b, manifest))
+		}
+	}
+	return out, true
 }
 
 func (inv mediaInventory) curated(out *inventoryResponse, manifest inventoryManifest) {
