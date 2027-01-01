@@ -91,15 +91,17 @@ type PhotoReviewCandidate struct {
 	ReviewedAt        *time.Time  `json:"reviewed_at,omitempty"`
 }
 type PhotoReviewPage struct {
-	Version           int                    `json:"version"`
-	Enabled           bool                   `json:"enabled"`
-	Total             int                    `json:"total"`
-	Pending           int                    `json:"pending"`
-	Accepted          int                    `json:"accepted"`
-	Rejected          int                    `json:"rejected"`
-	Unknown           int                    `json:"unknown"`
-	Offset            int                    `json:"offset"`
-	NextOffset        *int                   `json:"next_offset"`
+	Version    int  `json:"version"`
+	Enabled    bool `json:"enabled"`
+	Total      int  `json:"total"`
+	Pending    int  `json:"pending"`
+	Accepted   int  `json:"accepted"`
+	Rejected   int  `json:"rejected"`
+	Unknown    int  `json:"unknown"`
+	Offset     int  `json:"offset"`
+	NextOffset *int `json:"next_offset"`
+	// FirstPending is where to continue the review, nil if all are decided.
+	FirstPending      *int                   `json:"first_pending"`
 	FrameCount        int                    `json:"frame_count"`
 	PointerCount      int                    `json:"pointer_count"`
 	CategoryOnlyCount int                    `json:"category_only_count"`
@@ -360,6 +362,12 @@ func (q *mskPhotoReview) page(offset, limit int) PhotoReviewPage {
 	}
 	if end < p.Total {
 		p.NextOffset = &end
+	}
+	for i := range q.rows {
+		if _, decided := q.current[q.rows[i].CandidateID]; !decided {
+			p.FirstPending = &i
+			break
+		}
 	}
 	return p
 }

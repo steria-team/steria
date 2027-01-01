@@ -2189,6 +2189,7 @@ components:
         unknown: {type: integer}
         offset: {type: integer}
         next_offset: {type: integer, nullable: true}
+        first_pending: {type: integer, nullable: true, description: 'Место первого кандидата без решения, с него продолжается проверка'}
         frame_count: {type: integer}
         pointer_count: {type: integer}
         category_only_count: {type: integer}

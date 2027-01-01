@@ -187,6 +187,10 @@ func TestMskPhotoReviewAcceptedPhotoOnCard(t *testing.T) {
 	if got = photo(m, found[1].BuildingID); got == nil || got.Source != original || got.Author != "" {
 		t.Fatalf("%+v", got)
 	}
+	first := m.mskPhotoReview.rows[0].CandidateID
+	if _, p, e = m.MskPhotoReviewDecide(ctx, first, PhotoReviewInput{Decision: "skip", Confirm: true}, nil); e != nil || p.FirstPending == nil || *p.FirstPending != 1 {
+		t.Fatal(p.FirstPending, e)
+	}
 	m.Close()
 	// After a restart the photo is there without opening the review.
 	m = open()
