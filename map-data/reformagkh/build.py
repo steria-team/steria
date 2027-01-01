@@ -79,7 +79,8 @@ def floors(row):
     high, low = whole(row["floor_count_max"]), whole(row["floor_count_min"])
     if not 0 < high <= 100:
         return ""
-    return f"{low}–{high}" if 0 < low < high else str(high)
+    # A lower bound of 1 is a filler: ordinary nine-storey blocks have it.
+    return f"{low}–{high}" if 1 < low < high else str(high)
 
 
 def series(row):

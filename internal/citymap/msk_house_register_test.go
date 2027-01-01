@@ -24,6 +24,9 @@ func checkHouseRegister(t *testing.T, m *Map, index *houses.Index) {
 		if !ok {
 			t.Fatalf("%s is not on the map", id)
 		}
+		if strings.HasPrefix(r.Floors, "1–") {
+			t.Fatalf("%s: a filler in the number of floors", id)
+		}
 		facts := m.registerFacts("msk", f)
 		for field, fact := range facts {
 			kept := houses.MergeBuildingClaims(nil, map[string]Fact{field: fact})[field]
