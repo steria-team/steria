@@ -1,0 +1,131 @@
+name: draft-backend-paired-bc
+on:
+  pull_request:
+    paths:
+      - 'tool/backend-paired-bc/**'
+      - '.github/workflows/draft-backend-paired-bc.yml'
+permissions:
+  contents: read
+jobs:
+  paired:
+    if: github.event.pull_request.head.ref == 'draft/backend-paired-bc-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 12
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: ./.github/actions/map-data
+      - uses: actions/checkout@v7
+        with:
+          ref: 95f181b0c46267a75a6fcb4bc8c13a0242d88dbe
+          path: paired-b-src
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: actions/checkout@v7
+        with:
+          ref: 54cea72f2583f3c5fa2456af07244b5fa98d4b6e
+          path: paired-c-src
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - name: Verify exact B/C and frozen data, protected Moscow tree; build unchanged main
+        shell: bash
+        run: |
+          set -euo pipefail
+          A=6cebcc651f577ed91077a2bb90fca42d99d6eeb7
+          B=95f181b0c46267a75a6fcb4bc8c13a0242d88dbe
+          C=54cea72f2583f3c5fa2456af07244b5fa98d4b6e
+          git cat-file -e "$A^{commit}"
+          git diff --exit-code "$A" -- main.go internal go.mod go.sum map-data Dockerfile AGENTS.md openapi.yml
+          test "$(git -C paired-b-src rev-parse HEAD)" = "$B"
+          test "$(git -C paired-c-src rev-parse HEAD)" = "$C"
+          WORK="$RUNNER_TEMP/steria-paired-bc"
+          mkdir -p "$WORK/evidence"
+          git ls-tree -r "$A" map-data internal/houses/dataset > "$WORK/evidence/A-data-tree.txt"
+          git -C paired-b-src ls-tree -r "$B" map-data internal/houses/dataset > "$WORK/evidence/B-data-tree.txt"
+          git -C paired-c-src ls-tree -r "$C" map-data internal/houses/dataset > "$WORK/evidence/C-data-tree.txt"
+          cmp "$WORK/evidence/A-data-tree.txt" "$WORK/evidence/B-data-tree.txt"
+          cmp "$WORK/evidence/B-data-tree.txt" "$WORK/evidence/C-data-tree.txt"
+          protected=(internal/pictures/unified_retrieval.go internal/pictures/unified_moscowmap.go internal/pictures/unified_prawdom.go internal/pictures/retrieval_russian_address.go internal/pictures/retrieval_russian_house.go internal/citymap/unified_research.go internal/pictures/year_search_regression_test.go internal/pictures/unified_prawdom_test.go internal/pictures/unified_moscowmap_test.go internal/pictures/unified_moscowmap_description_test.go internal/citymap/unified_again_test.go)
+          git ls-tree -r "$A" -- "${protected[@]}" > "$WORK/evidence/A-protected-tree.txt"
+          git -C paired-b-src ls-tree -r "$B" -- "${protected[@]}" > "$WORK/evidence/B-protected-tree.txt"
+          git -C paired-c-src ls-tree -r "$C" -- "${protected[@]}" > "$WORK/evidence/C-protected-tree.txt"
+          cmp "$WORK/evidence/A-protected-tree.txt" "$WORK/evidence/B-protected-tree.txt"
+          cmp "$WORK/evidence/B-protected-tree.txt" "$WORK/evidence/C-protected-tree.txt"
+          cp -a map-data "$WORK/map-data"
+          (
+            cd "$WORK/map-data"
+            cat spb.geojson.gz.part* > spb.geojson.gz
+            sha256sum -c SHA256SUMS
+            for city in msk bangkok nyc; do
+              cat "$city.pack.tar.gz".part* > "$city.pack.tar.gz"
+              sha256sum -c "$city.pack.tar.gz.sha256"
+              tar -xzf "$city.pack.tar.gz"
+            done
+            cd mytishchi
+            cat msk.pack.tar.gz.part* > msk.pack.tar.gz
+            sha256sum -c msk.pack.tar.gz.sha256
+            tar -xzf msk.pack.tar.gz
+          ) > "$WORK/evidence/data-validation.txt" 2>&1
+          (
+            cd "$WORK/map-data"
+            sha256sum spb.geojson.gz samui.geojson.gz samui-osm-enrichment.json msk.pack.tar.gz bangkok.pack.tar.gz nyc.pack.tar.gz mytishchi/msk.pack.tar.gz
+            find . -name manifest.json -type f -print0 | sort -z | xargs -0 sha256sum
+          ) > "$WORK/evidence/data-pack-sha256.txt"
+          sha256sum internal/houses/dataset/spb_houses.csv.gz >> "$WORK/evidence/data-pack-sha256.txt"
+          {
+            echo "A_fixture_source_sha=$A"
+            echo "B_source_sha=$B"
+            echo "C_source_sha=$C"
+            echo "harness_sha=$(git rev-parse HEAD)"
+            go version; uname -a; lscpu; free -m
+            cat /proc/self/cgroup
+            cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
+          } > "$WORK/evidence/runner.txt"
+          flags="-s -w -X github.com/steria-team/steria/internal/httpapi.builtAt=2027-01-01T00:00:00Z"
+          ( cd paired-b-src; CGO_ENABLED=0 go build -trimpath -ldflags="$flags" -o "$WORK/steria-b" . )
+          ( cd paired-c-src; CGO_ENABLED=0 go build -trimpath -ldflags="$flags" -o "$WORK/steria-c" . )
+          sha256sum "$WORK/steria-b" "$WORK/steria-c" > "$WORK/evidence/binary-sha256.txt"
+      - name: Paired actual HTTP B/C admins and guests, C/B day repeats in isolated network
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/steria-paired-bc"
+          CPUS=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          echo "fixed_cpu_affinity=$CPUS" >> "$WORK/evidence/runner.txt"
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set dev lo up
+            ip -brief link > "$3/evidence/network-namespace.txt"
+            ip route >> "$3/evidence/network-namespace.txt"
+            exec runuser -u "$1" -- taskset -c "$2" bash "$4/tool/backend-paired-bc/isolated_run.sh" "$3" "$4"
+          ' _ "$USER" "$CPUS" "$WORK" "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-paired-bc-evidence
+          path: |
+            ${{ runner.temp }}/steria-paired-bc/evidence/**/*.json
+            ${{ runner.temp }}/steria-paired-bc/evidence/**/*.csv
+            ${{ runner.temp }}/steria-paired-bc/evidence/**/*.txt
+            ${{ runner.temp }}/steria-paired-bc/evidence/**/server-startup.log
+          if-no-files-found: error
