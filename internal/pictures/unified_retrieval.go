@@ -376,6 +376,26 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 	queries = targetUnifiedQueries(req, queries, r.sourceHosts)
 	seenQ, seenPage := map[string]bool{}, map[string]bool{}
 	var mapResults []webSearchResult // MoscowMap results of all queries so far
+	// A later query can reveal that an apparently exact MoscowMap page is
+	// actually outside Mytishchi. Hold these candidates and their trace
+	// entries until all queries which this job actually issues are examined.
+	// Other cities and sources retain the existing immediate path.
+	localMap := req.City == citymap.MytishchiLocality
+	type pendingMapResult struct {
+		doc       webSearchResult
+		entry     *citymap.TraceRetrieval
+		index     int
+		hostIndex int
+	}
+	var pendingMap []pendingMapResult
+	var pendingTrace []*citymap.TraceRetrieval
+	flushTrace := func() {
+		for _, entry := range pendingTrace {
+			req.Trace.Retrieval(*entry)
+		}
+		pendingTrace = nil
+	}
+	defer flushTrace() // also preserve the rejected/not-completed trace on errors
 	sources := []generalEvidence{}
 	reads := 0
 	var readFailed, pagesDone bool
@@ -413,9 +433,14 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 		docs, e := search(sc, q.Text)
 		done()
 		entry := citymap.TraceRetrieval{Language: q.Language, Query: q.Text, DurationMS: time.Since(started).Milliseconds(), Status: "completed"}
+		if localMap {
+			pendingTrace = append(pendingTrace, &entry)
+		}
 		if e != nil {
 			searchFailure(e, &entry)
-			req.Trace.Retrieval(entry)
+			if !localMap {
+				req.Trace.Retrieval(entry)
+			}
 			return out, e
 		}
 		for _, d := range docs[:min(5, len(docs))] {
@@ -431,6 +456,20 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			// The owner allowed the year printed in a moscowmap result title.
 			// The page itself is never opened: it is behind a robot check.
 			if moscowMapHost(d.URL) {
+				if localMap {
+					seen.Reason, seen.Searched = "search_incomplete", moscowMapSearched(d)
+					// The diagnostics slice may grow before the deferred
+					// decision. Store an index, not a potentially stale pointer.
+					hostIndex := -1
+					for i := range diagnostics.Hosts {
+						if &diagnostics.Hosts[i] == hostDiagnostic {
+							hostIndex = i
+							break
+						}
+					}
+					pendingMap = append(pendingMap, pendingMapResult{d, &entry, len(entry.Results) - 1, hostIndex})
+					continue
+				}
 				claims, reason := moscowMapTitleClaims(req, d, mapResults)
 				seen.Reason, seen.Searched = reason, moscowMapSearched(d)
 				// Without a year the same page is read again in a later answer:
@@ -597,12 +636,59 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				sources = append(sources, generalEvidence{URL: d.URL, Kind: "direct_page", Passages: windows})
 			}
 		}
-		req.Trace.Retrieval(entry)
+		if !localMap {
+			req.Trace.Retrieval(entry)
+		}
 		pagesDone = reads >= 5 || len(sources) >= 3
 		if len(out.Claims) == len(req.UnifiedFields) || automatic && len(out.Claims["years"]) > 0 {
 			break
 		}
+		// Preserve the previous early-stop and maximum dispatch count; do not
+		// issue another paid search solely to confirm a result. If the current
+		// batch would complete the job, finalize against this whole batch.
+		if localMap && len(out.Claims["years"]) == 0 && (automatic || len(out.Claims)+1 == len(req.UnifiedFields)) {
+			complete := false
+			for _, p := range pendingMap {
+				if claims, _ := moscowMapTitleClaims(req, p.doc, mapResults); len(claims["years"]) > 0 {
+					complete = true
+					break
+				}
+			}
+			if complete {
+				break
+			}
+		}
 	}
+	// Re-evaluate every pending candidate against all actually observed
+	// results, including HTTP/HTTPS versions of the same validated page.
+	for _, p := range pendingMap {
+		seen := &p.entry.Results[p.index]
+		var host *citymap.UnifiedHostDiagnostic
+		if p.hostIndex >= 0 {
+			host = &diagnostics.Hosts[p.hostIndex]
+		}
+		claims, reason := moscowMapTitleClaims(req, p.doc, mapResults)
+		seen.Reason = reason
+		if len(claims) == 0 {
+			host.Record("no_exact_evidence")
+			continue
+		}
+		page, _ := mytishchiMapURL(p.doc.URL)
+		if seenPage[page] {
+			host.Record("duplicate")
+			seen.Reason = "duplicate_source"
+			continue
+		}
+		seenPage[page] = true
+		seen.Decision = "selected"
+		host.Record("accepted_evidence")
+		traceUnifiedClaims(req, seen, claims, moscowMapParts(p.doc))
+		for field, facts := range claims {
+			out.Claims[field] = append(out.Claims[field], facts...)
+			diagnostics.StructuredClaims += len(facts)
+		}
+	}
+	flushTrace()
 	if automatic || len(sources) == 0 || len(out.Claims) == len(req.UnifiedFields) {
 		stage("checking_sources")
 		if readFailed && len(out.Claims) == 0 {

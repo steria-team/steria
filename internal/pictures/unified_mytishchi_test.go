@@ -2,6 +2,7 @@ package pictures
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -95,17 +96,35 @@ func TestMytishchiYearFromMoscowMap(t *testing.T) {
 	const noTown = "Олимпийский проспект д. 15 корпус 16 на карте Москвы и Московской области: 18 организаций, год постройки 1968"
 	const address = "Олимпийский проспект, 15 к16"
 	for _, c := range []struct{ name, url, title, about, address, want string }{
-		{"postcode", page, dated, "", address, "1968"},
-		{"http link", "http://www.moscowmap.ru/adress_all.asp?dom=98655", dated, "", address, "1968"},
+		{"postcode alone", page, dated, "", address, ""},
+		{"postcode 141015", page, strings.Replace(dated, "141006", "141015", 1), "", address, ""},
+		{"postcode 141000", page, strings.Replace(dated, "141006", "141000", 1), "", address, ""},
+		{"postcode with explicit city", page, dated, "Олимпийский проспект, дом 15 корпус 16 в г. Мытищи.", address, "1968"},
+		{"http link", "http://www.moscowmap.ru/adress_all.asp?dom=98655", strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "", address, "1968"},
+		{"explicit город", page, strings.Replace(dated, " на карте", " (город Мытищи) на карте", 1), "", address, "1968"},
 		{"town in description", page, noTown, "Олимпийский проспект, дом 15 корпус 16 в г. Мытищи.", address, "1968"},
+		{"year abbreviation is not a locality", page, strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "Олимпийский проспект, дом 15 корпус 16 — здание 1968 г. постройки.", address, "1968"},
 		{"label and description", page, "Олимпийский проспект д. 15 корпус 16 (г. Мытищи) на карте Москвы и Московской области", "Олимпийский проспект, дом 15 корпус 16 — панельное жилое здание 1968 года постройки.", address, "1968"},
 		{"no town", page, noTown, "", address, ""},
 		{"postcode of another town", page, strings.Replace(dated, "141006", "141070", 1), "", address, ""},
+		{"malformed title", page, "Олимпийский проспект д. 15 корпус 16 (г. Мытищи) на карте Москвы и Московской области без разделителя", "", address, ""},
+		{"city name with suffix", page, dated, "Олимпийский проспект, дом 15 корпус 16 в г. Мытищи-2.", address, ""},
+		{"bad physical address", page, "Не адрес (г. Мытищи) на карте Москвы и Московской области: год постройки 1968", "", address, ""},
+		{"Moscow prefix not city", page, "Москва, " + strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "", address, ""},
+		{"Moscow prefix in description", page, dated, "Москва, Олимпийский проспект, дом 15 корпус 16 в г. Мытищи.", address, ""},
+		{"other address city mention", page, dated, "Олимпийский проспект, дом 15 корпус 1 в г. Мытищи.", address, ""},
+		{"unbound city mention", page, dated, "Смотрите другие дома в г. Мытищи.", address, ""},
+		{"city district", page, dated, "Городской округ Мытищи.", address, ""},
+		{"village tag", page, strings.Replace(dated, "141006", "141015", 1), "Олимпийский проспект, дом 15 корпус 16 в д. Сорокино.", address, ""},
+		{"village with city marker", page, strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "Деревня Сорокино, Олимпийский проспект, д. 15 корпус 16.", address, ""},
+		{"abbreviated settlement with city marker", page, strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "пос. Туристический Пансионат, индекс 141000.", address, ""},
+		{"settlement with city marker", page, strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "п. Туристический Пансионат «Клязьминское водохранилище», индекс 141000.", address, ""},
+		{"competing city with city marker", page, strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "город Королёв, Олимпийский проспект, дом 15 корпус 16.", address, ""},
 		{"another town", page, "Олимпийский проспект д. 15 корпус 16 (г. Королёв) на карте Москвы и Московской области: год постройки 1968", "", address, ""},
 		{"Moscow", page, "Олимпийский проспект д. 15 корпус 16 на карте Москвы: индекс 141006, год постройки 1968", "", address, ""},
 		{"other house", page, dated, "", "Олимпийский проспект, 15 к1", ""},
-		{"other page", "https://www.moscowmap.ru/realty?dom=98655", dated, "", address, ""},
-		{"extra query", page + "&a=1", dated, "", address, ""},
+		{"other page", "https://www.moscowmap.ru/realty?dom=98655", strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "", address, ""},
+		{"extra query", page + "&a=1", strings.Replace(dated, " на карте", " (г. Мытищи) на карте", 1), "", address, ""},
 	} {
 		d := webSearchResult{URL: c.url, Title: c.title, About: [2]string{c.about}}
 		got, reason := moscowMapTitleClaims(localRequest(mytishchiRequest(c.address, "years")), d, []webSearchResult{d})
@@ -158,6 +177,97 @@ func TestMytishchiWikipediaRecord(t *testing.T) {
 	for _, place := range []string{"Москва, улица Мира, дом 10", "улица Мира, дом 10", "Королёв, улица Мира, дом 10"} {
 		if got := unifiedMoscowRecordClaims(req, u, record(place)); len(got) > 0 {
 			t.Error(place, got)
+		}
+	}
+}
+
+// Same canonical page, conflicting city supplied by a later query; neither
+// delivery ZIP nor a previously selected candidate may bypass the final guard.
+func TestMytishchiMapSearchRejectsLaterLocalityConflict(t *testing.T) {
+	const page = "https://www.moscowmap.ru/adress_all.asp?dom=98655"
+	const address = "Олимпийский проспект, 15 к16"
+	const dated = "Олимпийский проспект д. 15 корпус 16 (г. Мытищи) на карте Москвы и Московской области: индекс 141006, год постройки 1968"
+	first := webSearchResult{URL: page, Title: dated}
+	for _, c := range []struct {
+		name          string
+		next          webSearchResult
+		fields        []string
+		want, queries int
+	}{
+		{"same page conflicting title address", webSearchResult{URL: page, Title: strings.Replace(dated, "корпус 16", "корпус 1", 1)}, []string{"years", "style"}, 0, 3},
+		{"same page title explicitly Moscow", webSearchResult{URL: page, Title: "Москва, " + strings.Replace(dated, " (г. Мытищи)", "", 1)}, []string{"years", "style"}, 0, 3},
+		{"same page conflict", webSearchResult{URL: page, Title: dated, About: [2]string{"Деревня Сорокино, Олимпийский проспект, д. 15 корпус 16."}}, []string{"years", "style"}, 0, 3},
+		{"canonical http same page conflict", webSearchResult{URL: strings.Replace(page, "https:", "http:", 1), Title: dated, Passages: [3]string{"п. Туристический Пансионат, индекс 141000"}}, []string{"years", "style"}, 0, 3},
+		{"different page conflict not attached", webSearchResult{URL: strings.Replace(page, "98655", "98656", 1), Title: strings.Replace(dated, "(г. Мытищи)", "(д. Сорокино)", 1)}, []string{"years", "style"}, 1, 3},
+		{"same page agrees", webSearchResult{URL: page, Title: dated}, []string{"years", "style"}, 1, 3},
+		{"single year early stop", webSearchResult{URL: page, Title: dated}, []string{"years"}, 1, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			search := &scriptedSearch{answers: map[string][]webSearchResult{"": {first, {URL: "https://example.com/other", Title: "Другой сайт"}}, moscowMapSite: {c.next}}}
+			r := &managedRetrieval{search: search, sourceHosts: map[string]bool{}, wait: func(context.Context) error { return nil },
+				read: func(context.Context, string) (string, error) { t.Fatal("MoscowMap must never be read"); return "", nil }}
+			got, e := r.unifiedBuilding(context.Background(), mytishchiRequest(address, c.fields...), func(string) {})
+			if e != nil || len(got.Claims["years"]) != c.want || len(search.queries) != c.queries {
+				t.Fatalf("claims=%+v error=%v queries=%q", got.Claims, e, search.queries)
+			}
+			for _, host := range got.UnifiedDiagnostics.Hosts {
+				if host.Host == "www.moscowmap.ru" && host.AcceptedEvidence != c.want {
+					t.Fatalf("diagnostics=%+v", host)
+				}
+			}
+		})
+	}
+}
+
+type mytishchiFailSearch struct {
+	scriptedSearch
+}
+
+func (s *mytishchiFailSearch) SearchWeb(ctx context.Context, q string) ([]webSearchResult, error) {
+	if len(s.queries) > 0 {
+		return nil, errors.New("scripted search failure")
+	}
+	return s.scriptedSearch.SearchWeb(ctx, q)
+}
+func TestMytishchiMapEarlySearchFailureDoesNotCommitProvisionalYear(t *testing.T) {
+	const title = "Олимпийский проспект д. 15 корпус 16 (г. Мытищи) на карте Москвы и Московской области: год постройки 1968"
+	for _, city := range []string{citymap.MytishchiLocality, "msk"} {
+		s := &mytishchiFailSearch{scriptedSearch: scriptedSearch{answers: map[string][]webSearchResult{"": {{URL: "https://www.moscowmap.ru/adress_all.asp?dom=98655", Title: title}}}}}
+		r := &managedRetrieval{search: s, sourceHosts: map[string]bool{}, wait: func(context.Context) error { return nil },
+			read: func(context.Context, string) (string, error) { t.Fatal("unexpected read"); return "", nil }}
+		req := mytishchiRequest("Олимпийский проспект, 15 к16", "years", "style")
+		if city == "msk" {
+			req.Locality = ""
+		}
+		got, e := r.unifiedBuilding(context.Background(), req, func(string) {})
+		if e == nil || len(got.Claims["years"]) != 0 {
+			t.Fatalf("city=%s claims=%+v err=%v", city, got.Claims, e)
+		}
+	}
+}
+
+// An explicit same-page city/address can corroborate a ZIP-only title; an
+// equally named house on a different page cannot.
+func TestMytishchiMapSearchRequiresSamePageCorroboration(t *testing.T) {
+	const page = "https://www.moscowmap.ru/adress_all.asp?dom=98655"
+	const address = "Олимпийский проспект, 15 к16"
+	const zip = "Олимпийский проспект д. 15 корпус 16 на карте Москвы и Московской области: индекс 141006, год постройки 1968"
+	const city = "Олимпийский проспект д. 15 корпус 16 (г. Мытищи) на карте Москвы и Московской области"
+	for _, c := range []struct {
+		otherURL string
+		want     int
+	}{
+		{page, 1},
+		{strings.Replace(page, "https:", "http:", 1), 1},
+		{strings.Replace(page, "98655", "98656", 1), 0},
+	} {
+		first := webSearchResult{URL: page, Title: zip}
+		second := webSearchResult{URL: c.otherURL, Title: city}
+		search := &scriptedSearch{answers: map[string][]webSearchResult{"": {first}, moscowMapSite: {second}}}
+		r := &managedRetrieval{search: search, sourceHosts: map[string]bool{}, wait: func(context.Context) error { return nil }, read: func(context.Context, string) (string, error) { t.Fatal("unexpected read"); return "", nil }}
+		got, e := r.unifiedBuilding(context.Background(), mytishchiRequest(address, "years"), func(string) {})
+		if e != nil || len(got.Claims["years"]) != c.want || len(search.queries) != 3 {
+			t.Fatalf("%s claims=%+v err=%v queries=%q", c.otherURL, got.Claims, e, search.queries)
 		}
 	}
 }
