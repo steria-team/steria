@@ -15,14 +15,14 @@ import "github.com/steria-team/steria/internal/houses"
 // No facts or media are copied from OSM or this page; the existing legacy
 // record remains the sole source for that card.
 const (
-	singerFeatureID = "spb-osm-way-102305449"
-	singerLegacyID = "7fd8c1b7e10cc830"
-	singerOSMName = "Дом Зингера"
-	singerOSMAddress = "28, Невский проспект, 191186"
-	singerOSMURL = "https://www.openstreetmap.org/way/102305449"
-	singerLegacyName = "Дом компании \"Зингер\" - Дом книги"
+	singerFeatureID     = "spb-osm-way-102305449"
+	singerLegacyID      = "7fd8c1b7e10cc830"
+	singerOSMName       = "Дом Зингера"
+	singerOSMAddress    = "28, Невский проспект, 191186"
+	singerOSMURL        = "https://www.openstreetmap.org/way/102305449"
+	singerLegacyName    = "Дом компании \"Зингер\" - Дом книги"
 	singerLegacyAddress = "г.Санкт-Петербург, Невский проспект, дом 28, литера А"
-	singerGeometrySHA = "25a4c741fd96355cfd24b535d1535967c7535e209496514fe84e993cea1c67b4"
+	singerGeometrySHA   = "25a4c741fd96355cfd24b535d1535967c7535e209496514fe84e993cea1c67b4"
 )
 
 // Called only for the original SPb input before geometry is spooled. Never
