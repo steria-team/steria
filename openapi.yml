@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.39.1
+  version: 0.40.0
   description: |
     Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2659,6 +2659,7 @@ components:
         found_fields: {type: array, items: {type: string, enum: [years, architect, style, purpose, original_purpose]}}
         building_facts: {$ref: '#/components/schemas/BuildingFacts'}
         job_id: {type: string}
+        searched_at: {type: string, format: date-time, description: Persisted completion time of the exact completed internet search; absent for no job or unconfirmed outcomes.}
         quota:
           type: object
           properties:
