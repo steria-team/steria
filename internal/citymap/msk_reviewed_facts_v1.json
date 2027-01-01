@@ -1,6 +1,6 @@
 {
-  "version": "msk-reviewed-facts-v1-2026-12-30",
-  "checked_at": "2026-12-30",
+  "version": "msk-reviewed-facts-v1-2027-01-01",
+  "checked_at": "2027-01-01",
   "reference_footprints_sha256": "731e3196abae98c55c73f5f257fa4f56a9a23985598b707e3aee4914d0d94ade",
   "rights_note": "Facts only independently worded, source links. No verified explicit open license. No copied source prose or images. Unknown license remains null.",
   "sources": {
@@ -80,6 +80,20 @@
       "publisher": "mosculture",
       "published": null,
       "license": null
+    },
+    "pashkov_rsl": {
+      "title": "Российская государственная библиотека — история Дома Пашкова",
+      "url": "https://pashkovdom.rsl.ru/history",
+      "publisher": "rsl",
+      "published": null,
+      "license": null
+    },
+    "pashkov_expertise": {
+      "title": "Государственная историко-культурная экспертиза библиотечного комплекса, 19.09.2025, с. 12",
+      "url": "https://www.mos.ru/upload/documents/files/9138/AKTGIKE_RGB.pdf",
+      "publisher": "moscow_government",
+      "published": "2025-09-19",
+      "license": null
     }
   },
   "records": [
@@ -142,7 +156,8 @@
           ],
           "note": "Design changes by Kaminsky/Freidenberg not combined into original design label."
         }
-      ]
+      ],
+      "checked_at": "2026-12-30"
     },
     {
       "city": "msk",
@@ -193,7 +208,8 @@
           ],
           "note": "Equivalent to HOITH; no single date or architect known."
         }
-      ]
+      ],
+      "checked_at": "2026-12-30"
     },
     {
       "city": "msk",
@@ -234,7 +250,29 @@
           ],
           "note": "Second half of XVII c. for core, no single date. Preserve compatible HOITH wording; current use unconfirmed."
         }
-      ]
+      ],
+      "checked_at": "2026-12-30"
+    },
+    {
+      "city": "msk",
+      "feature_id": "msk-osm-relation-5969167",
+      "scope": "building",
+      "osm_source_url": "https://www.openstreetmap.org/relation/5969167",
+      "osm_name": "Дом Пашкова",
+      "osm_address": "улица Воздвиженка, 3/5 с1",
+      "geometry_sha256": "288b5a44aca89419561cfb34a8e9cfde8b5b2f34b66aacde6f3f8dc01a1c4848",
+      "claims": [
+        {
+          "field": "years",
+          "value": "1784–1786",
+          "precision": "construction_year_range",
+          "sources": [
+            "pashkov_rsl",
+            "pashkov_expertise"
+          ]
+        }
+      ],
+      "checked_at": "2027-01-01"
     }
   ]
 }
