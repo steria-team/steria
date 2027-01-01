@@ -1,0 +1,122 @@
+#
+# $Id: robots.txt,v 1.21 2018/10/01 10:35:35 dom Exp $
+#
+
+user-agent: *
+Allow: /
+Disallow: *bld_2*
+#Disallow: *bld_cr_new.php*
+ 
+Disallow: *dom777.php*
+Disallow: *dom999.php*
+Disallow: *dom123.php*
+Disallow: *dom1234.php*
+Disallow: *dom333.php*
+Disallow: *dom456.php*
+Disallow: *nsk123.php*
+Disallow: *dom-near.php*
+ Disallow: *cr_jk.php*
+ Disallow: *cr_zastr.php*
+Disallow: *wp-login.php*
+# Disallow: *searh.php*
+Disallow: *cgi-sys/*
+Disallow:  *k_city999.php*
+Disallow:  *k_region999.php*
+Disallow:  *dubl_city_form.php*
+Disallow:  *dubl_str_form_form.php*
+
+
+
+
+User-agent: Yandex
+# Disallow: *k_city.php*
+ Host: https://prawdom.ru
+Allow: /
+Disallow: *moder_delet_com.php*
+Disallow: *moder_delet.php*
+Disallow: *bld_2*
+# Disallow: *bld_cr_new.php*
+# Disallow: *bld_pupl.php*
+Disallow: *bld.php*
+Disallow: *dom777.php*
+Disallow: *dom999.php*
+Disallow: *dom123.php*
+Disallow: *dom1234.php*
+Disallow: *dom333.php*
+Disallow: *dom456.php*
+Disallow: *nsk123.php*
+Disallow: *dom-near.php*
+Disallow: *cr_jk.php*
+Disallow: *cr_zastr.php*
+Disallow: *wp-login.php*
+# Disallow: *searh.php*
+Disallow: *cgi-sys/*
+Disallow:  *k_city999.php*
+Disallow:  *k_region999.php*
+Disallow:  *dubl_city_form.php*
+Disallow:  *dubl_str_form_form.php*
+
+Clean-param: r /dom.php
+
+
+
+#Clean-param: 79011&79071&79076&99001&99003&99004&99005&99007&99008&99010&99011&99012&99014&99015&99017&99018&99019&99020&99022&99024&99025&99026 /k_pam_kul.php 
+#Clean-param: 99063&99064&99065&99066&99068&99069&99070&99071&99073&99075&99077&99078&99079&99080&99081&99082&99083&99084&99085&99086&99087 /k_pam_kul.php 
+#Clean-param: 99091&99092&99093&99094&99095&99096&99097&99098&99099&99100&99101&99102&99103&99104&99105&99106&99107 /k_pam_kul.php 
+#Clean-param: 99032&99060&99061&99088&99089&99090&99049&99050&99052&99053&99054&99056&99057&99058 /k_pam_kul.php 
+#Clean-param: 99036&99037&99038&99041&99042&99044&99046&99047 /k_pam_kul.php 
+
+Clean-param: 99050 /k_pam_kul.php 
+
+Clean-param:  99032 /dom.php
+Clean-param:  99098 /dom.php
+Clean-param:  99092 /dom.php
+
+Clean-param: C /progjekt_docs/
+Clean-param: O /
+
+Clean-param: 79011&79071&79076&99001&99003&99004&99005&99007&99008&99010&99011&99012&99014&99015&99017&99018&99019&99020&99022&99024&99025&99026 /dom.php
+Clean-param: 99063&99064&99065&99066&99068&99069&99070&99071&99073&99075&99077&99078&99079&99080&99081&99082&99083&99084&99085&99086&99087 /dom.php
+Clean-param: 99091&99093&99094&99095&99096&99097&99099&99100&99101&99102&99103&99104&99105&99106&99107 /dom.php
+Clean-param: 99060&99061&99088&99089&99090&99049&99050&99052&99053&99054&99056&99057&99058 /dom.php
+Clean-param: 99036&99037&99038&99041&99042&99044&99046&99047 /dom.php
+
+
+#Clean-param: 79011&79071&79076&99001&99003&99004&99005&99007&99008&99010&99011&99012&99014&99015&99017&99018&99019&99020&99022&99024&99025&99026 /k_avaria.php 
+#Clean-param: 99063&99064&99065&99066&99068&99069&99070&99071&99073&99075&99077&99078&99079&99080&99081&99082&99083&99084&99085&99086&99087 /k_avaria.php 
+#Clean-param: 99091&99092&99093&99094&99095&99096&99097&99098&99099&99100&99101&99102&99103&99104&99105&99106&99107 /k_avaria.php 
+#Clean-param: 99032&99060&99061&99088&99089&99090&99049&99050&99052&99053&99054&99056&99057&99058 /k_avaria.php 
+#Clean-param: 99036&99037&99038&99041&99042&99044&99046&99047 /k_avaria.php
+
+
+
+Clean-param: r /k_pam_kul.php
+Clean-param: c /k_seria.php
+Clean-param: q /p_main.php
+
+
+
+User-agent: GoogleBot
+Allow: /
+Disallow: *bld_2*
+
+Disallow: *bld.php*
+Disallow: *dom777.php*
+Disallow: *dom999.php*
+Disallow: *dom123.php*
+Disallow: *dom1234.php*
+Disallow: *dom333.php*
+Disallow: *dom456.php*
+Disallow: *nsk123.php*
+Disallow: *dom-near.php*
+# Disallow: *cr_jk.php*
+# Disallow: *cr_zastr.php*
+Disallow: *wp-login.php*
+# Disallow: *searh.php*
+Disallow: *cgi-sys/*
+Disallow:  *k_city999.php*
+Disallow:  *k_region999.php*
+Disallow:  *dubl_city_form.php*
+Disallow:  *dubl_str_form_form.php*
+
+

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/steria-team/steria/internal/houses"
 )
 
 var (
@@ -52,6 +54,9 @@ func safeTraceText(value string, limit int) string {
 	return string(text)
 }
 func safeTraceURL(raw string) string {
+	if houses.PrawdomPage(raw) {
+		return raw // the query is the house itself
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.Hostname() == "" || net.ParseIP(u.Hostname()) != nil {
 		return ""
@@ -213,7 +218,7 @@ func sanitizeTraceFact(f TraceFact) TraceFact {
 	f.Excerpt = safeTraceText(f.Excerpt, 300)
 	f.SourceTitle = safeTraceText(f.SourceTitle, 120)
 	switch f.Precision {
-	case "", "source_structured_record", "source_qualified_period", "source_expanded_literal", "free_source_literal", "literal_public_page", "search_title":
+	case "", "source_structured_record", "source_qualified_period", "source_expanded_literal", "free_source_literal", "literal_public_page", "search_title", "volunteer_directory":
 	default:
 		f.Precision = ""
 	}

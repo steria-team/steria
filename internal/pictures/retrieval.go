@@ -370,6 +370,10 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 // host approval must include applicable terms and public-access authorization.
 func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, base *http.Client) (string, error) {
 	u, ok := safeRetrievalURL(target)
+	prawdom := r.unifiedPolicy && isPrawdom(target)
+	if prawdom {
+		u, ok = prawdomURL(target)
+	}
 	if !ok || restrictedDiscoveryHost(u.Hostname()) || !r.sourceHosts[strings.ToLower(u.Hostname())] || r.unifiedPolicy && !unifiedSourcePathAllowed(u) {
 		return "", sourceReadFailure(errRetrievalNotAllowed, "host_or_route")
 	}
@@ -426,6 +430,9 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 				b = b[:len(b)-1]
 			}
 		}
+		if prawdom && strings.Contains(typ, "windows-1251") {
+			b = []byte(decodeCP1251(b))
+		}
 		if !utf8.Valid(b) {
 			return "", sourceReadFailure(errRetrievalUnavailable, fetchReason)
 		}
@@ -470,13 +477,14 @@ func (r *managedRetrieval) readAuthorized(ctx context.Context, target string, ba
 			return "", sourceReadFailure(errRetrievalPolicy, "robots_content")
 		}
 	}
-	// The public URL gate still rejects query-bearing URLs. Match the full
+	// The public URL gate still rejects query-bearing URLs, except the one
+	// reviewed house address of prawdom.ru. Match the full
 	// escaped path and query defensively, without rewriting or following it.
 	path := u.EscapedPath()
 	if u.ForceQuery || u.RawQuery != "" {
 		path += "?" + u.RawQuery
 	}
-	reason := robotsDecision(policy, path, r.unifiedPolicy && strings.EqualFold(u.Hostname(), "www.mos.ru"))
+	reason := robotsDecision(policy, path, prawdom || r.unifiedPolicy && strings.EqualFold(u.Hostname(), "www.mos.ru"))
 	if reason != "" {
 		return "", sourceReadFailure(errRetrievalPolicy, reason)
 	}

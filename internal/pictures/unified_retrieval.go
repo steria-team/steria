@@ -451,6 +451,19 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				}
 				continue
 			}
+			prawdom := isPrawdom(d.URL) && r.sourceHosts[prawdomHost]
+			if prawdom {
+				seen.Title = prawdomSearchTitle(d.Title)
+				if req.City != "msk" || !unifiedFieldRequested(req, "years") {
+					hostDiagnostic.Record("not_approved")
+					seen.Decision, seen.Reason = "discovery_only", "source_not_approved"
+					continue
+				}
+				if u, ok := prawdomURL(d.URL); ok {
+					d.URL = u.String()
+					seen.URL = d.URL
+				}
+			}
 			if hostDiagnostic != nil && !r.sourceHosts[hostDiagnostic.Host] {
 				hostDiagnostic.Record("not_approved")
 				seen.Decision, seen.Reason = "discovery_only", "source_not_approved"
@@ -465,7 +478,10 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				continue
 			}
 			u, ok := safeRetrievalURL(d.URL)
-			if !ok || !generalSnippetEligible(req, d.URL) || !unifiedSourcePathAllowed(u) {
+			if prawdom {
+				u, ok = prawdomURL(d.URL)
+			}
+			if !ok || !prawdom && !generalSnippetEligible(req, d.URL) || !unifiedSourcePathAllowed(u) {
 				hostDiagnostic.Record("unsafe_url")
 				continue
 			}
@@ -484,7 +500,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				seen.Reason = "source_limit"
 				continue
 			}
-			if generalTitleConflict(req, d.Title) {
+			if prawdom && prawdomTitleConflict(req, d.Title) || !prawdom && generalTitleConflict(req, d.Title) {
 				hostDiagnostic.Record("title_conflict")
 				seen.Reason = "title_conflict"
 				continue
@@ -515,6 +531,8 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			var reviewedRoot *html5.Node
 			if req.City == "msk" && reviewedHTMLHost(strings.ToLower(u.Hostname())) {
 				page, reviewedRoot, policyOK = reviewedHTML(page)
+			} else if prawdom {
+				policyOK = prawdomPageAllowed(page)
 			} else {
 				policyOK = unifiedPageAllowed(page)
 			}
@@ -527,7 +545,10 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			}
 			var structured map[string][]citymap.Fact
 			var windows []string
-			if strings.EqualFold(u.Hostname(), "um.mos.ru") {
+			if prawdom {
+				// Only the year of the house passport, never comments or prose.
+				structured = prawdomClaims(req, d.URL, page)
+			} else if strings.EqualFold(u.Hostname(), "um.mos.ru") {
 				// Exact catalogue JSON-LD identity anchors optional reviewed
 				// intro paragraphs; never promote related cards, general
 				// prose or unqualified person links.
@@ -541,8 +562,10 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				structured = unifiedMoscowRecordClaims(req, d.URL, page)
 				windows = unifiedPageWindows(req, page)
 			}
-			for field, facts := range scopedMoscowClaims(req, d.URL, page, reviewedRoot, structured) {
-				structured[field] = append(structured[field], facts...)
+			if !prawdom {
+				for field, facts := range scopedMoscowClaims(req, d.URL, page, reviewedRoot, structured) {
+					structured[field] = append(structured[field], facts...)
+				}
 			}
 			for field, facts := range structured {
 				out.Claims[field] = append(out.Claims[field], facts...)
