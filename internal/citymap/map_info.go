@@ -166,7 +166,7 @@ func (m *Map) viewportReviewed(city string, f *Feature) bool {
 			}
 		}
 	}
-	if facts := m.monumentFacts(city, f); len(facts) > 0 && meaningfulClaims(houses.MergeBuildingClaims(nil, facts)) {
+	if facts := m.openFacts(city, f); len(facts) > 0 && meaningfulClaims(houses.MergeBuildingClaims(nil, facts)) {
 		return true
 	}
 	if city == "samui" && f.ID == samuiReviewedPagodaID && m.osm != nil && m.osm.snapshot == curatedOSMSnapshot && m.osm.footprintsSHA256 == reviewedOperatorFootprintsSHA256 {

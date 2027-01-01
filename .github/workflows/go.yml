@@ -83,3 +83,4 @@ jobs:
         working-directory: map-data/free-overlay
       - run: python map-data/free-overlay/build.py --check
       - run: python map-data/wikidata-monuments/build.py --check
+      - run: python map-data/reformagkh/build.py --check

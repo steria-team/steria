@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -24,10 +25,16 @@ type BuildingFact struct {
 
 var BuildingFieldNames = []string{"name", "address", "purpose", "original_purpose", "years", "architect", "style"}
 
+// RegisterFieldNames are known only from open registers of houses. Nobody
+// searches for them, so a card mentions them only when there is a value.
+var RegisterFieldNames = []string{"floors", "series"}
+
+var allFieldNames = append(append([]string{}, BuildingFieldNames...), RegisterFieldNames...)
+
 const maxClaimsPerField = 6
 
 func BuildingField(field string) bool {
-	for _, f := range BuildingFieldNames {
+	for _, f := range allFieldNames {
 		if f == field {
 			return true
 		}
@@ -208,7 +215,7 @@ func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
 // from the retained evidence merely because the model ran again.
 func MergeBuildingClaims(existing map[string][]ResearchFact, sets ...map[string]ResearchFact) map[string][]ResearchFact {
 	out := map[string][]ResearchFact{}
-	for _, field := range BuildingFieldNames {
+	for _, field := range allFieldNames {
 		all := append([]ResearchFact(nil), existing[field]...)
 		for _, set := range sets {
 			if f, ok := set[field]; ok {
@@ -284,9 +291,12 @@ func MergeBuildingClaims(existing map[string][]ResearchFact, sets ...map[string]
 func BuildBuildingFacts(claims map[string][]ResearchFact) map[string]BuildingFact {
 	normalized := MergeBuildingClaims(claims)
 	out := map[string]BuildingFact{}
-	for _, field := range BuildingFieldNames {
+	for _, field := range allFieldNames {
 		f := BuildingFact{Confidence: "unknown"}
 		values := normalized[field]
+		if len(values) == 0 && slices.Contains(RegisterFieldNames, field) {
+			continue
+		}
 		if len(values) > 0 {
 			first := values[0]
 			f.Value = first.Value

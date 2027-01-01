@@ -133,18 +133,33 @@ func (m *Map) monumentFacts(city string, f *Feature) map[string]Fact {
 	return facts
 }
 
+// openFacts joins the monuments with the register of apartment houses. The
+// monuments win: for an old house their date is the more careful one.
+func (m *Map) openFacts(city string, f *Feature) map[string]Fact {
+	facts := m.registerFacts(city, f)
+	for field, fact := range m.monumentFacts(city, f) {
+		if facts == nil {
+			facts = map[string]Fact{}
+		}
+		facts[field] = fact
+	}
+	return facts
+}
+
 // OpenBuildingClaims joins the individually reviewed facts with those of the
-// monuments. The reviewed ones win: a field they have is left alone.
+// monuments and of the register. The reviewed ones win: a field they have is left alone.
 func (m *Map) OpenBuildingClaims(city, id string) map[string][]Fact {
 	claims := m.FreeBuildingClaims(city, id)
 	if m == nil || CityID(city) != "msk" || m.metro["msk"] == nil {
 		return claims
 	}
-	if _, ok := mskMonuments.Records[id]; !ok {
+	_, monument := mskMonuments.Records[id]
+	_, registered := mskRegister.Records[id]
+	if !monument && !registered {
 		return claims
 	}
 	f, _ := m.metro["msk"].byID(id)
-	facts := m.monumentFacts("msk", f)
+	facts := m.openFacts("msk", f)
 	for field := range claims {
 		delete(facts, field)
 	}

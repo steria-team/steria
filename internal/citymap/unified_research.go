@@ -361,6 +361,11 @@ func mergeMissing(base map[string]houses.BuildingFact, claims map[string][]Fact)
 	for _, field := range missing {
 		merged[field] = append(merged[field], claims[field]...)
 	}
+	for _, field := range houses.RegisterFieldNames {
+		if base[field].Value == "" {
+			merged[field] = append(merged[field], claims[field]...)
+		}
+	}
 	// Never change nonempty/conflicting facts, including a legacy fact with no
 	// source in the newer projection.
 	out := houses.BuildBuildingFacts(merged)
