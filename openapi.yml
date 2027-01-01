@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.34.0
+  version: 0.35.0
   description: |
     Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2499,6 +2499,7 @@ components:
                         url: {type: string}
                         title: {type: string}
                         fields: {type: array, items: {type: string}, description: Какие сведения дала страница}
+                        searched: {type: array, maxItems: 6, items: {type: string}, description: 'Короткий текст из поиска, где искали год, если страницу открывать нельзя (MoscowMap)'}
                         source_origin: {type: string, description: Только безопасный HTTPS origin если путь ссылки скрыт; не восстанавливать путь.}
                         url_redacted: {type: boolean}
                         decision: {type: string, enum: [selected, discovery_only, rejected]}

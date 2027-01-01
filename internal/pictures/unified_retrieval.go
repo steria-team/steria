@@ -372,6 +372,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 	queries := unifiedQueries(req)
 	queries = targetUnifiedQueries(req, queries, r.sourceHosts)
 	seenQ, seenPage := map[string]bool{}, map[string]bool{}
+	var mapResults []webSearchResult // MoscowMap results of all queries so far
 	sources := []generalEvidence{}
 	reads := 0
 	var readFailed, pagesDone bool
@@ -415,6 +416,11 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			return out, e
 		}
 		for _, d := range docs[:min(5, len(docs))] {
+			if moscowMapHost(d.URL) {
+				mapResults = append(mapResults, d)
+			}
+		}
+		for _, d := range docs[:min(5, len(docs))] {
 			diagnostics.CandidateResults++
 			hostDiagnostic := diagnostics.AddCandidateURL(d.URL)
 			entry.Results = append(entry.Results, citymap.TraceRetrievalResult{URL: d.URL, Title: d.Title, Decision: "rejected", Reason: "unsafe_url"})
@@ -422,21 +428,23 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			// The owner allowed the year printed in a moscowmap result title.
 			// The page itself is never opened: it is behind a robot check.
 			if moscowMapHost(d.URL) {
-				claims, reason := moscowMapTitleClaims(req, d, docs)
-				seen.Reason = reason
+				claims, reason := moscowMapTitleClaims(req, d, mapResults)
+				seen.Reason, seen.Searched = reason, moscowMapSearched(d)
+				// Without a year the same page is read again in a later answer:
+				// its description may differ.
 				if seenPage[d.URL] {
 					hostDiagnostic.Record("duplicate")
 					seen.Reason = "duplicate_source"
 					continue
 				}
-				seenPage[d.URL] = true
 				if len(claims) == 0 {
 					hostDiagnostic.Record("no_exact_evidence")
 					continue
 				}
+				seenPage[d.URL] = true
 				seen.Decision = "selected"
 				hostDiagnostic.Record("accepted_evidence")
-				traceUnifiedClaims(req, seen, claims, []string{strings.TrimSpace(d.Title + " " + d.Passages[0])})
+				traceUnifiedClaims(req, seen, claims, moscowMapParts(d))
 				for field, facts := range claims {
 					out.Claims[field] = append(out.Claims[field], facts...)
 					diagnostics.StructuredClaims += len(facts)
