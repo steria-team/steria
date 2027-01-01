@@ -1,0 +1,2 @@
+# Diagnostic only; never merge or deploy
+Exact B/C binaries and original frozen packs. Loopback-only synthetic journal of empty/moderate/near-limit records; read-only HTTP, mock fsync, restart recovery. No real provider/auth/paid/network/media. Separate tail-repeat workflow B-C-C-B after warm 100-day phase; original B/C artifact remains unchanged. Both isolated runners. Private diagnostic artifacts only.
