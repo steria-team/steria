@@ -338,6 +338,7 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 			}
 			for decoder.More() {
 				var f Feature
+				var reviewedLegacyID string // transient exact source binding, never indexed
 				if c.ID == "samui" {
 					// Keep the existing public Feature schema. The reviewed
 					// contour alone retains its raw immutable source ID/version.
@@ -357,6 +358,7 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 					}
 					f = raw.Feature
 					f.Properties = raw.Properties.Properties
+					reviewedLegacyID = raw.reviewedSingerLegacyID()
 					if _, reviewed := freeBuildingOverlay.byFeature[c.ID+"/"+f.ID]; reviewed {
 						if binding, ok := raw.freeSource(); ok {
 							if idx.freeBindings == nil {
@@ -372,7 +374,7 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 				if count > 500000 {
 					return fmt.Errorf("too many features")
 				}
-				if err := acceptFeature(&f, c, idx, legacy); err != nil {
+				if err := acceptFeature(&f, c, idx, legacy, reviewedLegacyID); err != nil {
 					return err
 				}
 			}
@@ -397,7 +399,7 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 	}
 	return nil
 }
-func acceptFeature(f *Feature, c *City, idx *cityIndex, legacy *houses.Index) error {
+func acceptFeature(f *Feature, c *City, idx *cityIndex, legacy *houses.Index, reviewedLegacyID string) error {
 	if f.Type != "Feature" || !validID.MatchString(f.ID) || !(strings.HasPrefix(f.ID, c.ID+":") || strings.HasPrefix(f.ID, c.ID+"-")) || idx.features[f.ID] != nil {
 		return fmt.Errorf("invalid or duplicate feature id %q", f.ID)
 	}
@@ -428,13 +430,16 @@ func acceptFeature(f *Feature, c *City, idx *cityIndex, legacy *houses.Index) er
 	if c.ID == "spb" && legacy != nil {
 		var h houses.House
 		var ok bool
-		if f.Properties.LegacyID != "" {
+		if reviewedLegacyID == singerLegacyID {
+			h, ok = legacy.ByID(singerLegacyID)
+			ok = ok && singerLegacyMatches(h)
+		} else if f.Properties.LegacyID != "" {
 			h, ok = legacy.ByID(f.Properties.LegacyID)
 		} else if f.Properties.Address != "" {
 			h, ok = legacy.Find(f.Properties.Address)
 			ok = ok && sameText(h.Address, f.Properties.Address)
 		}
-		if ok && h.Lat != nil && h.Lon != nil && f.includes(*h.Lon, *h.Lat) && (sameText(h.Address, f.Properties.Address) || sameText(h.Name, f.Properties.Name) || f.Properties.LegacyID == h.ID() && f.Geometry.Type == "Point" && *h.Lat == f.center[1] && *h.Lon == f.center[0]) {
+		if ok && h.Lat != nil && h.Lon != nil && f.includes(*h.Lon, *h.Lat) && (reviewedLegacyID == singerLegacyID && h.ID() == singerLegacyID || sameText(h.Address, f.Properties.Address) || sameText(h.Name, f.Properties.Name) || f.Properties.LegacyID == h.ID() && f.Geometry.Type == "Point" && *h.Lat == f.center[1] && *h.Lon == f.center[0]) {
 			f.house = &h
 			f.Properties.LegacyID = h.ID()
 			f.Properties.HasInfo = true
