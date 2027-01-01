@@ -213,7 +213,7 @@ func sanitizeTraceFact(f TraceFact) TraceFact {
 	f.Excerpt = safeTraceText(f.Excerpt, 300)
 	f.SourceTitle = safeTraceText(f.SourceTitle, 120)
 	switch f.Precision {
-	case "", "source_structured_record", "source_qualified_period", "source_expanded_literal", "free_source_literal", "literal_public_page":
+	case "", "source_structured_record", "source_qualified_period", "source_expanded_literal", "free_source_literal", "literal_public_page", "search_title":
 	default:
 		f.Precision = ""
 	}
