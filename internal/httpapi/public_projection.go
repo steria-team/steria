@@ -591,8 +591,21 @@ func publicUnifiedOf(d citymap.UnifiedDetail) publicUnifiedDTO {
 		if f.Value == "" && !f.Conflict {
 			o.MissingFields = append(o.MissingFields, field)
 		}
-		if containsPublicKey(d.FilteredFields, field) {
-			o.FilteredFields = append(o.FilteredFields, field)
+	}
+	// The exact same mode-hidden keys must reach guests, including registry
+	// fields that are never search targets. An explicit unknown value blocks
+	// a client from accidentally reinstating the unfiltered base card.
+	for _, field := range append([]string{"years", "style", "purpose", "original_purpose", "architect"}, houses.RegisterFieldNames...) {
+		if !containsPublicKey(d.FilteredFields, field) {
+			continue
+		}
+		o.FilteredFields = append(o.FilteredFields, field)
+		if _, ok := facts[field]; !ok {
+			if facts == nil {
+				facts = map[string]publicBuildingFactDTO{}
+				o.BuildingFacts = facts
+			}
+			facts[field] = publicBuildingFactDTO{Confidence: "unknown"}
 		}
 	}
 	if len(o.MissingFields) == 0 {

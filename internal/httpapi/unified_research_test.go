@@ -124,12 +124,12 @@ func TestUnifiedHTTPEqualForAllExplicitIntentOwnerUsage(t *testing.T) {
 	}
 	rr = do("GET", path+"&accuracy=strict", two, "")
 	var strict citymap.UnifiedDetail
-	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &strict) != nil || strict.Accuracy != "strict" || strict.JobID != job || strict.BuildingFacts["style"].Confidence != "unknown" || strict.BuildingFacts["years"].Value != "1920" || len(strict.FilteredFields) != 1 || strict.FilteredFields[0] != "style" || calls.Load() != 1 {
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &strict) != nil || strict.Accuracy != "strict" || strict.JobID != job || strict.BuildingFacts["style"].Confidence != "unknown" || strict.BuildingFacts["years"].Confidence != "unknown" || len(strict.FilteredFields) != 2 || strict.FilteredFields[0] != "years" || strict.FilteredFields[1] != "style" || calls.Load() != 1 {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	rr = do("GET", path+"&accuracy=expanded", two, "")
 	var wide citymap.UnifiedDetail
-	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &wide) != nil || wide.Accuracy != "expanded" || wide.JobID != job || wide.BuildingFacts["style"].Value != "Modernism" || calls.Load() != 1 {
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &wide) != nil || wide.Accuracy != "expanded" || wide.JobID != job || wide.BuildingFacts["style"].Value != "Modernism" || wide.BuildingFacts["years"].Value != "1920" || calls.Load() != 1 {
 		t.Fatal(rr.Code, rr.Body)
 	}
 	if rr = do("POST", path+"&accuracy=bogus", two, explicitPaidIntent); rr.Code != 400 || calls.Load() != 1 {
