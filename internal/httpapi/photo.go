@@ -130,6 +130,29 @@ func (proxy *photoProxy) get(ctx context.Context, photo *houses.Photo) (*photoFi
 	}
 }
 
+// photoStatus is the refusal of Wikimedia to give a photo.
+type photoStatus int
+
+func (status photoStatus) Error() string { return fmt.Sprintf("status %d", int(status)) }
+
+// first loads the first of the pictures that exists: a file narrower than 960
+// pixels has no preview of this size. They stay in memory, so an approval
+// does not load them again.
+func (proxy *photoProxy) first(ctx context.Context, id string, sources []string) (file *photoFile, source string, err error) {
+	err = errors.New("no pictures")
+	for i, source := range sources {
+		file, err = proxy.get(ctx, &houses.Photo{ID: strconv.Itoa(i) + "-" + id, Source: source})
+		if err == nil {
+			return file, source, nil
+		}
+		// «Too many requests» is not a reason to ask for a larger file.
+		if status := photoStatus(0); !errors.As(err, &status) || status != 400 && status != 404 {
+			break
+		}
+	}
+	return nil, "", err
+}
+
 func (proxy *photoProxy) run(load *photoLoad, photo *houses.Photo) {
 	ctx, cancel := context.WithTimeout(context.Background(), photoTimeout)
 	defer cancel()
@@ -205,7 +228,7 @@ func (proxy *photoProxy) request(ctx context.Context, photo *houses.Photo) (*pho
 			return nil, 0, errCuratedPolicy
 		}
 		seconds, _ := strconv.Atoi(response.Header.Get("Retry-After"))
-		return nil, time.Duration(seconds) * time.Second, fmt.Errorf("status %d", response.StatusCode)
+		return nil, time.Duration(seconds) * time.Second, photoStatus(response.StatusCode)
 	}
 	contentType := response.Header.Get("Content-Type")
 	if !strings.HasPrefix(contentType, "image/") || houses.MapHouseID(photo.ID) && !strings.HasPrefix(contentType, "image/jpeg") && !strings.HasPrefix(contentType, "image/png") {

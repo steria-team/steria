@@ -39,6 +39,15 @@ type wikidataMonuments struct {
 	SourceSHA256     string                      `json:"source_sha256"`
 	FootprintsSHA256 string                      `json:"footprints_sha256"`
 	Records          map[string]wikidataMonument `json:"records"`
+	// Photos wait for the owner's review, see msk_photo_review.go.
+	Photos map[string]wikidataPhoto `json:"photos"`
+}
+
+type wikidataPhoto struct {
+	QID     string     `json:"qid"`
+	Address string     `json:"address"`
+	Point   [2]float64 `json:"point"`
+	File    string     `json:"file"`
 }
 
 var wikidataStatement = regexp.MustCompile(`^[Qq][1-9][0-9]*-[0-9A-Fa-f-]{36}$`)
@@ -65,6 +74,11 @@ func loadWikidataMonuments(raw []byte) wikidataMonuments {
 			if v != nil && (v[0] == "" || !wikidataStatement.MatchString(v[1])) {
 				return wikidataMonuments{}
 			}
+		}
+	}
+	for id, p := range data.Photos {
+		if !reviewBuilding.MatchString(id) || !freeQID.MatchString(p.QID) || p.Address == "" || !validMskCandidateTitle("File:"+p.File) {
+			return wikidataMonuments{}
 		}
 	}
 	return data

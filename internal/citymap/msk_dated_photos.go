@@ -138,7 +138,7 @@ func mskDatedPhotoFeatureByHouseID(id string) (string, bool) {
 }
 
 func photoCaptureTitle(p *LicensedPhoto) string {
-	title := "Wikimedia Commons · " + p.License
+	title := strings.TrimSuffix("Wikimedia Commons · "+p.License, " · ")
 	if p.CaptureDate != "" {
 		title += " · фото " + p.CaptureDate + " (актуальный вид не подтверждён)"
 	}

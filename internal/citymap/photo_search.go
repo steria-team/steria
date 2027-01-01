@@ -148,6 +148,9 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	yandexAvailable := false
 	d.YandexPhotoSearchAvailable = &yandexAvailable
 	if m.research == nil || !m.research.photoBackfill {
+		if accepted, ok := m.attachAcceptedPhoto(d, h); ok {
+			return accepted
+		}
 		if imported, ok := m.attachMskDatedPhoto(d, h, time.Now().UTC()); ok {
 			return imported
 		}
@@ -182,6 +185,9 @@ func (m *Map) attachPhoto(d Detail) Detail {
 	}
 	if h.Photo != nil {
 		return d
+	}
+	if accepted, ok := m.attachAcceptedPhoto(d, h); ok {
+		return accepted
 	}
 	if imported, ok := m.attachMskDatedPhoto(d, h, r.now().UTC()); ok {
 		return imported

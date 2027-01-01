@@ -1311,6 +1311,10 @@ func (m *Map) HouseByID(id string) (houses.House, bool) {
 		m.research.mu.Unlock()
 		city, feature, ok = strings.Cut(k, "/")
 	}
+	if !ok && m.mskPhotoReview != nil {
+		feature, ok = m.mskPhotoReview.houses[id]
+		city = "msk"
+	}
 	if !ok {
 		if pinned, exists := mskDatedPhotoFeatureByHouseID(id); exists {
 			city, feature, ok = "msk", pinned, true
