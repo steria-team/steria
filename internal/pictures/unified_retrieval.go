@@ -56,6 +56,29 @@ func (s *Yandex) SearchWebRussianBuilding(ctx context.Context, query string) ([]
 	return s.searchWebLocale(ctx, query, "SEARCH_TYPE_RU", "LOCALIZATION_RU", "", 3)
 }
 func unifiedQueries(req citymap.ResearchRequest) []retrievalQuery {
+	return askForMissingYear(req, unifiedIdentityQueries(req))
+}
+
+var yearQueryWords = map[string]string{"ru": "год постройки", "en": "year built", "th": "ปีที่สร้าง"}
+
+// The owner asked on 1 January 2027 to name the year in the query itself. A
+// query keeps its identity and its number; only the words are added.
+func askForMissingYear(req citymap.ResearchRequest, queries []retrievalQuery) []retrievalQuery {
+	if !unifiedFieldRequested(req, "years") {
+		return queries
+	}
+	for i, q := range queries {
+		words := yearQueryWords[q.Language]
+		if q.Text == "" || words == "" || strings.Contains(q.Text, words) {
+			continue
+		}
+		if text := q.Text + " " + words; utf8.RuneCountInString(text) <= 400 && len(strings.Fields(text)) <= 35 {
+			queries[i].Text = text
+		}
+	}
+	return queries
+}
+func unifiedIdentityQueries(req citymap.ResearchRequest) []retrievalQuery {
 	if req.City == "nyc" {
 		a := queryText(req.Address)
 		n := queryText(req.Name)
