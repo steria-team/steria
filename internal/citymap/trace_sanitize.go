@@ -21,6 +21,8 @@ var (
 	// Suppress whole fragments mentioning credentials or private identity.
 	// This is intentionally conservative; missing debug text is safer than
 	// attaching private contact/credential content to a persistent trace.
+	// "Паспорт дома" is the page of a house on prawdom.ru, not a document.
+	housePassport    = regexp.MustCompile(`(?i)паспорт (?:многоквартирного )?(?:дома|здания)(?:$|[^\p{L}])`)
 	privateTraceText = regexp.MustCompile(`(?i)(authorization|api[-_ ]?key|bearer[ ]|password|passwd|client[-_ ]?secret|secret|access[-_ ]?token|refresh[-_ ]?token|session[-_ ]?token|cookie|credentials|private resident|resident name|resident|owner name|passport|credit card|payment card|паспорт|секретный ключ|пароль|токен доступа|номер карты|личный телефон|имя жильца|частный владелец)`)
 )
 
@@ -28,7 +30,7 @@ func safeTraceText(value string, limit int) string {
 	if value == "" {
 		return ""
 	}
-	if privateTraceText.MatchString(value) || strings.Contains(strings.ToLower(value), "<think") {
+	if privateTraceText.MatchString(housePassport.ReplaceAllString(value, " ")) || strings.Contains(strings.ToLower(value), "<think") {
 		return "[скрыто: приватные данные]"
 	}
 	value = strings.Map(func(r rune) rune {

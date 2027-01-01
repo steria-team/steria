@@ -149,7 +149,7 @@ func (m *Map) openFacts(city string, f *Feature) map[string]Fact {
 // OpenBuildingClaims joins the individually reviewed facts with those of the
 // monuments and of the register. The reviewed ones win: a field they have is left alone.
 func (m *Map) OpenBuildingClaims(city, id string) map[string][]Fact {
-	claims := m.FreeBuildingClaims(city, id)
+	claims := houses.MergeBuildingClaims(m.FreeBuildingClaims(city, id), m.openingFacts(city, id)...)
 	if m == nil || CityID(city) != "msk" || m.metro["msk"] == nil {
 		return claims
 	}

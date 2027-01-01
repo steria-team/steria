@@ -1,0 +1,1846 @@
+{
+ "version": 1,
+ "snapshot": "2027-01-01",
+ "records": {
+  "msk-osm-relation-10132480": {
+   "address": "Пресненская набережная, 2",
+   "opened": [
+    {
+     "year": "2011",
+     "url": "https://shopandmall.ru/torgovye-centry/afimoll_siti-moskva-moskva_presnenskaya_nab_2"
+    }
+   ]
+  },
+  "msk-osm-relation-11871339": {
+   "address": "Комсомольская площадь, 6",
+   "opened": [
+    {
+     "year": "1983",
+     "url": "https://shopandmall.ru/torgovye-centry/moskovskiy-moskva-komsomolskaya_pl_d_6"
+    }
+   ]
+  },
+  "msk-osm-relation-12632033": {
+   "address": "улица Дыбенко, 7/1",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/discovery-moskva-ul__dybenko__d__71"
+    }
+   ]
+  },
+  "msk-osm-relation-13094217": {
+   "address": "Рублёвское шоссе, 42 к1",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/zar-moskva-rublevskoe_shosse_dom_42_korpus_1"
+    }
+   ]
+  },
+  "msk-osm-relation-14128824": {
+   "address": "бульвар Братьев Весниных, 2",
+   "opened": [
+    {
+     "year": "2025",
+     "url": "https://shopandmall.ru/torgovye-centry/zum-zilart-univermag-moskva-bulvar-bratev-vesninyh-d-2"
+    }
+   ]
+  },
+  "msk-osm-relation-14588556": {
+   "address": "Берёзовая аллея, 19 к6",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/legendarnyj-moskva-berezovaa-allea-19k6"
+    }
+   ]
+  },
+  "msk-osm-relation-18054759": {
+   "address": "Большой Овчинниковский переулок, 16",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/arkadiya-moskva-bolshoy_ovchinnikovskiy_pereulok_dom_16"
+    }
+   ]
+  },
+  "msk-osm-relation-18342829": {
+   "address": "Алтуфьевское шоссе, 24 к1",
+   "opened": [
+    {
+     "year": "2018",
+     "url": "https://shopandmall.ru/torgovye-centry/uley-moskva-altufevskoe_sh_24_k_1"
+    }
+   ]
+  },
+  "msk-osm-relation-18346536": {
+   "address": "Шереметьевская улица, 20",
+   "opened": [
+    {
+     "year": "1998",
+     "url": "https://shopandmall.ru/torgovye-centry/kapitoliy_marina_roscha-moskva-sheremetevskaya_ul_d_20"
+    }
+   ]
+  },
+  "msk-osm-relation-19616943": {
+   "address": "улица Нижняя Масловка, 10",
+   "opened": [
+    {
+     "year": "2023",
+     "url": "https://shopandmall.ru/torgovye-centry/praga_na_nizhney_maslovke-moskva-ul__nizhnyaya_maslovka__10"
+    }
+   ]
+  },
+  "msk-osm-relation-19649450": {
+   "address": "3-й Крутицкий переулок, 18",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/metromarket_na_proletarskoy-moskva-3-y_krutitskiy_pereulok_dom_18"
+    }
+   ]
+  },
+  "msk-osm-relation-21910685": {
+   "address": "Ярославское шоссе, 146к1",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/hanoy-moskva-moskva-yaroslavskoe_shosse_d_146_k1_2"
+    }
+   ]
+  },
+  "msk-osm-relation-2234280": {
+   "address": "Люблинская улица, 4 к1А",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/most-moskva-ul_lyublinskaya_d_4_korp_1a"
+    }
+   ]
+  },
+  "msk-osm-relation-225030": {
+   "address": "улица Охотный Ряд, 2",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/torgovaa-galerea-seasons-moskva-ul-ohotnyj-rad-2"
+    }
+   ]
+  },
+  "msk-osm-relation-2669485": {
+   "address": "улица Петровка, 2",
+   "opened": [
+    {
+     "year": "1997",
+     "url": "https://shopandmall.ru/torgovye-centry/tsum-moskva-ulitsa_petrovka_dom_2"
+    }
+   ]
+  },
+  "msk-osm-relation-2837722": {
+   "address": "Ореховый бульвар, 14 к3",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/domodedovskiy-moskva-orehovyiy_bulvar_dom_14_korpus_3"
+    }
+   ]
+  },
+  "msk-osm-relation-3330565": {
+   "address": "Красная площадь, 3",
+   "opened": [
+    {
+     "year": "1953",
+     "url": "https://shopandmall.ru/torgovye-centry/gum-moskva-krasnaya_ploschad_dom_3"
+    }
+   ]
+  },
+  "msk-osm-relation-3533569": {
+   "address": "проспект Мира, 211 к2",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/evropolis-moskva-prospekt_mira__211__korpus_2"
+    }
+   ]
+  },
+  "msk-osm-relation-3629068": {
+   "address": "Кожевническая улица, 7 с1",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/kojevniki-moskva-ul_kojevnicheskaya_dom_7_str_1"
+    }
+   ]
+  },
+  "msk-osm-relation-4090595": {
+   "address": "Спартаковская улица, 24",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/elohovskiy_passaj-moskva-ulitsa_spartakovskaya_dom_24_"
+    }
+   ]
+  },
+  "msk-osm-relation-5652345": {
+   "address": "Дубравная улица, 34/29",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/ladya-moskva-ulitsa_dubravnaya_dom_34_29"
+    }
+   ]
+  },
+  "msk-osm-relation-5720671": {
+   "address": "Береговой проезд, 5А к1",
+   "opened": [
+    {
+     "year": "2017",
+     "url": "https://shopandmall.ru/torgovye-centry/fili_grad-moskva-moskva_beregovoy_proezd_vl_5"
+    }
+   ]
+  },
+  "msk-osm-relation-6233742": {
+   "address": "Манежная площадь, 1 с2",
+   "opened": [
+    {
+     "year": "1997",
+     "url": "https://shopandmall.ru/torgovye-centry/ohotnyiy_ryad-moskva-manejnaya_ploschad_dom_1"
+    }
+   ]
+  },
+  "msk-osm-relation-6282759": {
+   "address": "Ленинский проспект, 54",
+   "opened": [
+    {
+     "year": "1963",
+     "url": "https://shopandmall.ru/torgovye-centry/univermag_moskva-moskva-leninskiy_prospekt_dom_54"
+    }
+   ]
+  },
+  "msk-osm-relation-6355520": {
+   "address": "Первомайская улица, 42",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/izmaylovskiy-moskva-ul_pervomayskaya_d_42"
+    }
+   ]
+  },
+  "msk-osm-relation-6893651": {
+   "address": "Новослободская улица, 4",
+   "opened": [
+    {
+     "year": "2000",
+     "url": "https://shopandmall.ru/torgovye-centry/drujba-moskva-ulitsa_novoslobodskaya_dom_4"
+    }
+   ]
+  },
+  "msk-osm-relation-6995935": {
+   "address": "Кантемировская улица, 47",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/kantemirovskiy-moskva-kantemirovskaya_ul_dom_47"
+    }
+   ]
+  },
+  "msk-osm-relation-7007632": {
+   "address": "Ярцевская улица, 19",
+   "opened": [
+    {
+     "year": "2015",
+     "url": "https://shopandmall.ru/torgovye-centry/kuntsevo_plaza-moskva-ul_yartsevskaya_d_19"
+    }
+   ]
+  },
+  "msk-osm-relation-7216540": {
+   "address": "улица Петровка, 10",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/petrovskiy_passaj-moskva-ulitsa_petrovka_dom_10"
+    }
+   ]
+  },
+  "msk-osm-relation-7338288": {
+   "address": "Солнцевский проспект, 21",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/stolitsa_solntsevo-moskva-solntsevskiy_prospekt_dom_21_"
+    }
+   ]
+  },
+  "msk-osm-relation-7377894": {
+   "address": "Кутузовский проспект, 57",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/okeaniya-moskva-kutuzovskiy_prospekt_57"
+    }
+   ]
+  },
+  "msk-osm-relation-7592479": {
+   "address": "Семёновская площадь, 1",
+   "opened": [
+    {
+     "year": "1997",
+     "url": "https://shopandmall.ru/torgovye-centry/semenovskiy-moskva-semenovskaya_ploschad_dom_1"
+    }
+   ]
+  },
+  "msk-osm-relation-7738167": {
+   "address": "Кировоградская улица, 13А",
+   "opened": [
+    {
+     "year": "2015",
+     "url": "https://shopandmall.ru/torgovye-centry/columbus-moskva-varshavskoe_shosse_140"
+    }
+   ]
+  },
+  "msk-osm-relation-7930860": {
+   "address": "Каширское шоссе, 14",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/gudzon-moskva-kashirskoe_shosse_dom_14"
+    }
+   ]
+  },
+  "msk-osm-relation-8118914": {
+   "address": "Щукинская улица, 42",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/schuka-moskva-ulitsa_schukinskaya_dom_42"
+    }
+   ]
+  },
+  "msk-osm-relation-8758395": {
+   "address": "Киевская улица, 2",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/kievskiy-moskva-ul_kievskaya__d_2"
+    }
+   ]
+  },
+  "msk-osm-relation-8878380": {
+   "address": "Таганская улица, 40 с2",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/raduga-moskva-ul_taganskaya_d_40_str_2"
+    }
+   ]
+  },
+  "msk-osm-way-102626547": {
+   "address": "улица Покрышкина, 4",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/zvezdochka_na_yugo-zapadnoy-moskva-ulitsa_pokryishkina_dom_4"
+    }
+   ]
+  },
+  "msk-osm-way-1038689075": {
+   "address": "улица Авиаторов, 3а",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/nebo-moskva-peresechenie_ulits_aviatorov_i_schorsa"
+    }
+   ]
+  },
+  "msk-osm-way-1038782570": {
+   "address": "Боровское шоссе, 30А",
+   "opened": [
+    {
+     "year": "2023",
+     "url": "https://shopandmall.ru/torgovye-centry/m30-moskva-borovskoe-sosse-30a"
+    }
+   ]
+  },
+  "msk-osm-way-106922721": {
+   "address": "Ивантеевская улица, 25А",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/fabrika-moskva-ul_ivanteevskaya_d25a"
+    }
+   ]
+  },
+  "msk-osm-way-1103771223": {
+   "address": "Николо-Хованская улица, 7 с1",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/siesta-moskva-ulica-nikolo-hovanskaa-7-str-1"
+    }
+   ]
+  },
+  "msk-osm-way-1113291331": {
+   "address": "Зелёный проспект, 81",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/kirgiziya-moskva-zelenyy_prospekt__81"
+    }
+   ]
+  },
+  "msk-osm-way-1154448978": {
+   "address": "Часовая улица, 16 с1",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/tk-na-casovoj-moskva-ul-casovaa-d16-s1"
+    }
+   ]
+  },
+  "msk-osm-way-1161644254": {
+   "address": "Озёрная улица, 33 к2",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/kuvshinka-moskva-ul_ozernaya__d_33_k_2"
+    }
+   ]
+  },
+  "msk-osm-way-1213800704": {
+   "address": "улица Маршала Чуйкова, 3",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/kuzminki-moll-moskva-ul-marsala-cujkova-d3"
+    }
+   ]
+  },
+  "msk-osm-way-1215606759": {
+   "address": "улица Миклухо-Маклая, 27А",
+   "opened": [
+    {
+     "year": "2025",
+     "url": "https://shopandmall.ru/torgovye-centry/vityaz-moskva-ul__mikluho-maklaya__27a"
+    }
+   ]
+  },
+  "msk-osm-way-1251540329": {
+   "address": "улица Лётчика Бабушкина, 26",
+   "opened": [
+    {
+     "year": "2023",
+     "url": "https://shopandmall.ru/torgovye-centry/orion-moskva-ul__letchika_babushkina__26"
+    }
+   ]
+  },
+  "msk-osm-way-1257918975": {
+   "address": "Нововатутинский проспект, 6",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/lajner-moskva-novovatutinskij-pr-t-d-6"
+    }
+   ]
+  },
+  "msk-osm-way-128256904": {
+   "address": "Новопетровская улица, 6",
+   "opened": [
+    {
+     "year": "2018",
+     "url": "https://shopandmall.ru/torgovye-centry/petrovskiy-moskva-ul_novopetrovskaya__d__6"
+    }
+   ]
+  },
+  "msk-osm-way-1284736156": {
+   "address": "Краснодарская улица, 71",
+   "opened": [
+    {
+     "year": "2025",
+     "url": "https://shopandmall.ru/torgovye-centry/zernysko-moskva-krasnodarskaa-ul-71"
+    }
+   ]
+  },
+  "msk-osm-way-1372703956": {
+   "address": "Варшавское шоссе, 150Б",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/gremm-na-angela-moskva-varsavskoe-sosse-150b"
+    }
+   ]
+  },
+  "msk-osm-way-1387085340": {
+   "address": "улица Саляма Адиля, 4",
+   "opened": [
+    {
+     "year": "2025",
+     "url": "https://shopandmall.ru/torgovye-centry/patriot-moskva-ul__salyama_adilya__4"
+    }
+   ]
+  },
+  "msk-osm-way-139838367": {
+   "address": "Варшавское шоссе, 152А",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/sombrero_-moskva-varshavskoe_shosse_dom_152a"
+    }
+   ]
+  },
+  "msk-osm-way-141403606": {
+   "address": "Венёвская улица, 6",
+   "opened": [
+    {
+     "year": "2011",
+     "url": "https://shopandmall.ru/torgovye-centry/vitte_mall-moskva-ul_venevskaya_d6"
+    }
+   ]
+  },
+  "msk-osm-way-151851731": {
+   "address": "Профсоюзная улица, 102 с1",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/areal_belyaevo-moskva-g_moskva_ul_profsoyuznaya_d_102_str_1"
+    }
+   ]
+  },
+  "msk-osm-way-153696708": {
+   "address": "улица Орджоникидзе, 11",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/ordzhonikidze_11-moskva-ul_ordzhonikidze_11"
+    }
+   ]
+  },
+  "msk-osm-way-155217744": {
+   "address": "улица Вавилова, 3",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/gagarinskiy-moskva-ulitsa_vavilova_dom_3"
+    }
+   ]
+  },
+  "msk-osm-way-157165396": {
+   "address": "Ключевая улица, 6 к1",
+   "opened": [
+    {
+     "year": "1986",
+     "url": "https://shopandmall.ru/torgovye-centry/stolitsa_brateevo-moskva-_ul_klyuchevaya__6_"
+    }
+   ]
+  },
+  "msk-osm-way-1593947907": {
+   "address": "Азовская улица, 24 к3",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/azovskiy-moskva-ulitsa_azovskaya_dom_24_korpus_3"
+    }
+   ]
+  },
+  "msk-osm-way-160195744": {
+   "address": "улица Борисовские Пруды, 26",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/klyuchevoy-moskva-ulitsa_borisovskie_prudyi_d_26"
+    }
+   ]
+  },
+  "msk-osm-way-160282318": {
+   "address": "улица Перерва, 43 к1",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/bum-moskva-ul_pererva_d_43_korp_1"
+    }
+   ]
+  },
+  "msk-osm-way-160415490": {
+   "address": "Фестивальная улица, 2Б",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/rechnoy-moskva-ulica_festivalnaya__2b"
+    }
+   ]
+  },
+  "msk-osm-way-168184625": {
+   "address": "Сходненская улица, 56",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/kaleydoskop-moskva-ul_shodnenskaya_d_56"
+    }
+   ]
+  },
+  "msk-osm-way-173939131": {
+   "address": "Новокосинская улица, 22",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/mig-moskva-ul_novokosinskaya_d_22"
+    }
+   ]
+  },
+  "msk-osm-way-177142544": {
+   "address": "Новокуркинское шоссе, 1",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/parus-moskva-novokurkinskoe_sh_1"
+    }
+   ]
+  },
+  "msk-osm-way-177809188": {
+   "address": "улица Ленинская Слобода, 26 с2",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/oranjpark-moskva-ulleninskaya_sloboda_26_str2"
+    }
+   ]
+  },
+  "msk-osm-way-184179719": {
+   "address": "Электродная улица, 2 с32",
+   "opened": [
+    {
+     "year": "2018",
+     "url": "https://shopandmall.ru/torgovye-centry/clever-moskva-ul_elektrodnaya_2s32"
+    }
+   ]
+  },
+  "msk-osm-way-189255682": {
+   "address": "Прокатная улица, 2",
+   "opened": [
+    {
+     "year": "2026",
+     "url": "https://shopandmall.ru/torgovye-centry/assortida-na-ulice-prokatnaa-moskva-ul-prokatnaa-d2"
+    }
+   ]
+  },
+  "msk-osm-way-192928784": {
+   "address": "Рязанский проспект, 2 к3",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/gorod-moskva-razanskij-pr-t-d2-k3"
+    }
+   ]
+  },
+  "msk-osm-way-194058451": {
+   "address": "Снежная улица, 27",
+   "opened": [
+    {
+     "year": "1992",
+     "url": "https://shopandmall.ru/torgovye-centry/sviblovo-moskva-ulitsa_snejnaya_dom_27"
+    }
+   ]
+  },
+  "msk-osm-way-209139782": {
+   "address": "Профсоюзная улица, 118",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/tropa-moskva-ul_profsoyuznaya_vl118"
+    }
+   ]
+  },
+  "msk-osm-way-224958081": {
+   "address": "Куликовская улица, 6",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/alfavit-moskva-ulica_kulikovskaya__6"
+    }
+   ]
+  },
+  "msk-osm-way-230076660": {
+   "address": "Варшавское шоссе, 160",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/galereya_atlantis-moskva-varshavskoe_shosse_d_160"
+    }
+   ]
+  },
+  "msk-osm-way-23056826": {
+   "address": "улица Пришвина, 22",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/aleksandr_lend-moskva-ulitsa_prishvina__dom_22"
+    }
+   ]
+  },
+  "msk-osm-way-237096670": {
+   "address": "Каширское шоссе, 26",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/moskvoreche-moskva-kashirskoe_shosse_24_s12"
+    }
+   ]
+  },
+  "msk-osm-way-24380220": {
+   "address": "Рублёвское шоссе, 62",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/evropark-moskva-rublevskoe_shosse_dom_62"
+    }
+   ]
+  },
+  "msk-osm-way-244392185": {
+   "address": "Автозаводская улица, 18",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/rivera-moskva-ul_avtozavodskaya_18"
+    }
+   ]
+  },
+  "msk-osm-way-24507049": {
+   "address": "улица Декабристов, 17",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/baykonur-moskva-ul__dekabristov__17"
+    }
+   ]
+  },
+  "msk-osm-way-24507052": {
+   "address": "улица Декабристов, 12",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/fort_otradnoe-moskva-ul__dekabristov__d_12"
+    }
+   ]
+  },
+  "msk-osm-way-24516100": {
+   "address": "Сигнальный проезд, 17",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/park_haus_signalnyy-moskva-signalnyy_proezd__17"
+    }
+   ]
+  },
+  "msk-osm-way-24540602": {
+   "address": "Смольная улица, 63Б",
+   "opened": [
+    {
+     "year": "2003",
+     "url": "https://shopandmall.ru/torgovye-centry/ekstrim-moskva-ulitsa_smolnaya_dom_63_b"
+    }
+   ]
+  },
+  "msk-osm-way-24775481": {
+   "address": "Рублёвское шоссе, 48/1",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/rublevskiy-moskva-rublevskoe_shosse_dom_48_1"
+    }
+   ]
+  },
+  "msk-osm-way-24775828": {
+   "address": "Рублёвское шоссе, 52А",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/zapadnyiy-moskva-rublevskoe_shosse_dom_52a"
+    }
+   ]
+  },
+  "msk-osm-way-25912383": {
+   "address": "Семёновская площадь, 5",
+   "opened": [
+    {
+     "year": "2025",
+     "url": "https://shopandmall.ru/torgovye-centry/mesto-vstreci-rodina-moskva-semenovskaa-plosad-d5"
+    }
+   ]
+  },
+  "msk-osm-way-260093756": {
+   "address": "Староватутинский проезд, 14",
+   "opened": [
+    {
+     "year": "2015",
+     "url": "https://shopandmall.ru/torgovye-centry/klen-moskva-starovatutinskiy_proezd_d14"
+    }
+   ]
+  },
+  "msk-osm-way-26697739": {
+   "address": "Варшавское шоссе, 87Б",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/varshavskiy-moskva-varshavskoe_shosse_dom_87b"
+    }
+   ]
+  },
+  "msk-osm-way-271754898": {
+   "address": "Тихорецкий бульвар, 1 с2А",
+   "opened": [
+    {
+     "year": "2003",
+     "url": "https://shopandmall.ru/torgovye-centry/lyublinskoe_pole-moskva-tihoreckiy_bulvar_d1_str_2a"
+    }
+   ]
+  },
+  "msk-osm-way-27285692": {
+   "address": "Большая Тульская улица, 13",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/erevan_plaza-moskva-ulitsa_bolshaya_tulskaya_dom_13"
+    }
+   ]
+  },
+  "msk-osm-way-27411001": {
+   "address": "Новочеркасский бульвар, 21А",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/ekran-moskva-novocherkasskiy_bulvar__21a"
+    }
+   ]
+  },
+  "msk-osm-way-27566774": {
+   "address": "улица Земляной Вал, 33",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/atrium-moskva-ulitsa_zemlyanoy_val_dom_33"
+    }
+   ]
+  },
+  "msk-osm-way-276397562": {
+   "address": "Локомотивный проезд, 4",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/parus-moskva-lokomotivnyiy_proezd_4"
+    }
+   ]
+  },
+  "msk-osm-way-27704647": {
+   "address": "Сколковское шоссе, 27",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/kalach-moskva-skolkovskoe_shosse_d_27"
+    }
+   ]
+  },
+  "msk-osm-way-27759721": {
+   "address": "проспект Вернадского, 6",
+   "opened": [
+    {
+     "year": "2006",
+     "url": "https://shopandmall.ru/torgovye-centry/kapitoliy_na_vernadskogo-moskva-prospekt_vernadskogo_d6"
+    }
+   ]
+  },
+  "msk-osm-way-27780732": {
+   "address": "Люблинская улица, 169 к2",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/mariel-moskva-ulitsa_lyublinskaya_dom_169_korpus_2"
+    }
+   ]
+  },
+  "msk-osm-way-27787892": {
+   "address": "Нежинская улица, 11",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/planeta-moskva-ul__nezhinskaya__11"
+    }
+   ]
+  },
+  "msk-osm-way-27790583": {
+   "address": "улица Гарибальди, 23",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/panorama-moskva-ulitsa_garibaldi_dom_23_"
+    }
+   ]
+  },
+  "msk-osm-way-27811019": {
+   "address": "улица Маршала Бирюзова, 32",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/pataa-avenu-moskva-ul-marsala-biruzova-32"
+    }
+   ]
+  },
+  "msk-osm-way-27811815": {
+   "address": "Люблинская улица, 153",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/lublu-moll-moskva-ul-lublinskaa-153"
+    }
+   ]
+  },
+  "msk-osm-way-28080564": {
+   "address": "Дмитровское шоссе, 89",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/xl-1-moskva-dmitrovskoe_shosse_dom_89"
+    }
+   ]
+  },
+  "msk-osm-way-28166511": {
+   "address": "Домодедовская улица, 28",
+   "opened": [
+    {
+     "year": "1986",
+     "url": "https://shopandmall.ru/torgovye-centry/belgrad-moskva-ulitsa_domodedovskaya_dom_28"
+    }
+   ]
+  },
+  "msk-osm-way-28195585": {
+   "address": "улица Менжинского, 32",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/kondor-moskva-ul_menjinskogo_32"
+    }
+   ]
+  },
+  "msk-osm-way-28211839": {
+   "address": "Кировоградская улица, 14",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/global_siti-moskva-ulitsa_kirovogradskaya_dom_14"
+    }
+   ]
+  },
+  "msk-osm-way-28428840": {
+   "address": "Широкая улица, 13А",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/medvedkovskij-moskva-ul-sirokaa-13a"
+    }
+   ]
+  },
+  "msk-osm-way-28483781": {
+   "address": "Ленинградский проспект, 76А",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/metromarket_na_sokole-moskva-leningradskiy_prospekt_dom_76a"
+    }
+   ]
+  },
+  "msk-osm-way-28546675": {
+   "address": "Дмитровское шоссе, 133 к1",
+   "opened": [
+    {
+     "year": "2026",
+     "url": "https://shopandmall.ru/torgovye-centry/volga-moskva-dmitrovskoe_shosse__133__korp_1"
+    }
+   ]
+  },
+  "msk-osm-way-28687479": {
+   "address": "Алтуфьевское шоссе, 86 к1",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/areal-moskva-g_moskva_altufevskoe_shosse_d_86_korp1"
+    }
+   ]
+  },
+  "msk-osm-way-28995890": {
+   "address": "Нижегородская улица, 50",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/tri_d-moskva-ulitsa_nijegorodskaya_dom_50"
+    }
+   ]
+  },
+  "msk-osm-way-29451041": {
+   "address": "Новочеркасский бульвар, 10 к1",
+   "opened": [
+    {
+     "year": "2003",
+     "url": "https://shopandmall.ru/torgovye-centry/evromag-moskva-novocherkasskiy_bulvar_dom_10_korpus_1"
+    }
+   ]
+  },
+  "msk-osm-way-29502665": {
+   "address": "Зеленодольская улица, 40",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/budapesht-moskva-ul_zelenodolskaya_d40"
+    }
+   ]
+  },
+  "msk-osm-way-29612069": {
+   "address": "Открытое шоссе, 4 с1",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/yantar-moskva-otkrytoe_shosse__4__str__1"
+    }
+   ]
+  },
+  "msk-osm-way-297864497": {
+   "address": "Чечёрский проезд, 51",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/butovo_moll-moskva-poselenie_voskresenskoe_d_yazovo_yujnoe_butovo"
+    }
+   ]
+  },
+  "msk-osm-way-30051701": {
+   "address": "улица Барклая, 10А",
+   "opened": [
+    {
+     "year": "2006",
+     "url": "https://shopandmall.ru/torgovye-centry/fili-moskva-ul_barklaya_d_10a"
+    }
+   ]
+  },
+  "msk-osm-way-30131239": {
+   "address": "Сиреневый бульвар, 31",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/sofiya-moskva-sirenevyy_bulvar__31"
+    }
+   ]
+  },
+  "msk-osm-way-30158914": {
+   "address": "Севастопольский проспект, 11Е",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/kapitoliy_sevastopolskiy-moskva-sevastopolskiy_prospekt__11e"
+    }
+   ]
+  },
+  "msk-osm-way-30159186": {
+   "address": "Большая Черёмушкинская улица, 1",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/rio-moskva-ulitsa_bolshaya_cheremushkinskaya_dom_1_"
+    }
+   ]
+  },
+  "msk-osm-way-30427071": {
+   "address": "улица Линии Октябрьской Железной Дороги, 2 с2",
+   "opened": [
+    {
+     "year": "2017",
+     "url": "https://shopandmall.ru/torgovye-centry/vega-moskva-ul__linii_oktyabrskoy_zheleznoy_dorogi__d__2__str__2"
+    }
+   ]
+  },
+  "msk-osm-way-312258864": {
+   "address": "проспект Вернадского, 86А",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/avenue_south-west-moskva-prosp_vernadskogo_86a"
+    }
+   ]
+  },
+  "msk-osm-way-31266457": {
+   "address": "Волоколамское шоссе, 103",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/gvozd-diskont-moskva-volokolamskoe_shosse_103"
+    }
+   ]
+  },
+  "msk-osm-way-31543763": {
+   "address": "Митинская улица, 36 к1",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/kovcheg-moskva-ul_mitinskaya_d_36_korp_1"
+    }
+   ]
+  },
+  "msk-osm-way-315490755": {
+   "address": "Литовский бульвар, 22",
+   "opened": [
+    {
+     "year": "1983",
+     "url": "https://shopandmall.ru/torgovye-centry/yasenevo-moskva-litovskiy_bulvar_dom_22_"
+    }
+   ]
+  },
+  "msk-osm-way-31645464": {
+   "address": "Пятницкое шоссе, 39",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/mandarin-moskva-pyatnitskoe_shosse_39"
+    }
+   ]
+  },
+  "msk-osm-way-316789607": {
+   "address": "Мичуринский проспект, 27",
+   "opened": [
+    {
+     "year": "2015",
+     "url": "https://shopandmall.ru/torgovye-centry/tiara-moskva-michurinskiy_prospekt__d__27"
+    }
+   ]
+  },
+  "msk-osm-way-32281941": {
+   "address": "Вешняковская улица, 18А",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/megakom_veshnyakovskaya-moskva-ulitsa_veshnyakovskaya_dom18a"
+    }
+   ]
+  },
+  "msk-osm-way-33544010": {
+   "address": "Ярцевская улица, 25А",
+   "opened": [
+    {
+     "year": "2003",
+     "url": "https://shopandmall.ru/torgovye-centry/tramplin-moskva-ulitsa_yartsevskaya_dom_25"
+    }
+   ]
+  },
+  "msk-osm-way-34944499": {
+   "address": "проспект Андропова, 23",
+   "opened": [
+    {
+     "year": "2006",
+     "url": "https://shopandmall.ru/torgovye-centry/tc_kolomenskiy-moskva-pr-t_andropova__23"
+    }
+   ]
+  },
+  "msk-osm-way-35550690": {
+   "address": "площадь Киевского Вокзала, 2",
+   "opened": [
+    {
+     "year": "2006",
+     "url": "https://shopandmall.ru/torgovye-centry/evropeyskiy-moskva-ploschad_kievskogo_vokzala_dom_2"
+    }
+   ]
+  },
+  "msk-osm-way-35695517": {
+   "address": "улица Покрышкина, 5",
+   "opened": [
+    {
+     "year": "2014",
+     "url": "https://shopandmall.ru/torgovye-centry/nikulino-moskva-ul_pokryishkina_5"
+    }
+   ]
+  },
+  "msk-osm-way-35770361": {
+   "address": "Луганская улица, 5",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/stark-moskva-ulluganskaa-d5"
+    }
+   ]
+  },
+  "msk-osm-way-358896988": {
+   "address": "улица Борисовские Пруды, 26 к2",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/bravo-moskva-ul_borisovskie_prudyi_vl26_str2"
+    }
+   ]
+  },
+  "msk-osm-way-35902078": {
+   "address": "Коломенская улица, 17",
+   "opened": [
+    {
+     "year": "1985",
+     "url": "https://shopandmall.ru/torgovye-centry/okean-moskva-ul_kolomenskaya_d_17"
+    }
+   ]
+  },
+  "msk-osm-way-36938963": {
+   "address": "Профсоюзная улица, 61А",
+   "opened": [
+    {
+     "year": "2003",
+     "url": "https://shopandmall.ru/torgovye-centry/kalujskiy-moskva-ulitsa_profsoyuznaya_dom_61a"
+    }
+   ]
+  },
+  "msk-osm-way-370305970": {
+   "address": "улица Ленинская Слобода, 26",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/roomer-moskva-ul_leninskaya_cloboda_26"
+    }
+   ]
+  },
+  "msk-osm-way-370920606": {
+   "address": "Митинская улица, 40",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/mitino-moskva-mitinskaya_40"
+    }
+   ]
+  },
+  "msk-osm-way-37168416": {
+   "address": "Рябиновая улица, 41 к1",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/madex-moskva-ryabinovaya_d_41_k1_str6"
+    }
+   ]
+  },
+  "msk-osm-way-37214138": {
+   "address": "Ореховый бульвар, 22А",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/oblaka-moskva-orehovyiy_bulvar_dom_22a_"
+    }
+   ]
+  },
+  "msk-osm-way-37447006": {
+   "address": "Кутузовский проспект, 48",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/vremena_goda-moskva-kutuzovskiy_prospekt_dom_48"
+    }
+   ]
+  },
+  "msk-osm-way-376457689": {
+   "address": "Флотская улица, 7 с1",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/flotiliya-moskva-ul_flotskaya_7_str_1"
+    }
+   ]
+  },
+  "msk-osm-way-37954132": {
+   "address": "улица Лескова, 14",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/budapesht-moskva-ul_leskova_14"
+    }
+   ]
+  },
+  "msk-osm-way-38106163": {
+   "address": "Варшавское шоссе, 97",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/retail_park-moskva-varshavskoe_shosse_dom_97_"
+    }
+   ]
+  },
+  "msk-osm-way-38866851": {
+   "address": "Профсоюзная улица, 56",
+   "opened": [
+    {
+     "year": "2004",
+     "url": "https://shopandmall.ru/torgovye-centry/cheremushki-moskva-ul_profsoyuznaya_56"
+    }
+   ]
+  },
+  "msk-osm-way-389700366": {
+   "address": "Каширское шоссе, 19 к1",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/kashirskiy_dvor-moskva-kashirskoe_shosse_d_19_korp_1"
+    }
+   ]
+  },
+  "msk-osm-way-39757608": {
+   "address": "Саянская улица, 9",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/mesto_vstrechi_sayany-moskva-ul_sayanskaya__9"
+    }
+   ]
+  },
+  "msk-osm-way-40379444": {
+   "address": "Профсоюзная улица, 129А",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/prints_plaza-moskva-ulitsa_profsoyuznaya_dom_129a"
+    }
+   ]
+  },
+  "msk-osm-way-40379742": {
+   "address": "Новоясеневский проспект, 1",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/spektr-moskva-novoyasenevskiy_pr-t_d1"
+    }
+   ]
+  },
+  "msk-osm-way-40522978": {
+   "address": "Профсоюзная улица, 109 к2",
+   "opened": [
+    {
+     "year": "2003",
+     "url": "https://shopandmall.ru/torgovye-centry/koni_aylend-moskva-profsoyuznaya_ulitsa_dom_109_korp_2"
+    }
+   ]
+  },
+  "msk-osm-way-40595090": {
+   "address": "Бесединское шоссе, 15",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/moll_gelleri_brateevo-moskva-proektiruemyiy_proezd_5396_dom_15"
+    }
+   ]
+  },
+  "msk-osm-way-41984338": {
+   "address": "Вешняковская улица, 22А",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/veshnyakovskiy_passaj-moskva-ulitsa_veshnyakovskaya_dom_22a"
+    }
+   ]
+  },
+  "msk-osm-way-42268720": {
+   "address": "бульвар Дмитрия Донского, 8 к1",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/kliffstor-moskva-dmitriya_donskogo_b-r_dom_8_kor_1"
+    }
+   ]
+  },
+  "msk-osm-way-42451908": {
+   "address": "Куликовская улица, 9",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/grand-apelsin-moskva-ul-kulikovskaa-d9"
+    }
+   ]
+  },
+  "msk-osm-way-42454294": {
+   "address": "Бибиревская улица, 10 к2",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/lenta-moskva-ul-bibirevskaa-d-10-korp-2"
+    }
+   ]
+  },
+  "msk-osm-way-437181259": {
+   "address": "Святоозёрская улица, 1А",
+   "opened": [
+    {
+     "year": "2016",
+     "url": "https://shopandmall.ru/torgovye-centry/kosino_park-moskva-ulica_svyatoozerskaya__5"
+    }
+   ]
+  },
+  "msk-osm-way-43838113": {
+   "address": "улица Юных Ленинцев, 52",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/vysota-moskva-ul_yunyh_lenincev_52"
+    }
+   ]
+  },
+  "msk-osm-way-45493034": {
+   "address": "улица Красная Сосна, 2А",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/kompas-moskva-ulitsa_krasnaya_sosna_dom_2a"
+    }
+   ]
+  },
+  "msk-osm-way-45657052": {
+   "address": "Строгинский бульвар, 1",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/darya-moskva-stroginskiy_bulvar_dom_1"
+    }
+   ]
+  },
+  "msk-osm-way-45657068": {
+   "address": "Тушинская улица, 17",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/prazdnik-moskva-ulitsa_tushinskaya_dom_17"
+    }
+   ]
+  },
+  "msk-osm-way-45830418": {
+   "address": "Щёлковское шоссе, 100 к100",
+   "opened": [
+    {
+     "year": "1995",
+     "url": "https://shopandmall.ru/torgovye-centry/schelkovo-moskva-schelkovskoe_shosse_dom_100"
+    }
+   ]
+  },
+  "msk-osm-way-45980294": {
+   "address": "Кустанайская улица, 6",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/stolitsa_zyablikovo-moskva-ulitsa_kustanayskaya_dom_6"
+    }
+   ]
+  },
+  "msk-osm-way-46181949": {
+   "address": "Енисейская улица, 19 к1",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/raduzhnyy-moskva-ul_eniseyskaya_19_k1"
+    }
+   ]
+  },
+  "msk-osm-way-46932080": {
+   "address": "Волгоградский проспект, 125",
+   "opened": [
+    {
+     "year": "2000",
+     "url": "https://shopandmall.ru/torgovye-centry/miraj-moskva-volgogradskiy_prospekt_dom_125"
+    }
+   ]
+  },
+  "msk-osm-way-48165282": {
+   "address": "Новоясеневский проспект, 11",
+   "opened": [
+    {
+     "year": "2006",
+     "url": "https://shopandmall.ru/torgovye-centry/fort_yasenevo-moskva-novoyasenevskiy_prospekt__dom_11"
+    }
+   ]
+  },
+  "msk-osm-way-48201248": {
+   "address": "Планерная улица, 7",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/tpu_planernaya-moskva-ul_planernaya__d_7"
+    }
+   ]
+  },
+  "msk-osm-way-48533152": {
+   "address": "Россошанский проезд, 3",
+   "opened": [
+    {
+     "year": "2013",
+     "url": "https://shopandmall.ru/torgovye-centry/praga-moskva-rossoshanskiy_proezd_d_3"
+    }
+   ]
+  },
+  "msk-osm-way-48918836": {
+   "address": "улица Шаболовка, 56",
+   "opened": [
+    {
+     "year": "2025",
+     "url": "https://shopandmall.ru/torgovye-centry/mesto-vstreci-almaz-moskva-ul-sabolovka-56"
+    }
+   ]
+  },
+  "msk-osm-way-49260525": {
+   "address": "Инженерная улица, 1",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/mars-moskva-inzhenernaya_ul_1"
+    }
+   ]
+  },
+  "msk-osm-way-49432186": {
+   "address": "Каширское шоссе, 19 к2",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/kashirskiy_dvor-moskva-kashirskoe_shosse_dom_19_korpus_2"
+    }
+   ]
+  },
+  "msk-osm-way-49922415": {
+   "address": "Большая Семёновская улица, 16",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/serebryanyiy_dom-moskva-ulitsa_bolshaya_semenovskaya_dom_16"
+    }
+   ]
+  },
+  "msk-osm-way-51498333": {
+   "address": "Балаклавский проспект, 5А",
+   "opened": [
+    {
+     "year": "1988",
+     "url": "https://shopandmall.ru/torgovye-centry/shtaer-chertanovo-moskva-balaklavskiy_prospekt_5a"
+    }
+   ]
+  },
+  "msk-osm-way-51498383": {
+   "address": "Варшавское шоссе, 95 к1",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/aerobus-moskva-varshavskoe_shosse_dom_95_korp_1"
+    }
+   ]
+  },
+  "msk-osm-way-52045478": {
+   "address": "Мытищи, улица Селезнёва, 33",
+   "opened": [
+    {
+     "year": "2006",
+     "url": "https://shopandmall.ru/torgovye-centry/perlovskiy-mytischi-ul_selezneva_d_33"
+    },
+    {
+     "year": "2007",
+     "url": "https://www.tcperlovsky.ru/"
+    }
+   ]
+  },
+  "msk-osm-way-52060022": {
+   "address": "Мытищи, улица Щербакова, 2 к1",
+   "opened": [
+    {
+     "year": "2019",
+     "url": "https://shopandmall.ru/torgovye-centry/yauza-mytischi-ul_scherbakova_d_2_kor_1"
+    }
+   ]
+  },
+  "msk-osm-way-52242064": {
+   "address": "Большая Филёвская улица, 3",
+   "opened": [
+    {
+     "year": "2001",
+     "url": "https://shopandmall.ru/torgovye-centry/akvarel-moskva-ul_b_filevskaya_d_3"
+    }
+   ]
+  },
+  "msk-osm-way-52499668": {
+   "address": "Вернисажная улица, 13",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/novocherkizovskiy-moskva-ul_vernisazhnaya_13"
+    }
+   ]
+  },
+  "msk-osm-way-52503600": {
+   "address": "улица Большая Якиманка, 22",
+   "opened": [
+    {
+     "year": "1988",
+     "url": "https://shopandmall.ru/torgovye-centry/gimeney-moskva-ulitsa_bolshaya_yakimanka_dom_22"
+    }
+   ]
+  },
+  "msk-osm-way-52661703": {
+   "address": "Трубная площадь, 2",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/neglinnaya_plaza-moskva-trubnaya_ploschad_dom_2"
+    }
+   ]
+  },
+  "msk-osm-way-52977880": {
+   "address": "Никольская улица, 10",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/nikolskaya_plaza-moskva-ulitsa_nikolskaya_dom_10"
+    }
+   ]
+  },
+  "msk-osm-way-53558935": {
+   "address": "улица Поляны, 8",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/viva-moskva-ul_polyanyi_8"
+    }
+   ]
+  },
+  "msk-osm-way-546807297": {
+   "address": "Каширское шоссе, 61Г",
+   "opened": [
+    {
+     "year": "2018",
+     "url": "https://shopandmall.ru/torgovye-centry/kashirskaya_plaza-moskva-kashirskoe_sh_shipilovkaya_ul"
+    }
+   ]
+  },
+  "msk-osm-way-54738804": {
+   "address": "Перовская улица, 61А",
+   "opened": [
+    {
+     "year": "2018",
+     "url": "https://shopandmall.ru/torgovye-centry/perovo_moll-moskva-ul__perovskaya__d_61_a"
+    }
+   ]
+  },
+  "msk-osm-way-58210956": {
+   "address": "Большая Тульская улица, 11",
+   "opened": [
+    {
+     "year": "2008",
+     "url": "https://shopandmall.ru/torgovye-centry/tulskiy_-moskva-ulitsa_bolshaya_tulskaya_dom_11"
+    }
+   ]
+  },
+  "msk-osm-way-59696115": {
+   "address": "Кировоградская улица, 24А",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/prajskiy_grad-moskva-ulitsa_kirovogradskaya_dom_24a"
+    }
+   ]
+  },
+  "msk-osm-way-66587780": {
+   "address": "проспект Андропова, 8",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/megapolis-moskva-prospekt_andropova_dom_10_str6"
+    }
+   ]
+  },
+  "msk-osm-way-679606869": {
+   "address": "Поречная улица, 10",
+   "opened": [
+    {
+     "year": "2015",
+     "url": "https://shopandmall.ru/torgovye-centry/mari-moskva-ul_porechnaya_vl_10"
+    }
+   ]
+  },
+  "msk-osm-way-699915599": {
+   "address": "Ясногорская улица, 7А",
+   "opened": [
+    {
+     "year": "2019",
+     "url": "https://shopandmall.ru/torgovye-centry/etazhi-moskva-ul_yasnogorskaya_7a"
+    }
+   ]
+  },
+  "msk-osm-way-744446910": {
+   "address": "Ставропольский проезд, 7",
+   "opened": [
+    {
+     "year": "2019",
+     "url": "https://shopandmall.ru/torgovye-centry/more-moskva-stavropolskiy_proezd_7"
+    }
+   ]
+  },
+  "msk-osm-way-745705993": {
+   "address": "Чонгарский бульвар, 7",
+   "opened": [
+    {
+     "year": "2019",
+     "url": "https://shopandmall.ru/torgovye-centry/angara-moskva-chongarskiy_bulvar_7"
+    }
+   ]
+  },
+  "msk-osm-way-76131173": {
+   "address": "Можайское шоссе, 31 к1",
+   "opened": [
+    {
+     "year": "1982",
+     "url": "https://shopandmall.ru/torgovye-centry/univermag_molodezhnyy-moskva-mozhayskoe_shosse__dom_31_korp__1"
+    }
+   ]
+  },
+  "msk-osm-way-77761990": {
+   "address": "Багратионовский проезд, 5",
+   "opened": [
+    {
+     "year": "2009",
+     "url": "https://shopandmall.ru/torgovye-centry/filion-moskva-bagrationovskiy_proezd_5"
+    }
+   ]
+  },
+  "msk-osm-way-778385640": {
+   "address": "Беломорская улица, 16А",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/neva-moskva-ul_belomorskaya_16a"
+    }
+   ]
+  },
+  "msk-osm-way-79685522": {
+   "address": "Цветной бульвар, 15 с1",
+   "opened": [
+    {
+     "year": "2010",
+     "url": "https://shopandmall.ru/torgovye-centry/tsvetnoy-moskva-tsvetnoy_bulvar_15_str_1"
+    }
+   ]
+  },
+  "msk-osm-way-830770316": {
+   "address": "Аминьевское шоссе, 6",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/trc_na_aminevskom_shosse-moskva-aminevskoe_shosse_15"
+    }
+   ]
+  },
+  "msk-osm-way-839270836": {
+   "address": "Кавказский бульвар, 17",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/elbrus-moskva-kavkazskiy_bulvar_17"
+    }
+   ]
+  },
+  "msk-osm-way-856361263": {
+   "address": "Щёлковское шоссе, 75",
+   "opened": [
+    {
+     "year": "2020",
+     "url": "https://shopandmall.ru/torgovye-centry/schelkovskiy-moskva-schelkovskoe_shosse_75"
+    }
+   ]
+  },
+  "msk-osm-way-86413876": {
+   "address": "улица Новый Арбат, 36 с3",
+   "opened": [
+    {
+     "year": "2007",
+     "url": "https://shopandmall.ru/torgovye-centry/sfera-moskva-ul_novyiy_arbat_d_36_str_3"
+    }
+   ]
+  },
+  "msk-osm-way-86969237": {
+   "address": "улица Пришвина, 26",
+   "opened": [
+    {
+     "year": "2002",
+     "url": "https://shopandmall.ru/torgovye-centry/million_melochey-moskva-_ulitsa_prishvina_dom_26"
+    }
+   ]
+  },
+  "msk-osm-way-873448525": {
+   "address": "Новоухтомское шоссе, 2А",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/gorod_kosino-moskva-novouhtomskoe_shosse_2a"
+    }
+   ]
+  },
+  "msk-osm-way-890968986": {
+   "address": "улица Богданова, 19",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/solncevo-moskva-ul__bogdanova__19"
+    }
+   ]
+  },
+  "msk-osm-way-91243295": {
+   "address": "Снежная улица, 26",
+   "opened": [
+    {
+     "year": "2012",
+     "url": "https://shopandmall.ru/torgovye-centry/snezhnaya_26-moskva-ul_snezhnaya__26"
+    }
+   ]
+  },
+  "msk-osm-way-928442186": {
+   "address": "Мытищи, Станционная улица, 7",
+   "opened": [
+    {
+     "year": "2018",
+     "url": "https://shopandmall.ru/torgovye-centry/artimoll-mytischi-ul_stancionnaya_d_7"
+    }
+   ]
+  },
+  "msk-osm-way-93716578": {
+   "address": "Булатниковская улица, 9А",
+   "opened": [
+    {
+     "year": "2022",
+     "url": "https://shopandmall.ru/torgovye-centry/mesto-vstreci-birusinka-moskva-ulica-bulatnikovskaa-9a"
+    }
+   ]
+  },
+  "msk-osm-way-956288858": {
+   "address": "Чертановская улица, 20 с3",
+   "opened": [
+    {
+     "year": "2021",
+     "url": "https://shopandmall.ru/torgovye-centry/gravitaciya-moskva-ul__chertanovskaya_d__20_str__3"
+    }
+   ]
+  },
+  "msk-osm-way-95817159": {
+   "address": "Мытищи, Коммунистическая улица, 1",
+   "opened": [
+    {
+     "year": "2005",
+     "url": "https://shopandmall.ru/torgovye-centry/xl_family_outlet-mytischi-ulica_kommunisticheskaya_dom_1"
+    }
+   ]
+  },
+  "msk-osm-way-961576186": {
+   "address": "улица Усиевича, 12",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/baku-moskva-ul__usievicha__12"
+    }
+   ]
+  },
+  "msk-osm-way-995339143": {
+   "address": "Первомайская улица, 93",
+   "opened": [
+    {
+     "year": "2024",
+     "url": "https://shopandmall.ru/torgovye-centry/pervomayskiy_vostochnoe_izmaylovo-moskva-ul__pervomayskaya__9320"
+    }
+   ]
+  }
+ }
+}

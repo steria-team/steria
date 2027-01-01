@@ -27,7 +27,9 @@ var BuildingFieldNames = []string{"name", "address", "purpose", "original_purpos
 
 // RegisterFieldNames are known only from open registers of houses. Nobody
 // searches for them, so a card mentions them only when there is a value.
-var RegisterFieldNames = []string{"floors", "series"}
+// "opened" is the year in which a shopping centre opened. It is never the year
+// of construction and never fills "years".
+var RegisterFieldNames = []string{"floors", "series", "opened"}
 
 var allFieldNames = append(append([]string{}, BuildingFieldNames...), RegisterFieldNames...)
 
