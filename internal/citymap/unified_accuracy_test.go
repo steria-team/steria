@@ -24,7 +24,7 @@ func TestUnifiedAccuracySameJobPreserveBaselineAndHideOnlyUnsupported(t *testing
 	strict := ProjectUnifiedAccuracy(d, "strict")
 	balanced := ProjectUnifiedAccuracy(d, "balanced")
 	wide := ProjectUnifiedAccuracy(d, "expanded")
-	if strict.BuildingFacts["style"].Confidence != "unknown" || strict.BuildingFacts["years"].Confidence != "unknown" || strict.BuildingFacts["purpose"].Confidence != "unknown" || strict.BuildingFacts["architect"].Value != "Иванов" || strict.BuildingFacts["original_purpose"].Value != "Жилой дом" || strict.BuildingFacts["address"].Value == "" || len(strict.FilteredFields) != 3 || len(strict.FoundFields) != 1 {
+	if strict.BuildingFacts["style"].Confidence != "unknown" || strict.BuildingFacts["years"].Confidence != "unknown" || strict.BuildingFacts["purpose"].Confidence != "unknown" || strict.BuildingFacts["architect"].Confidence != "unknown" || strict.BuildingFacts["original_purpose"].Value != "Жилой дом" || strict.BuildingFacts["address"].Value == "" || len(strict.FilteredFields) != 4 || len(strict.FoundFields) != 1 {
 		t.Fatal(strict)
 	}
 	if balanced.BuildingFacts["years"].Confidence != "unknown" || balanced.BuildingFacts["style"].Value != "Модерн" || !balanced.BuildingFacts["purpose"].Conflict || len(balanced.FilteredFields) != 1 {
@@ -110,4 +110,81 @@ func TestUnifiedReadReasonBounds(t *testing.T) {
 	if validUnifiedDiagnostics(d) {
 		t.Fatal("arbitrary diagnostic reason accepted")
 	}
+}
+
+func TestStrictVerifiedOnlyEveryHistoricalAndRegisterField(t *testing.T) {
+	fact := func(value, confidence, path string) Fact {
+		return Fact{Value: value, Confidence: confidence, Source: Source{URL: "https://example.org/" + path}}
+	}
+	falseFlag := false
+	rejected := fact("Unverified old value", "verified", "old")
+	rejected.Verified = &falseFlag
+	claims := houses.BuildBuildingFacts(map[string][]Fact{
+		"name":             {fact("Navigation name", "map_derived", "name")},
+		"address":          {fact("Navigation address", "source_reported", "address")},
+		"years":            {fact("1910", "source_reported", "import"), fact("1911", "ai_found", "model")},
+		"style":            {fact("Modernism", "verified", "style"), fact("Baroque", "source_reported", "legacy-style")},
+		"architect":        {fact("Architect A", "verified", "a"), fact("Architect B", "verified", "b"), fact("Architect C", "ai_found", "c")},
+		"purpose":          {fact("Warehouse", "map_derived", "purpose")},
+		"original_purpose": {rejected},
+		"floors":           {fact("5", "source_reported", "floors")},
+		"series":           {fact("A-1", "verified", "series"), fact("B-2", "ai_found", "series2")},
+	})
+	// A legacy scalar alone never carries usable source evidence.
+	claims["purpose"] = houses.BuildingFact{Value: "Old scalar", Confidence: "verified"}
+	before := UnifiedDetail{JobID: "fixed", FactsRevision: "source-revision", Status: "partial", SearchAvailable: true, EntryAvailable: true, FreeSearchAvailable: true, Reason: "known cache", BuildingFacts: claims, FoundFields: []string{"years", "style", "purpose", "architect"}, Quota: UnifiedQuota{Owner: true, BudgetRemainingMilliRub: 200000}}
+	strict := ProjectUnifiedAccuracy(before, "strict")
+	for _, field := range []string{"years", "purpose", "original_purpose", "floors"} {
+		f := strict.BuildingFacts[field]
+		if f.Value != "" || f.Confidence != "unknown" || f.Conflict || len(f.Sources) != 0 || !fieldIn(strict.FilteredFields, field) {
+			t.Fatal("unverified field visible", field, f, strict.FilteredFields)
+		}
+	}
+	for _, field := range []string{"name", "address"} {
+		if strict.BuildingFacts[field].Value != before.BuildingFacts[field].Value || fieldIn(strict.FilteredFields, field) {
+			t.Fatal("navigation identity hidden", field, strict)
+		}
+	}
+	if f := strict.BuildingFacts["style"]; f.Value != "Modernism" || f.Confidence != "verified" || f.Conflict || len(f.Sources) != 1 || fieldIn(strict.FilteredFields, "style") {
+		t.Fatal("verified style lost", f)
+	}
+	if f := strict.BuildingFacts["series"]; f.Value != "A-1" || f.Confidence != "verified" || f.Conflict || len(f.Sources) != 1 {
+		t.Fatal("verified registry lost", f)
+	}
+	if f := strict.BuildingFacts["architect"]; !f.Conflict || f.Value != "" || f.Confidence != "conflict" || len(f.Sources) != 2 {
+		t.Fatal("verified-only contradiction lost", f)
+	}
+	for field, f := range strict.BuildingFacts {
+		if field == "name" || field == "address" {
+			continue
+		}
+		for _, s := range f.Sources {
+			if s.Confidence != "verified" || !s.IsVerified() {
+				t.Fatal("nonverified source retained", field, s)
+			}
+		}
+	}
+	if strict.JobID != before.JobID || strict.FactsRevision != before.FactsRevision || strict.Status != before.Status || strict.SearchAvailable != before.SearchAvailable || strict.EntryAvailable != before.EntryAvailable || strict.FreeSearchAvailable != before.FreeSearchAvailable || strict.Quota != before.Quota || strict.Reason != before.Reason {
+		t.Fatal("presentation changed persisted state/admission", strict)
+	}
+	if fieldIn(strict.MissingFields, "floors") || fieldIn(strict.MissingFields, "series") || fieldIn(strict.MissingFields, "architect") || fieldIn(strict.FoundFields, "years") || fieldIn(strict.FoundFields, "purpose") {
+		t.Fatal("search target scope changed", strict)
+	}
+	// Expanded and balanced read the original accepted evidence, never the
+	// strict projection. Toggling cannot discard a conflicting stored source.
+	wide := ProjectUnifiedAccuracy(before, "expanded")
+	if b, _ := json.Marshal(before.BuildingFacts); string(b) != mustPrecisionJSON(t, wide.BuildingFacts) {
+		t.Fatal("expanded changed stored facts")
+	}
+	if !wide.BuildingFacts["style"].Conflict || wide.BuildingFacts["floors"].Value != "5" || len(wide.BuildingFacts["architect"].Sources) != 3 {
+		t.Fatal(wide)
+	}
+}
+func mustPrecisionJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, e := json.Marshal(v)
+	if e != nil {
+		t.Fatal(e)
+	}
+	return string(b)
 }
