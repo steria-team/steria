@@ -263,7 +263,7 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 				return h, ok
 			}
 		}
-		return publicReadOnlyHandler(handler, ownerOnlyHandler(handler, visitors), visitors, media)
+		return publicReadOnlyHandler(handler, ownerOnlyHandler(handler, visitors), visitors, media, index)
 	}
 	if onlyOwner {
 		return ownerOnlyHandler(handler, visitors)

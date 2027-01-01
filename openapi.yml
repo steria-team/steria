@@ -58,21 +58,24 @@ paths:
 
   /v1/city/houses:
     get:
+      description: В публичном режиме для гостя city=spb дополнительно поддерживает семь закреплённых точных ID из существующего каталога, с legacy_id в каждой строке. Не использует локальные фото приложения, внешние запросы или ИИ. Приватный режим и владелец сохраняют прежнее поведение SPb.
       summary: Исследованные карточки Самуи и импортированные источниковые карточки мегаполисов (без оплаты)
       parameters:
         - name: city
           in: query
           required: true
-          schema: {type: string, enum: [samui, msk, bangkok, nyc]}
+          description: spb доступен только гостю включённого публичного режима.
+          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
         - name: offset
           in: query
           schema: {type: integer, minimum: 0, default: 0}
         - name: limit
           in: query
+          description: По умолчанию 20, для гостевого SPb 6.
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
         '200':
-          description: Самуи по времени проверки; мегаполисы по стабильным ID импортированных карточек
+          description: Самуи по времени проверки; мегаполисы по стабильным ID импортированных карточек; гостевой SPb по семи закреплённым legacy ID
           content:
             application/json:
               schema:
@@ -82,7 +85,11 @@ paths:
                   houses:
                     type: array
                     items:
-                      $ref: '#/components/schemas/House'
+                      allOf:
+                        - $ref: '#/components/schemas/House'
+                        - type: object
+                          properties:
+                            legacy_id: {type: string, pattern: '^[0-9a-f]{16}$', description: Exact catalog identity in guest SPb feed only}
                   featured_houses:
                     type: array
                     maxItems: 7
