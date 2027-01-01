@@ -96,6 +96,7 @@ type Feature struct {
 	center        []float64
 	rings         [][][][]float64
 	house         *houses.House
+	reviewedLegacyID string // private, derived from exact immutable source input
 	offset        int64
 	bytes         int
 	metroSnapshot string
@@ -357,6 +358,7 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 					}
 					f = raw.Feature
 					f.Properties = raw.Properties.Properties
+					f.reviewedLegacyID = raw.reviewedSingerLegacyID()
 					if _, reviewed := freeBuildingOverlay.byFeature[c.ID+"/"+f.ID]; reviewed {
 						if binding, ok := raw.freeSource(); ok {
 							if idx.freeBindings == nil {
@@ -428,13 +430,16 @@ func acceptFeature(f *Feature, c *City, idx *cityIndex, legacy *houses.Index) er
 	if c.ID == "spb" && legacy != nil {
 		var h houses.House
 		var ok bool
-		if f.Properties.LegacyID != "" {
+		if f.reviewedLegacyID == singerLegacyID {
+			h, ok = legacy.ByID(singerLegacyID)
+			ok = ok && singerLegacyMatches(h)
+		} else if f.Properties.LegacyID != "" {
 			h, ok = legacy.ByID(f.Properties.LegacyID)
 		} else if f.Properties.Address != "" {
 			h, ok = legacy.Find(f.Properties.Address)
 			ok = ok && sameText(h.Address, f.Properties.Address)
 		}
-		if ok && h.Lat != nil && h.Lon != nil && f.includes(*h.Lon, *h.Lat) && (sameText(h.Address, f.Properties.Address) || sameText(h.Name, f.Properties.Name) || f.Properties.LegacyID == h.ID() && f.Geometry.Type == "Point" && *h.Lat == f.center[1] && *h.Lon == f.center[0]) {
+		if ok && h.Lat != nil && h.Lon != nil && f.includes(*h.Lon, *h.Lat) && (f.reviewedLegacyID == singerLegacyID && h.ID() == singerLegacyID || sameText(h.Address, f.Properties.Address) || sameText(h.Name, f.Properties.Name) || f.Properties.LegacyID == h.ID() && f.Geometry.Type == "Point" && *h.Lat == f.center[1] && *h.Lon == f.center[0]) {
 			f.house = &h
 			f.Properties.LegacyID = h.ID()
 			f.Properties.HasInfo = true
