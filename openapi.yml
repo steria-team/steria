@@ -2749,7 +2749,7 @@ components:
         site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
-          description: Только публичные имя/назначение объекта внутри здания; не факты здания
+          description: Только публичные сведения о месте или организации, не факты здания; address для Самуи — отдельно отмеченный вероятный адрес места, не адрес контура
           additionalProperties: {type: object}
         managed_site_available: {type: boolean}
         research_algorithm: {type: string, enum: [classic, managed]}
@@ -2818,6 +2818,7 @@ components:
         site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
+          description: Публичные сведения о месте или организации; address для Самуи не является адресом отдельного здания
           additionalProperties: {type: object}
         research_info:
           type: object
