@@ -34,18 +34,16 @@ func OwnerOnlyEnabled() bool { return auth.OwnerOnlyEnabled() }
 // without requiring Railway variable access; only explicit emergency off
 // restores the prior compatible data API. Existing owner sessions stay valid.
 func NewOwnerOnlyDefault(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
-	configured, public := publicReadMode()
-	public = public && visitors != nil && len(visitors.OwnerProviderNames()) == 1
-	// A configured public switch never selects the old compatibility mode.
-	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled() || configured, public, configuredPublicMedia(public), maps...)
+	guests := guestReadsEnabled() && visitors != nil && len(visitors.OwnerProviderNames()) == 1
+	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled(), guests, maps...)
 }
 
 func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner bool, maps ...*citymap.Map) http.Handler {
-	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, onlyOwner, false, nil, maps...)
+	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, onlyOwner, false, maps...)
 }
 
-func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner, publicRead bool, media *publicMedia, maps ...*citymap.Map) http.Handler {
-	onlyOwner = onlyOwner || publicRead
+func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner, guestReads bool, maps ...*citymap.Map) http.Handler {
+	onlyOwner = onlyOwner || guestReads
 	mux := http.NewServeMux()
 	lookup := houseLookup{legacy: index}
 	if len(maps) > 0 {
@@ -108,12 +106,6 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 	mux.HandleFunc("POST /v1/architect/biography", biography(index, biographer, visitors))
 	mux.HandleFunc("OPTIONS /v1/architect/biography", preflight("GET, HEAD, POST, OPTIONS"))
 	photos := newPhotoProxy(photoLookup)
-	inventory := mediaInventory{legacy: index, maps: lookup.maps, photos: photos, publicMedia: media}
-	if local, ok := illustrator.(interface{ MediaInventoryDirectory() string }); ok {
-		inventory.drawingDir = local.MediaInventoryDirectory()
-	}
-	addMediaInventory(mux, visitors, inventory)
-
 	mux.Handle("GET "+houses.PhotoPath+"{id}", photos)
 	mux.HandleFunc("GET "+illustrationPath+"{id}", illustration(lookup, illustrator))
 	drawingLock := &sync.Mutex{}
@@ -155,7 +147,7 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 	mux.HandleFunc("POST "+purposePath+"{id}", startPurpose(index, purposes, visitors))
 	mux.HandleFunc("OPTIONS "+purposePath+"{id}", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
-	addAuth(mux, visitors, onlyOwner, publicRead)
+	addAuth(mux, visitors, onlyOwner, guestReads)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
@@ -252,28 +244,12 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 		}
 		mux.ServeHTTP(writer, request)
 	})
-	if publicRead {
-		if media != nil {
-			media.lookup = func(rec publicMediaRecord) (houses.House, bool) {
-				if rec.City == "spb" {
-					return lookup.ByID(rec.HouseID)
-				}
-				if lookup.maps == nil {
-					return houses.House{}, false
-				}
-				d, ok := lookup.maps.Detail(rec.City, rec.FeatureID)
-				if !ok {
-					return houses.House{}, false
-				}
-				h, ok := d.House.(houses.House)
-				return h, ok
-			}
-		}
+	if guestReads {
 		var reads *cityLocalReads
 		if lookup.maps != nil {
 			reads = &cityLocalReads{m: lookup.maps, illustrator: illustrator, purposes: purposes}
 		}
-		return publicReadOnlyHandlerWithCityReads(handler, ownerOnlyHandler(handler, visitors), visitors, media, index, reads)
+		return guestReadHandler(handler, ownerOnlyHandler(handler, visitors), visitors, reads)
 	}
 	if onlyOwner {
 		return ownerOnlyHandler(handler, visitors)

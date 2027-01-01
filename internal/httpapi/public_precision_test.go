@@ -83,16 +83,15 @@ func TestPublicAndOwnerSameStoredRecordAccuracy(t *testing.T) {
 		return out
 	}
 	before := snapshot()
-	app := newAPIMode(nil, nil, nil, nil, "", s, true, true, nil, m)
+	app := newAPIMode(nil, nil, nil, nil, "", s, true, true, m)
 	path := "/v1/building-research/samui-osm-way-1?city=samui"
 	var baseline citymap.UnifiedDetail
 	for _, mode := range []string{"expanded", "strict", "balanced", "expanded", "strict"} {
 		url := path + "&accuracy=" + mode
 		ow := sessionRequest(app, "GET", url, owner)
-		gw := request(app, "GET", url, "")
-		vw := sessionRequest(app, "GET", url, visitor)
-		if ow.Code != 200 || gw.Code != 200 || vw.Code != 200 || gw.Body.String() != vw.Body.String() {
-			t.Fatal(mode, ow.Code, gw.Code, vw.Code)
+		gw := sessionRequest(app, "GET", url, visitor)
+		if ow.Code != 200 || gw.Code != 200 {
+			t.Fatal(mode, ow.Code, gw.Code)
 		}
 		admin := readAPIResponse[citymap.UnifiedDetail](t, ow, 200)
 		guest := readAPIResponse[publicUnifiedDTO](t, gw, 200)
@@ -145,7 +144,7 @@ func TestPublicAndOwnerSameStoredRecordAccuracy(t *testing.T) {
 	}
 	// Direct guest mutation is still denied, even after selecting strict.
 	for _, mode := range []string{"strict", "expanded"} {
-		if w := request(app, "POST", path+"&accuracy="+mode, ""); w.Code != 401 {
+		if w := sessionRequest(app, "POST", path+"&accuracy="+mode, visitor); w.Code != 403 {
 			t.Fatal(w.Code)
 		}
 	}

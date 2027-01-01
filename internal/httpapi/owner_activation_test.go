@@ -16,6 +16,8 @@ import (
 func TestProductionOwnerDefaultAndBreakGlass(t *testing.T) {
 	// The old staged false value must not prevent the shipped privacy switch.
 	t.Setenv("OWNER_ONLY_ENABLED", "false")
+	// Guests have their own tests; here they are turned off.
+	t.Setenv("PUBLIC_READ_ONLY_ENABLED", "false")
 	previous, had := os.LookupEnv("OWNER_ONLY_EMERGENCY_OFF")
 	if e := os.Unsetenv("OWNER_ONLY_EMERGENCY_OFF"); e != nil {
 		t.Fatal(e)

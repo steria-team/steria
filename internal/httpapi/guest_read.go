@@ -2,29 +2,29 @@ package httpapi
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/steria-team/steria/internal/auth"
-	"github.com/steria-team/steria/internal/houses"
 )
 
-// The public switch is deliberate and independent of legacy emergency
-// compatibility. Setting it (even incorrectly) never opens compatibility.
-func publicReadMode() (configured, enabled bool) {
-	flag := os.Getenv("PUBLIC_READ_ONLY_ENABLED")
-	configured = flag != "" || os.Getenv("PUBLIC_READ_ONLY_EMERGENCY_OFF") != ""
-	off := os.Getenv("PUBLIC_READ_ONLY_EMERGENCY_OFF")
-	ownerOff := os.Getenv("OWNER_ONLY_EMERGENCY_OFF")
-	enabled = flag == "true" && (off == "" || off == "false") && (ownerOff == "" || ownerOff == "false") && auth.OwnerOnlyEnabled()
-	return
+// Guests may read, as the owner asked on 1 January 2027: whoever signs in
+// with Yandex sees the whole collected catalogue and can start nothing that
+// costs money. It is on by default. PUBLIC_READ_ONLY_ENABLED=false or
+// PUBLIC_READ_ONLY_EMERGENCY_OFF=true leaves only the owner, and so does any
+// value that is not understood. Without the owner mode there are no guests.
+func guestReadsEnabled() bool {
+	flag, off := os.Getenv("PUBLIC_READ_ONLY_ENABLED"), os.Getenv("PUBLIC_READ_ONLY_EMERGENCY_OFF")
+	return (flag == "" || flag == "true") && (off == "" || off == "false") && auth.OwnerOnlyEnabled()
 }
 
 type publicReadKind string
@@ -165,8 +165,7 @@ func containsPublicKey(keys []string, k string) bool {
 }
 
 // Internal buffer is bounded and used only for the explicitly listed local
-// read handlers. Their output is never sent directly to a guest. In
-// particular photoProxy and illustration lookup are never entered here.
+// read handlers. Their output is never sent directly to a guest.
 const publicResponseMax = 32 << 20
 
 type publicCapture struct {
@@ -193,15 +192,41 @@ func (c *publicCapture) Write(p []byte) (int, error) {
 	return c.body.Write(p)
 }
 
-// publicReadOnlyHandler deliberately separates guest and owner routes before
-// any content router, private cache or mutation handler. Valid legacy visitor
-// tokens are projected as guests; malformed or expired supplied credentials
-// cannot silently become a public request.
-func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, media *publicMedia) http.Handler {
-	return publicReadOnlyHandlerWithCityReads(local, private, visitors, media, nil, nil)
+// Guests share the disk readers of the map with the owner, so only a few of
+// their requests work at once. The others wait a little and then are asked to
+// come back. Pictures have their own places: Commons may answer slowly.
+const (
+	guestReadSlots  = 2
+	guestMediaSlots = 8
+)
+
+var guestSlotWait = 5 * time.Second
+
+func guestSlot(w http.ResponseWriter, r *http.Request, slots chan struct{}) bool {
+	select {
+	case slots <- struct{}{}:
+		return true
+	default:
+	}
+	timer := time.NewTimer(guestSlotWait)
+	defer timer.Stop()
+	select {
+	case slots <- struct{}{}:
+		return true
+	case <-timer.C:
+		w.Header().Set("Retry-After", "2")
+		writePublicJSON(w, r, http.StatusServiceUnavailable, map[string]string{"message": "busy, try again"})
+	case <-r.Context().Done():
+	}
+	return false
 }
 
-func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *auth.Service, media *publicMedia, spbIndex *houses.Index, reads *cityLocalReads) http.Handler {
+// guestReadHandler deliberately separates guest and owner routes before any
+// content router, private cache or mutation handler. A guest is somebody
+// signed in with Yandex who is not the owner; without a valid session nothing
+// but the sign-in is open.
+func guestReadHandler(local, private http.Handler, visitors *auth.Service, reads *cityLocalReads) http.Handler {
+	readSlots, mediaSlots := make(chan struct{}, guestReadSlots), make(chan struct{}, guestMediaSlots)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		privateOwnerHeaders(w.Header())
@@ -219,7 +244,10 @@ func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *a
 			return
 		}
 		route, ok := publicRoute(r)
-		if !ok || len(r.Header.Values("Authorization")) != 0 && status != http.StatusForbidden {
+		if status == http.StatusForbidden && !visitors.Yandex(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")) {
+			status = http.StatusUnauthorized
+		}
+		if !ok || status != http.StatusForbidden {
 			writeOwnerGateDenied(w, status)
 			return
 		}
@@ -227,16 +255,17 @@ func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *a
 			writeError(w, http.StatusBadRequest, "invalid public read")
 			return
 		}
-		if route.kind == publicFeed && r.URL.Query().Get("city") == "spb" {
-			servePublicSPBFeed(w, r, spbIndex, media)
+		media := route.kind == publicPhoto || route.kind == publicDrawing
+		slots := readSlots
+		if media {
+			slots = mediaSlots
+		}
+		if !guestSlot(w, r, slots) {
 			return
 		}
+		defer func() { <-slots }()
 		if reads != nil && (route.kind == publicMap || route.kind == publicFeed) {
-			servePublicCityRead(w, r, route, *reads, media)
-			return
-		}
-		if route.kind == publicPhoto || route.kind == publicDrawing {
-			media.serve(w, r, route)
+			servePublicCityRead(w, r, route, *reads)
 			return
 		}
 		if local == nil {
@@ -252,6 +281,10 @@ func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *a
 		read.Body = http.NoBody
 		c := &publicCapture{header: make(http.Header)}
 		local.ServeHTTP(c, read)
+		if media {
+			writeGuestPicture(w, r, c)
+			return
+		}
 		if c.overflow {
 			writeError(w, http.StatusServiceUnavailable, "public data unavailable")
 			return
@@ -282,7 +315,7 @@ func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *a
 			}
 			return
 		}
-		out, allowed := projectPublicRead(route, c.body.Bytes(), media)
+		out, allowed := projectPublicRead(route, c.body.Bytes())
 		if !allowed {
 			if route.kind == publicPurpose || route.kind == publicBiography {
 				w.WriteHeader(http.StatusNoContent)
@@ -301,6 +334,31 @@ func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *a
 	})
 }
 
+// writeGuestPicture passes a finished photo or drawing. A guest cannot start
+// or follow a drawing, so for them one that is not ready does not exist.
+func writeGuestPicture(w http.ResponseWriter, r *http.Request, c *publicCapture) {
+	kind := c.header.Get("Content-Type")
+	switch {
+	case !c.overflow && c.status == http.StatusOK && strings.HasPrefix(kind, "image/"):
+	case !c.overflow && c.status == http.StatusBadGateway:
+		writePublicJSON(w, r, http.StatusBadGateway, map[string]string{"message": "could not load the picture"})
+		return
+	default:
+		writePublicJSON(w, r, http.StatusNotFound, map[string]string{"message": "no such picture"})
+		return
+	}
+	w.Header().Set("Content-Type", kind)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if link := c.header.Get("Link"); link != "" {
+		w.Header().Set("Link", link)
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(c.body.Len()))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(c.body.Bytes())
+	}
+}
+
 func writePublicJSON(w http.ResponseWriter, r *http.Request, status int, payload any) {
 	// Encode before status in case a projected value cannot be serialized.
 	b, e := json.Marshal(payload)
@@ -309,8 +367,22 @@ func writePublicJSON(w http.ResponseWriter, r *http.Request, status int, payload
 		b = []byte(`{"message":"public data unavailable"}`)
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	if r.Method != http.MethodHead {
-		_, _ = io.Copy(w, bytes.NewReader(b))
+	w.Header().Add("Vary", "Accept-Encoding")
+	compress := len(b) > 1024 && acceptsGzip(r.Header.Get("Accept-Encoding"))
+	if compress {
+		w.Header().Set("Content-Encoding", "gzip")
 	}
+	w.WriteHeader(status)
+	if r.Method == http.MethodHead {
+		return
+	}
+	if !compress {
+		_, _ = w.Write(b)
+		return
+	}
+	compressed := gzipWriters.Get().(*gzip.Writer)
+	defer gzipWriters.Put(compressed)
+	compressed.Reset(w)
+	_, _ = compressed.Write(b)
+	_ = compressed.Close()
 }

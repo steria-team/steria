@@ -320,14 +320,18 @@ func BuildBuildingFacts(claims map[string][]ResearchFact) map[string]BuildingFac
 	return out
 }
 
-// Legacy SPB is an immutable source-reported dataset; the old purpose service
+// The owner regards the old catalogue of Petersburg as verified and reliable
+// (1 January 2027), so the strict accuracy keeps it. This is about this one
+// dataset: the same source in other cities stays source_reported, and a
+// purpose guessed from the name stays map_derived. The old purpose service
 // cached a shared model result, not independently verified current use.
 func LegacyBuildingFacts(h House) map[string]BuildingFact {
 	src := ResearchSource{URL: "https://kontikimaps.ru/how-old/cities250/datasets/", Title: "How old is this house", License: "ODbL-1.0", LicenseURL: "https://opendatacommons.org/licenses/odbl/1-0/", Snapshot: "2024"}
 	set := map[string]ResearchFact{}
+	verified := true
 	add := func(k, v string) {
 		if v != "" {
-			set[k] = ResearchFact{Value: v, Source: src, Confidence: "source_reported", Evidence: "source_dataset"}
+			set[k] = ResearchFact{Value: v, Source: src, Confidence: "verified", Verified: &verified, Evidence: "source_dataset"}
 		}
 	}
 	add("name", h.Name)

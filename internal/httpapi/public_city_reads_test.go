@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,46 +15,15 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-func TestPublicCityRawBoundaryAndProjection(t *testing.T) {
+func TestPublicCityMapRejectsBrokenGeometry(t *testing.T) {
 	if _, ok := projectPublicMap(citymap.FeatureCollection{}); ok {
 		t.Fatal("nil map feature payload")
 	}
-	// The previous Encoder.Encode appends exactly one newline to JSON.
-	// Two quote bytes + 1 newline means Max-3 raw characters fits exactly.
-	max := strings.Repeat("x", publicResponseMax-3)
-	if status := publicCitySourceStatus(max); status != 200 {
-		t.Fatal("exact boundary rejected", status)
-	}
-	if status := publicCitySourceStatus(max + "x"); status != 413 {
-		t.Fatal("one byte over limit accepted", status)
-	}
-	if status := publicCitySourceStatus(math.NaN()); status != 500 {
-		t.Fatal("invalid source JSON", status)
-	}
-	called := false
-	projection := func() (any, bool) { called = true; return map[string]any{"features": []any{}}, true }
-	r := httptest.NewRequest("GET", "/v1/map/features?city=msk", nil)
-	for _, source := range []any{max + "x", math.NaN()} {
-		w := httptest.NewRecorder()
-		called = false
-		writePublicCityResult(w, r, source, projection)
-		if called || w.Code != 503 || strings.Contains(w.Body.String(), max[:100]) || w.Body.Len() > 500 || w.Header().Get("X-Data-Attribution") != "" {
-			t.Fatal("guard ran projection/exposed raw body", w.Code, w.Body.Len(), called)
-		}
-	}
 	for _, geometry := range []citymap.Geometry{{Type: "Point", Coordinates: json.RawMessage("[")}, {Type: "Point", Coordinates: json.RawMessage("[1]")}} {
 		src := citymap.FeatureCollection{Type: "FeatureCollection", Features: []citymap.Feature{{ID: "msk-osm-way-1", Type: "Feature", Geometry: geometry}}}
-		w := httptest.NewRecorder()
-		writePublicCityResult(w, r, src, func() (any, bool) { return projectPublicMap(src) })
-		if w.Code != 503 || strings.Contains(w.Body.String(), "msk-osm-way-1") {
-			t.Fatal("malformed geometry exposed", w.Code, w.Body)
+		if _, ok := projectPublicMap(src); ok {
+			t.Fatal("malformed geometry exposed")
 		}
-	}
-	w := httptest.NewRecorder()
-	called = false
-	writePublicCityResult(w, r, []int{1}, projection)
-	if !called || w.Code != 200 || w.Header().Get("X-Data-Attribution") == "" {
-		t.Fatal("valid projection failed", w.Code, w.Body)
 	}
 }
 
@@ -64,17 +32,7 @@ func TestPublicCityFeedTypedWireParitySynthetic(t *testing.T) {
 	private := houses.ResearchFact{Value: "Hidden internal use", Source: houses.ResearchSource{URL: "https://internal.local/private"}, Verified: &no, Confidence: "ai_found"}
 	h := houses.House{CityID: "msk", FeatureID: "msk-osm-way-123", Address: "Fixture Street 1", Name: "Fixture Building", BuildingFacts: map[string]houses.BuildingFact{},
 		ResearchInfo: map[string]houses.ResearchFact{"purpose": private}}
-	raw := fixturePublicJPEG(t)
-	rec := fixtureMediaRecord(t, raw, "photo")
-	dir := t.TempDir()
-	writeFixture(t, dir, rec.localName(), string(raw))
-	writePublicManifest(t, dir, []publicMediaRecord{rec})
-	media, e := loadPublicMedia(dir)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer media.root.Close()
-	h.Photo = &houses.Photo{URL: houses.PhotoPath + rec.ID, Page: rec.SourcePage, Author: rec.Author, License: rec.License, LicenseURL: rec.LicenseURL, Source: "private link", ID: "private opaque"}
+	h.Photo = &houses.Photo{URL: houses.PhotoPath + h.ID(), Page: "https://commons.wikimedia.org/wiki/File:Fixture.jpg", Source: "private link", ID: "private opaque"}
 	featured := []houses.House{h, {CityID: "msk", FeatureID: "msk-osm-way-456", Name: "Unapproved feature", Address: "Fixture Street 2"}}
 	var nilRows []houses.House
 	empty := []houses.House{}
@@ -88,8 +46,8 @@ func TestPublicCityFeedTypedWireParitySynthetic(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		old, okOld := projectPublicRead(publicReadRoute{kind: publicFeed}, b, media)
-		now, okNow := projectPublicFeed(src, media)
+		old, okOld := projectPublicRead(publicReadRoute{kind: publicFeed}, b)
+		now, okNow := projectPublicFeed(src)
 		if okOld != okNow || mustPublicJSON(t, old) != mustPublicJSON(t, now) {
 			t.Fatal("typed/wire mismatch", string(b), old, now)
 		}
@@ -98,15 +56,15 @@ func TestPublicCityFeedTypedWireParitySynthetic(t *testing.T) {
 		}
 	}
 	src := cityFeedResult{FeaturedHouses: &featured, Houses: featured, Total: 2}
-	a, ok := projectPublicFeed(src, media)
-	if !ok || !strings.Contains(mustPublicJSON(t, a), rec.SourcePage) {
+	a, ok := projectPublicFeed(src)
+	if !ok || !strings.Contains(mustPublicJSON(t, a), h.Photo.Page) {
 		t.Fatal("synthetic approved credit lost", a)
 	}
 	var out struct {
 		Featured []publicHouseDTO `json:"featured_houses"`
 		Houses   []publicHouseDTO `json:"houses"`
 	}
-	if json.Unmarshal([]byte(mustPublicJSON(t, a)), &out) != nil || len(out.Featured) != 1 || len(out.Houses) != 2 || out.Houses[1].Photo != nil {
+	if json.Unmarshal([]byte(mustPublicJSON(t, a)), &out) != nil || len(out.Featured) != 1 || out.Featured[0].Photo == nil || len(out.Houses) != 2 || out.Houses[1].Photo != nil {
 		t.Fatal("media projection mismatch", out)
 	}
 }
@@ -153,8 +111,8 @@ func comparePublicCityHTTP(t *testing.T, m *citymap.Map, idx *houses.Index, path
 	// This raw handler is the same ordinary city route used by B; wrapping it
 	// with nil typed reads reproduces the B capture/decode path.
 	oldLocal := newAPI(idx, nil, nil, nil, "", s, false, m)
-	oldGuest := publicReadOnlyHandlerWithCityReads(oldLocal, ownerOnlyHandler(oldLocal, s), s, nil, idx, nil)
-	direct := newAPIMode(idx, nil, nil, nil, "", s, true, true, nil, m)
+	oldGuest := guestReadHandler(oldLocal, ownerOnlyHandler(oldLocal, s), s, nil)
+	direct := newAPIMode(idx, nil, nil, nil, "", s, true, true, m)
 	for _, p := range paths {
 		for roleIndex, role := range []struct {
 			token  string

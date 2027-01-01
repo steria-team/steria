@@ -322,11 +322,7 @@ func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFac
 	claims := map[string][]houses.ResearchFact{}
 	for field, f := range in {
 		for _, s := range f.Sources {
-			// Old SPB AI purpose duplicated the entire composite as one
-			// claim per source. Its original source list can already be
-			// incomplete by this layer. Only independent canonical claims,
-			// not legacy shared citations, may enter public building facts.
-			if s.Evidence != "legacy_ai_citations_shared" && publicCitationHost(s.Source.URL) && publicText(s.Value, 300) != "" {
+			if publicCitationHost(s.Source.URL) && publicText(s.Value, 300) != "" {
 				claims[field] = append(claims[field], s)
 			}
 		}
@@ -344,7 +340,7 @@ func publicFacts(in map[string]houses.BuildingFact) map[string]publicBuildingFac
 func publicInfo(in map[string]houses.ResearchFact) map[string]publicFactDTO {
 	out := map[string]publicFactDTO{}
 	for field, f := range in {
-		if f.Evidence == "legacy_ai_citations_shared" || !publicCitationHost(f.Source.URL) || publicText(f.Value, 300) == "" {
+		if !publicCitationHost(f.Source.URL) || publicText(f.Value, 300) == "" {
 			continue
 		}
 		claims := houses.MergeBuildingClaims(nil, map[string]houses.ResearchFact{field: f})
@@ -404,15 +400,13 @@ func publicPurposeOf(p *houses.Purpose) *publicPurposeDTO {
 	}
 	o := &publicPurposeDTO{Now: publicText(p.Now, 300), Was: publicText(p.Was, 300), AI: p.AI, CheckedAt: publicDay(p.CheckedAt)}
 	for _, s := range p.Sources {
-		u := publicCitation(s)
-		// Legacy cached purpose text has no per-source attribution. If any
-		// source is excluded, the entire composite cannot be safely divided.
-		if u == "" {
-			return nil
+		// A guest reads everything the owner reads; only a link that is not
+		// safe to open is left out, not the text.
+		if u := publicCitation(s); u != "" {
+			o.Sources = append(o.Sources, u)
 		}
-		o.Sources = append(o.Sources, u)
 	}
-	if o.Now == "" && o.Was == "" || o.AI && len(o.Sources) == 0 {
+	if o.Now == "" && o.Was == "" {
 		return nil
 	}
 	return o
@@ -424,8 +418,8 @@ func publicSiteScope(s string) string {
 	return ""
 }
 
-func publicMediaLink(raw, variant string, h houses.House, m *publicMedia) string {
-	if raw == "" || m == nil {
+func publicMediaLink(raw, variant string, h houses.House) string {
+	if raw == "" {
 		return ""
 	}
 	u, e := url.Parse(raw)
@@ -443,34 +437,31 @@ func publicMediaLink(raw, variant string, h houses.House, m *publicMedia) string
 	if u.Path != p || u.EscapedPath() != u.Path {
 		return ""
 	}
-	rec, ok := m.matchHouse(variant, h.ID(), h)
-	if !ok {
-		return ""
-	}
 	for k, v := range q {
 		if len(v) != 1 || !containsPublicKey([]string{"city", "feature_id", "v"}, k) ||
-			k == "city" && v[0] != rec.City || k == "feature_id" && v[0] != rec.FeatureID || k == "v" && !publicID.MatchString(v[0]) {
+			k == "city" && v[0] != h.CityID || k == "feature_id" && v[0] != h.FeatureID || k == "v" && !publicID.MatchString(v[0]) {
 			return ""
 		}
 	}
 	return raw
 }
-func publicPhotoOf(h houses.House, m *publicMedia) *publicPhotoDTO {
-	if h.Photo == nil || m == nil {
-		return nil
-	}
+
+// publicPhotoOf gives a guest the same photo as the owner sees: the owner
+// decided on 1 January 2027 that the rights of photos are not checked for
+// guests either. What is known about the author and the licence is shown,
+// what is missing does not hide the photo. Only the address of our own photo
+// route passes, never the original file.
+func publicPhotoOf(h houses.House) *publicPhotoDTO {
 	p := h.Photo
+	if p == nil {
+		return nil
+	}
 	id, ok := strings.CutPrefix(p.URL, houses.PhotoPath)
-	if !ok || !publicMediaID.MatchString(id) {
+	if !ok || !publicID.MatchString(id) {
 		return nil
 	}
-	rec, ok := m.matchHouse("photo", id, h)
-	if !ok || rec.SourcePage != p.Page || rec.Author != p.Author || rec.License != p.License ||
-		p.LicenseURL != "" && rec.LicenseURL != p.LicenseURL {
-		return nil
-	}
-	return &publicPhotoDTO{URL: p.URL, Page: rec.SourcePage, Author: rec.Author, License: rec.License,
-		LicenseURL: rec.LicenseURL, CaptureDate: publicText(p.CaptureDate, 100), CurrentAppearanceVerified: p.CurrentAppearanceVerified}
+	return &publicPhotoDTO{URL: p.URL, Page: publicCitation(p.Page), Author: publicText(p.Author, 200), License: publicText(p.License, 80),
+		LicenseURL: publicCitation(p.LicenseURL), CaptureDate: publicText(p.CaptureDate, 100), CurrentAppearanceVerified: p.CurrentAppearanceVerified}
 }
 
 // Legacy scalar fields may contain baseline display values as well as
@@ -501,27 +492,27 @@ func publicRawOptional(raw *string, field string, old map[string]houses.Building
 	value := publicRawFact(*raw, field, old, visible)
 	return publicOptional(&value, max)
 }
-func publicHouseOf(h houses.House, m *publicMedia) publicHouseDTO {
+func publicHouseOf(h houses.House) publicHouseDTO {
 	facts := publicFacts(h.BuildingFacts)
 	info := publicInfo(h.ResearchInfo)
 	site := publicInfo(h.SiteInfo)
 	o := publicHouseDTO{BuildingFacts: facts, ResearchInfo: info, SiteInfo: site, SiteScope: publicSiteScope(h.SiteScope),
 		ResearchSources: publicSources(facts, info, site), DistrictID: publicText(h.DistrictID, 80), CityID: publicText(h.CityID, 16), FeatureID: publicText(h.FeatureID, 120),
 		Name: publicText(publicRawFact(h.Name, "name", h.BuildingFacts, facts), 600), Address: publicText(publicRawFact(h.Address, "address", h.BuildingFacts, facts), 600), Architect: publicRawOptional(h.Architect, "architect", h.BuildingFacts, facts, 600), Style: publicRawOptional(h.Style, "style", h.BuildingFacts, facts, 300), Years: publicRawOptional(h.Years, "years", h.BuildingFacts, facts, 300),
-		Lat: h.Lat, Lon: h.Lon, Purpose: publicPurposeOf(h.Purpose), Photo: publicPhotoOf(h, m)}
-	o.Illustration = publicMediaLink(h.Illustration, "classic", h, m)
-	o.IllustrationBeta = publicMediaLink(h.IllustrationBeta, "beta", h, m)
-	o.IllustrationApproximate = publicMediaLink(h.IllustrationApproximate, "approximate", h, m)
+		Lat: h.Lat, Lon: h.Lon, Purpose: publicPurposeOf(h.Purpose), Photo: publicPhotoOf(h)}
+	o.Illustration = publicMediaLink(h.Illustration, "classic", h)
+	o.IllustrationBeta = publicMediaLink(h.IllustrationBeta, "beta", h)
+	o.IllustrationApproximate = publicMediaLink(h.IllustrationApproximate, "approximate", h)
 	if o.IllustrationApproximate != "" {
 		o.IllustrationApproximateGeometryOnly = h.IllustrationApproximateGeometryOnly
 		o.IllustrationApproximateGeometry = publicText(h.IllustrationApproximateGeometry, 300)
 	}
 	return o
 }
-func publicHouses(in []houses.House, m *publicMedia) []publicHouseDTO {
+func publicHouses(in []houses.House) []publicHouseDTO {
 	out := make([]publicHouseDTO, 0, len(in))
 	for _, h := range in {
-		out = append(out, publicHouseOf(h, m))
+		out = append(out, publicHouseOf(h))
 	}
 	return out
 }
@@ -535,7 +526,7 @@ func publicUseful(facts map[string]publicBuildingFactDTO) int {
 	}
 	return n
 }
-func publicDetailOf(d citymap.Detail, rawHouse json.RawMessage, m *publicMedia) (publicDetailDTO, bool) {
+func publicDetailOf(d citymap.Detail, rawHouse json.RawMessage) (publicDetailDTO, bool) {
 	facts := publicFacts(d.BuildingFacts)
 	info, site := publicInfo(d.Info), publicInfo(d.SiteInfo)
 	o := publicDetailDTO{BuildingFacts: facts, ID: d.ID, City: d.City, DistrictID: publicText(d.DistrictID, 80),
@@ -545,7 +536,7 @@ func publicDetailOf(d citymap.Detail, rawHouse json.RawMessage, m *publicMedia) 
 		if json.Unmarshal(rawHouse, &h) != nil {
 			return o, false
 		}
-		pub := publicHouseOf(h, m)
+		pub := publicHouseOf(h)
 		o.House = &pub
 		if len(facts) == 0 {
 			facts = pub.BuildingFacts
@@ -639,7 +630,7 @@ func publicOSMOf(in citymap.OSMIdentity) publicOSMIdentity {
 // projectPublicFeed and projectPublicMap are used by the old captured JSON
 // compatibility path and the typed local guest path. Keep one sanitization
 // implementation for every mode.
-func projectPublicFeed(in cityFeedResult, m *publicMedia) (any, bool) {
+func projectPublicFeed(in cityFeedResult) (any, bool) {
 	if in.Houses == nil {
 		return nil, false
 	}
@@ -648,7 +639,7 @@ func projectPublicFeed(in cityFeedResult, m *publicMedia) (any, bool) {
 		// A featured photo unavailable for guests is not a photo-bearing
 		// featured card. Ordinary catalog rows are never removed.
 		visible := []publicHouseDTO{}
-		for _, h := range publicFeedHouses(*in.FeaturedHouses, m) {
+		for _, h := range publicFeedHouses(*in.FeaturedHouses) {
 			if h.Photo != nil {
 				visible = append(visible, h)
 			}
@@ -660,10 +651,10 @@ func projectPublicFeed(in cityFeedResult, m *publicMedia) (any, bool) {
 		Houses         []publicHouseDTO  `json:"houses"`
 		Total          int               `json:"total"`
 		NextOffset     *int              `json:"next_offset,omitempty"`
-	}{featured, publicFeedHouses(in.Houses, m), in.Total, in.NextOffset}, true
+	}{featured, publicFeedHouses(in.Houses), in.Total, in.NextOffset}, true
 }
 
-func publicFeedHouses(in []houses.House, m *publicMedia) []publicHouseDTO {
+func publicFeedHouses(in []houses.House) []publicHouseDTO {
 	// The owner wire shape omits empty building_facts maps. The typed path
 	// must retain the same nil/empty semantics without a JSON round trip.
 	out := make([]publicHouseDTO, 0, len(in))
@@ -671,7 +662,7 @@ func publicFeedHouses(in []houses.House, m *publicMedia) []publicHouseDTO {
 		if len(h.BuildingFacts) == 0 {
 			h.BuildingFacts = nil
 		}
-		out = append(out, publicHouseOf(h, m))
+		out = append(out, publicHouseOf(h))
 	}
 	return out
 }
@@ -713,7 +704,7 @@ func projectPublicMap(in citymap.FeatureCollection) (any, bool) {
 	}{in.Type, out, in.Truncated}, true
 }
 
-func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, bool) {
+func projectPublicRead(route publicReadRoute, raw []byte) (any, bool) {
 	switch route.kind {
 	case publicCities:
 		var in struct {
@@ -735,7 +726,7 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 		if json.Unmarshal(raw, &in) != nil {
 			return nil, false
 		}
-		return projectPublicFeed(in, m)
+		return projectPublicFeed(in)
 	case publicMap:
 		var in citymap.FeatureCollection
 		if json.Unmarshal(raw, &in) != nil {
@@ -772,7 +763,7 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 		if json.Unmarshal(raw, &in) != nil || in.ID == "" || in.ID != route.id || in.City == "" {
 			return nil, false
 		}
-		return publicDetailOf(in.Detail, in.House, m)
+		return publicDetailOf(in.Detail, in.House)
 	case publicHouseRead, publicLegacyID:
 		var in struct {
 			houses.House
@@ -781,7 +772,7 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 		if json.Unmarshal(raw, &in) != nil || in.Address == "" && in.Name == "" {
 			return nil, false
 		}
-		o := publicHouseOf(in.House, m)
+		o := publicHouseOf(in.House)
 		if route.kind == publicLegacyID {
 			if in.LegacyID != route.id || in.House.ID() != route.id {
 				return nil, false
@@ -803,13 +794,13 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 		}
 		out := make([]neighbor, 0, len(in.Nearby))
 		for _, n := range in.Nearby {
-			out = append(out, neighbor{publicHouseOf(n.House, m), n.Distance})
+			out = append(out, neighbor{publicHouseOf(n.House), n.Distance})
 		}
 		return struct {
 			House     publicHouseDTO `json:"house"`
 			Nearby    []neighbor     `json:"nearby"`
 			Truncated bool           `json:"truncated,omitempty"`
-		}{publicHouseOf(in.House, m), out, in.Truncated}, true
+		}{publicHouseOf(in.House), out, in.Truncated}, true
 	case publicArchitect:
 		var in citymap.ArchitectWorks
 		if json.Unmarshal(raw, &in) != nil || in.Works == nil {
@@ -821,7 +812,7 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 			BiographyStatus string           `json:"biography_status,omitempty"`
 			Attribution     string           `json:"attribution,omitempty"`
 			Truncated       bool             `json:"truncated,omitempty"`
-		}{publicHouses(in.Works, m),
+		}{publicHouses(in.Works),
 			publicText(in.IdentityStatus, 80), publicText(in.BiographyStatus, 80), publicText(in.Attribution, 600), in.Truncated}, true
 	case publicSuggest:
 		var in struct {
@@ -871,15 +862,11 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 		body := publicText(strings.ReplaceAll(strings.ReplaceAll(in.Text, "\r", " "), "\n", " "), 6000)
 		sources := []string{}
 		for _, s := range in.Sources {
-			u := publicCitation(s)
-			// The biography is one cached text without per-claim provenance.
-			// Never retain text supported in part by a rejected source.
-			if u == "" {
-				return nil, false
+			if u := publicCitation(s); u != "" {
+				sources = append(sources, u)
 			}
-			sources = append(sources, u)
 		}
-		if name == "" || body == "" || len(sources) == 0 {
+		if name == "" || body == "" {
 			return nil, false
 		}
 		return struct {

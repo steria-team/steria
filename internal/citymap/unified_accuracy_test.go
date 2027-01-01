@@ -188,3 +188,20 @@ func mustPrecisionJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+// Strict accuracy keeps the old catalogue of Petersburg, which the owner
+// counts as verified, and still hides the same source in another city.
+func TestStrictKeepsPetersburgCatalogue(t *testing.T) {
+	years, style, architect := "1902-1904", "Модерн", "Сюзор П. Ю."
+	h := houses.House{Name: "Дом Зингера", Address: "Невский пр., 28", Years: &years, Style: &style, Architect: &architect}
+	got := ProjectUnifiedAccuracy(UnifiedDetail{BuildingFacts: houses.LegacyBuildingFacts(h)}, "strict")
+	for field, want := range map[string]string{"years": years, "style": style, "architect": architect} {
+		if f := got.BuildingFacts[field]; f.Value != want || f.Confidence != "verified" || fieldIn(got.FilteredFields, field) {
+			t.Fatal(field, f, got.FilteredFields)
+		}
+	}
+	imported := houses.BuildBuildingFacts(map[string][]Fact{"years": {{Value: years, Confidence: "source_reported", Source: Source{URL: "https://kontikimaps.ru/how-old/cities250/datasets/"}}}})
+	if f := ProjectUnifiedAccuracy(UnifiedDetail{BuildingFacts: imported}, "strict").BuildingFacts["years"]; f.Value != "" {
+		t.Fatal("imported year of another city shown as verified", f)
+	}
+}

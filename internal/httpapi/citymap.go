@@ -32,7 +32,7 @@ func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, pur
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		mapCityAttribution(w, r.URL.Query().Get("city"))
-		writeJSON(w, http.StatusOK, result)
+		writeCompressedJSON(w, r, http.StatusOK, result)
 	})
 	mux.HandleFunc("GET /v1/osm/search", func(w http.ResponseWriter, r *http.Request) {
 		city := r.URL.Query().Get("city")

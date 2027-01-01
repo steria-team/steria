@@ -1,10 +1,9 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.42.0
+  version: 0.43.0
   description: |
-    Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
-    Опциональный режим PUBLIC_READ_ONLY_ENABLED=true (по умолчанию выключен) предоставляет только уже собранные сведения гостям по явному списку GET/HEAD. Действующая сессия владельца сохраняет полные возможности; все платные запросы, изменения, задания, диагностика и личные данные остаются недоступны гостям. Гостевые ответы используют отдельную проекцию без секретов и no-store; источники показываются с атрибуцией. Медиа по умолчанию недоступны гостям; только отдельно одобренный локальный манифест точных неизменённых файлов допускает выдачу без внешних запросов. PUBLIC_READ_ONLY_EMERGENCY_OFF=true возвращает приватный режим. Включение требует отдельного согласования владельца.
+    Все данные и медиа доступны только после входа через Яндекс; без сессии открыты вход, проверка версии и готовности, CORS. Владелец может всё. Гость, то есть любой другой вошедший через Яндекс, только читает: GET/HEAD из явного списка (города, карта, каталог, карточки, сведения здания, поиск адреса, архитекторы, назначение, фото, готовые рисунки). Остальное, включая любой платный запрос, отвечает гостю 403. Ответы гостю собираются отдельной проекцией без служебных полей и не кешируются. Когда гостевых чтений слишком много, ответ 503 с Retry-After. PUBLIC_READ_ONLY_ENABLED=false или PUBLIC_READ_ONLY_EMERGENCY_OFF=true оставляет доступ только владельцу. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
   - url: /
 paths:
@@ -58,24 +57,21 @@ paths:
 
   /v1/city/houses:
     get:
-      description: В публичном режиме для гостя city=spb дополнительно поддерживает семь закреплённых точных ID из существующего каталога, с legacy_id в каждой строке. Не использует локальные фото приложения, внешние запросы или ИИ. Приватный режим и владелец сохраняют прежнее поведение SPb.
       summary: Исследованные карточки Самуи и импортированные источниковые карточки мегаполисов (без оплаты)
       parameters:
         - name: city
           in: query
           required: true
-          description: spb доступен только гостю включённого публичного режима.
-          schema: {type: string, enum: [spb, samui, msk, bangkok, nyc]}
+          schema: {type: string, enum: [samui, msk, bangkok, nyc]}
         - name: offset
           in: query
           schema: {type: integer, minimum: 0, default: 0}
         - name: limit
           in: query
-          description: По умолчанию 20, для гостевого SPb 6.
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
         '200':
-          description: Самуи по времени проверки; мегаполисы по стабильным ID импортированных карточек; гостевой SPb по семи закреплённым legacy ID
+          description: Самуи по времени проверки; мегаполисы по стабильным ID импортированных карточек
           content:
             application/json:
               schema:
@@ -85,11 +81,7 @@ paths:
                   houses:
                     type: array
                     items:
-                      allOf:
-                        - $ref: '#/components/schemas/House'
-                        - type: object
-                          properties:
-                            legacy_id: {type: string, pattern: '^[0-9a-f]{16}$', description: Exact catalog identity in guest SPb feed only}
+                      $ref: '#/components/schemas/House'
                   featured_houses:
                     type: array
                     maxItems: 7
@@ -1642,24 +1634,6 @@ paths:
         '404':
           description: Журнал недоступен
 
-  /v1/admin/media-inventory:
-    get:
-      summary: Инвентаризация существующих локальных медиа, только владелец
-      description: Только подтверждённый владелец может читать ограниченные страницы метаданных уже существующих файлов и ссылок. Не загружает, не генерирует, не записывает файлы, не меняет права или режим публикации; не возвращает байты, пути, пользовательские данные, промпты или следы поиска. Неизвестная связь/права/байты обозначаются отдельно, без автоматического одобрения.
-      parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [memory, curated, generated, manifest]}}
-        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 5000, default: 0}}
-        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
-      responses:
-        '200':
-          description: Метаданные страницы; total_candidates считает отобранные локальные записи до пропуска, scan_state показывает неполный/недоступный просмотр, отсутствующие/непроверенные права не равны разрешению публиковать
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MediaInventoryPage'}
-        '400': {description: Invalid query or parameters}
-        '401': {description: Verified owner session required}
-        '403': {description: Owner access required}
-
   /v1/admin/ai-expenses:
     get:
       summary: Учёт платных запросов Яндекса (только владелец)
@@ -1924,7 +1898,7 @@ paths:
                       type: string
                       enum: [google, yandex]
                   owner_only: {type: boolean, description: Present when server-side owner-only enforcement is enabled}
-                  public_read_only: {type: boolean, description: Present and true only when the independent public stored-data projection is enabled; never grants mutation or provider access}
+                  guest_read_only: {type: boolean, description: "Present and true when anybody may sign in with Yandex and read the catalogue as a guest; a signed-in guest gets 403 from /v1/auth/owner"}
 
   /v1/auth/owner:
     get:
@@ -2660,66 +2634,6 @@ components:
               read_reasons: {$ref: '#/components/schemas/UnifiedReadReasons'}
               no_exact_evidence: {type: integer, minimum: 0}
               accepted_evidence: {type: integer, minimum: 0}
-    MediaInventoryPage:
-      type: object
-      required: [kind, offset, limit, total_candidates, skipped_page, skipped_reasons, scan_state, manifest_state, manifest_active, manifest_active_metadata_match, items]
-      properties:
-        kind: {type: string, enum: [memory, curated, generated, manifest]}
-        offset: {type: integer}
-        limit: {type: integer}
-        total_candidates: {type: integer}
-        next_offset: {type: integer}
-        skipped_page: {type: integer}
-        skipped_reasons: {type: object, additionalProperties: {type: integer}}
-        scan_state: {type: string}
-        manifest_state: {type: string}
-        manifest_active: {type: boolean, description: A separately configured publication manifest is loaded; the inventory cannot change it}
-        manifest_active_metadata_match: {type: boolean, description: Current disk metadata equals the already loaded manifest; not a publication approval}
-        items:
-          type: array
-          maxItems: 20
-          items:
-            type: object
-            required: [media_id, variant, storage, bytes, bindings]
-            properties:
-              media_id: {type: string}
-              variant: {type: string, enum: [photo, classic, beta, approximate]}
-              storage: {type: string, enum: [memory, curated_disk, generated_disk, manifest_disk]}
-              bytes:
-                type: object
-                required: [state]
-                properties:
-                  state: {type: string}
-                  size: {type: integer}
-                  sha256: {type: string}
-                  content_type: {type: string}
-              bindings:
-                type: array
-                maxItems: 32
-                items:
-                  type: object
-                  required: [house_id, city, association, provenance, rights_state, manifest_match]
-                  properties:
-                    house_id: {type: string}
-                    city: {type: string}
-                    feature_id: {type: string}
-                    association: {type: string}
-                    provenance: {type: string}
-                    rights_state: {type: string}
-                    manifest_match: {type: string}
-                    source_page: {type: string, format: uri}
-                    original_url: {type: string, format: uri}
-                    author: {type: string}
-                    license: {type: string}
-                    license_url: {type: string, format: uri}
-                    license_url_origin: {type: string, enum: [stored, derived_from_label, manifest_record]}
-                    license_form_state: {type: string, enum: [stored_url_missing, canonical_supported, canonical_equivalent_unaccepted, unsupported_or_unconfirmed]}
-                    expected_sha256: {type: string}
-                    original_sha1: {type: string}
-                    checked_date: {type: string}
-              photo_inputs: {type: integer}
-              public_source_pages: {type: array, maxItems: 8, items: {type: string, format: uri}}
-              metadata_state: {type: string}
     UnifiedBuildingResearch:
       type: object
       required: [city, id, requested_id, status, search_available, missing_fields, found_fields, building_facts, quota, accuracy, filtered_fields]

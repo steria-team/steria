@@ -62,7 +62,7 @@ For a different geographic population, freeze a new sample separately.
   separately with source evidence, not silently promoted to exact dates.
 - The sample percentage is successes divided by all sampled buildings; the
   weighted estimate uses the original stratum populations, not the expanded
-  Moscow catalogue. Read errors count as unsuccessful. The report also separates the broader year-or-monument-date rate from the narrower construction-year rate. Source-reported imported facts are not independently verified simply because strict mode is selected. The application may label trusted Reforma ЖКХ register claims `verified` by the owner's policy (including corroborated equal-year claims); the benchmark labels these `verified_by_policy`. Other app-labelled verified claims are `app_verified`, not independent ground truth. The offline read test does not externally verify any of these claims.
+  Moscow catalogue. Read errors count as unsuccessful. The report also separates the broader year-or-monument-date rate from the narrower construction-year rate. Strict mode shows only verified sources, so imported source-reported facts appear in the expanded projection only. The application may label trusted Reforma ЖКХ register claims `verified` by the owner's policy (including corroborated equal-year claims); the benchmark labels these `verified_by_policy`. Other app-labelled verified claims are `app_verified`, not independent ground truth. The offline read test does not externally verify any of these claims.
 - Photo metadata availability is **not** an exact photo coverage metric.
   An actual source image must be opened and evaluated for physical identity,
   delivery and exterior correctness by a reviewer. Candidate pointers or

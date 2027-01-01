@@ -150,12 +150,10 @@ func (m *Map) ArchitectWorks(city, name string) (ArchitectWorks, error) {
 			return out, errors.New("architect index unavailable")
 		}
 		if d.slots != nil {
-			select {
-			case d.slots <- struct{}{}:
-				defer func() { <-d.slots }()
-			default:
+			if !d.takeSlot() {
 				return out, ErrNearbyBusy
 			}
+			defer func() { <-d.slots }()
 		}
 		ids = d.architects[key]
 	} else if city == "samui" && m.research != nil {
