@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.44.0
+  version: 0.45.0
   description: |
     Все данные и медиа доступны только после входа через Яндекс; без сессии открыты вход, проверка версии и готовности, CORS. Владелец может всё. Гость, то есть любой другой вошедший через Яндекс, только читает: GET/HEAD из явного списка (города, карта, каталог, карточки, сведения здания, поиск адреса, архитекторы, назначение, фото, готовые рисунки). Остальное, включая любой платный запрос, отвечает гостю 403. Ответы гостю собираются отдельной проекцией без служебных полей и не кешируются. Когда гостевых чтений слишком много, ответ 503 с Retry-After. PUBLIC_READ_ONLY_ENABLED=false или PUBLIC_READ_ONLY_EMERGENCY_OFF=true оставляет доступ только владельцу. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2672,7 +2672,7 @@ components:
             budget_remaining_milli_rub: {type: integer}
     BuildingFacts:
       type: object
-      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент. Поля floors (число этажей), series (серия дома) и opened (год открытия торгового центра; это не год постройки) есть, если они известны или явно скрыты выбранной строгой точностью (confidence unknown). Сведения реестра многоквартирных домов Москвы («Реформа ЖКХ») приходят как verified по решению владельца; evidence у них trusted_house_register.
+      description: Общие сохранённые сведения только о физическом здании; не сведения об объекте внутри него. Качество категориальное, не процент. Поля floors (число этажей), series (серия дома) и opened (год открытия торгового центра; это не год постройки) есть, если они известны или явно скрыты выбранной строгой точностью (confidence unknown). Сведения реестра многоквартирных домов Москвы («Реформа ЖКХ») приходят как verified по решению владельца; evidence у них trusted_house_register. Контекстные поля Бангкока heritage_status (статус памятника и дата публикации записи) и condominium_registered (регистрация кондоминиума) не являются годом постройки. Источник и способ сопоставления указаны отдельно; возможные соответствия только в expanded, остальные source_reported доступны также в balanced; strict скрывает непроверенные заявления.
       additionalProperties:
         type: object
         required: [confidence]
@@ -2749,7 +2749,7 @@ components:
         site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
-          description: Только публичные имя/назначение объекта внутри здания; не факты здания
+          description: Только публичные сведения о месте или организации, не факты здания; address для Самуи — отдельно отмеченный вероятный адрес места, не адрес контура
           additionalProperties: {type: object}
         managed_site_available: {type: boolean}
         research_algorithm: {type: string, enum: [classic, managed]}
@@ -2818,6 +2818,7 @@ components:
         site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
+          description: Публичные сведения о месте или организации; address для Самуи не является адресом отдельного здания
           additionalProperties: {type: object}
         research_info:
           type: object
