@@ -88,18 +88,18 @@ type Properties struct {
 	OSMTags           map[string]string `json:"tags,omitempty"` // importer-only; cleared before packing
 }
 type Feature struct {
-	Type          string     `json:"type"`
-	ID            string     `json:"id"`
-	Geometry      Geometry   `json:"geometry"`
-	Properties    Properties `json:"properties"`
-	box           Bounds
-	center        []float64
-	rings         [][][][]float64
-	house         *houses.House
+	Type             string     `json:"type"`
+	ID               string     `json:"id"`
+	Geometry         Geometry   `json:"geometry"`
+	Properties       Properties `json:"properties"`
+	box              Bounds
+	center           []float64
+	rings            [][][][]float64
+	house            *houses.House
 	reviewedLegacyID string // private, derived from exact immutable source input
-	offset        int64
-	bytes         int
-	metroSnapshot string
+	offset           int64
+	bytes            int
+	metroSnapshot    string
 }
 type FeatureCollection struct {
 	Type      string    `json:"type"`
