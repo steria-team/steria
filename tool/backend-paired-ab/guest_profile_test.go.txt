@@ -1,0 +1,129 @@
+package httpapi
+
+// Diagnostic test only, copied to a disposable B source checkout after the
+// exact production binary is built. Never shipped; no provider or media store.
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"runtime/pprof"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/houses"
+)
+
+func TestPairedGuestWarmProjectionProfile(t *testing.T) {
+	dir := os.Getenv("PERF_MAP_DIR")
+	profile := os.Getenv("PERF_PROFILE_DIR")
+	fixture := os.Getenv("PERF_FIXTURE")
+	if dir == "" || profile == "" || fixture == "" {
+		t.Fatal("isolated benchmark inputs required")
+	}
+	t.Setenv("PUBLIC_READ_ONLY_ENABLED", "true")
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_APPROVED", "false")
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", "")
+	t.Setenv("AUTO_AI_EMERGENCY_OFF", "true")
+	t.Setenv("MAP_NYC_ENABLED", "true")
+	index, e := houses.Load()
+	if e != nil {
+		t.Fatal(e)
+	}
+	m, e := citymap.Load(dir, index, t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableOSMEnrichment(dir); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableCuratedLandmarkPhotos(dir); e != nil {
+		t.Fatal(e)
+	}
+	m.SetUnifiedFreeClaims(m.OpenBuildingClaims)
+	if e = m.EnableUnifiedResearch(t.TempDir(), 5, 100, 600000, false, nil); e != nil {
+		t.Fatal(e)
+	}
+	app := NewOwnerOnlyDefault(index, nil, nil, nil, "", nil, m)
+	raw, e := os.ReadFile(fixture)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var in struct {
+		Scenarios map[string]map[string][]struct {
+			Family string `json:"family"`
+			Path string `json:"path"`
+		} `json:"scenarios"`
+	}
+	if e = json.Unmarshal(raw, &in); e != nil {
+		t.Fatal(e)
+	}
+	set := map[string]bool{}
+	for _, kinds := range in.Scenarios {
+		for _, rows := range kinds {
+			for _, r := range rows {
+				if r.Family != "fixture_photo" {
+					set[r.Path] = true
+				}
+			}
+		}
+	}
+	set["/v1/city/houses?city=spb&offset=0&limit=6"] = true
+	set["/v1/city/houses?city=spb&offset=6&limit=6"] = true
+	paths := make([]string, 0, len(set))
+	for p := range set {
+		if !strings.HasPrefix(p, "/v1/") || strings.Contains(p, "/photo/") || strings.Contains(p, "/illustration/") {
+			t.Fatal("forbidden profile path")
+		}
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	read := func(p string) {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, p, nil)
+		app.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("guest profile %s status %d", p, w.Code)
+		}
+	}
+	for _, p := range paths {
+		read(p)
+	}
+	runtime.GC()
+	writeAllocs := func(name string) {
+		f, e := os.Create(filepath.Join(profile, name))
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer f.Close()
+		if e = pprof.Lookup("allocs").WriteTo(f, 0); e != nil {
+			t.Fatal(e)
+		}
+	}
+	writeAllocs("alloc-before.pprof")
+	f, e := os.Create(filepath.Join(profile, "cpu.pprof"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = pprof.StartCPUProfile(f); e != nil {
+		t.Fatal(e)
+	}
+	for range 30 {
+		for _, p := range paths {
+			read(p)
+		}
+	}
+	pprof.StopCPUProfile()
+	f.Close()
+	runtime.GC()
+	writeAllocs("alloc-after.pprof")
+	t.Logf("PROFILE_GUEST_GETS=%d PROVIDERS=nil", 30*len(paths))
+}
