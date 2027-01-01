@@ -62,7 +62,7 @@ func (r bangkokRegistryRecord) fact(c bangkokRegistryClaim) Fact {
 	no := false
 	src := Source{URL: r.SourceURL, SourceID: r.SourceID, Match: "thai_register_" + r.Match}
 	if r.SourceKind == "fad" {
-		src.Title = "Fine Arts Department / BKKx"
+		src.Title = "Fine Arts Department / BKKx" + " · " + r.SourceID
 		// Official catalogue specifies attribution without a version;
 		// do not invent a licence URL. OSM relocation is ODbL, as noted.
 		src.License = "CC BY; геопривязка © OpenStreetMap contributors, ODbL 1.0"

@@ -49,6 +49,12 @@ func TestBangkokRegistryActualPack(t *testing.T) {
 				got.Sources[0].Source.Match != "thai_register_"+r.Match || got.Sources[0].Source.SourceID != r.SourceID {
 				t.Fatalf("%s invalid provenance: %+v", id, got)
 			}
+			if r.SourceKind == "fad" && got.Sources[0].Source.Title != "Fine Arts Department / BKKx · "+r.SourceID {
+				t.Fatalf("%s FAD record identifier missing from visible source title", id)
+			}
+			if got.Sources[0].Source.URL != r.SourceURL {
+				t.Fatalf("%s original source URL missing", id)
+			}
 			if strict.BuildingFacts[claim.Field].Value != "" || !fieldIn(strict.FilteredFields, claim.Field) {
 				t.Fatalf("%s %s leaked into strict", id, claim.Field)
 			}
