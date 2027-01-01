@@ -14,7 +14,7 @@ func TestPublicProjectionTypedFixtures(t *testing.T) {
 	fact := houses.ResearchFact{Value: "1920", Source: houses.ResearchSource{URL: "https://example.org/exact-building", Title: "Archive"}, CheckedAt: "2026-12-01T12:00:00Z", Confidence: "verified", Evidence: "exact_excerpt"}
 	claims := map[string][]houses.ResearchFact{"years": {fact}}
 	fs := houses.BuildBuildingFacts(claims)
-	h := houses.House{CityID: "msk", FeatureID: "msk-osm-way-123", Address: "1 Fixture Street", Name: "Fixture House", BuildingFacts: fs, ResearchInfo: map[string]houses.ResearchFact{"years": fact}, Purpose: &houses.Purpose{Now: "Library", Was: "School", AI: true, Sources: []string{"https://example.org/exact-building", "https://private.local/secret"}, CheckedAt: "2026-12-01T12:00:00Z"}}
+	h := houses.House{CityID: "msk", FeatureID: "msk-osm-way-123", Address: "1 Fixture Street", Name: "Fixture House", BuildingFacts: fs, ResearchInfo: map[string]houses.ResearchFact{"years": fact}, Purpose: &houses.Purpose{Now: "Library", Was: "School", AI: true, Sources: []string{"https://example.org/exact-building"}, CheckedAt: "2026-12-01T12:00:00Z"}}
 	raw := fixturePublicJPEG(t)
 	photo := fixtureMediaRecord(t, raw, "photo")
 	classic := fixtureMediaRecord(t, raw, "classic")
@@ -50,8 +50,12 @@ func TestPublicProjectionTypedFixtures(t *testing.T) {
 		{publicArchitect, "", fmt.Sprintf(`{"works":[%s],"identity_status":"single","biography_status":"known","attribution":"Fixture", "diagnostics":"secret"}`, house), true},
 		{publicPurpose, "", `{"now":"Library","ai":true,"sources":["https://example.org/exact-building"],"provider_request":"secret"}`, true},
 		{publicPurpose, "", `{"now":"Library","ai":true,"sources":["https://private.local/secret"]}`, false},
-		{publicBiography, "", `{"full_name":"Fixture Architect","text":"Designed\npublic buildings.","years":"1900–1980","sources":["https://example.org/architect","https://private.local/secret"],"prompt":"secret"}`, true},
+		{publicPurpose, "", `{"now":"Library","ai":true,"sources":[]}`, false},
+		{publicBiography, "", `{"full_name":"Fixture Architect","text":"Designed\npublic buildings.","years":"1900–1980","sources":["https://example.org/architect"],"prompt":"secret"}`, true},
 		{publicBiography, "", `{"full_name":"Fixture Architect","text":"contact me@secret.org","sources":["https://example.org/architect"]}`, false},
+		{publicBiography, "", `{"full_name":"Fixture Architect","text":"Neutral uncitable text","sources":["https://example.org/architect","https://private.local/record"]}`, false},
+		{publicPurpose, "", `{"now":"Neutral uncitable text","ai":true,"sources":["https://example.org/exact-building","https://private.local/record"]}`, false},
+
 		{publicOSMDetail, "", `{"scope":"site","name":"Public Site","aliases":["Valid alias","secret@private.local"],"source_url":"https://example.org/site","site_evidence":{"scope":"site","name":"Fixture","source_url":"https://example.org/site","relationship":"reviewed_site_match","owner":"secret"}}`, true},
 		{publicUnified, h.FeatureID, fmt.Sprintf(`{"city":"msk","id":"%s","requested_id":"%s","accuracy":"expanded","status":"running","quota":{"owner":true},"job_id":"secret","searched_at":"2026-12-31T12:00:00Z","building_facts":%s}`, h.FeatureID, h.FeatureID, mustPublicJSON(t, fs)), true},
 		{publicCard, h.FeatureID, fmt.Sprintf(`{"id":"%s","city":"msk","house":%s,"status":"running","photo_status":"searching","trace":"secret","building_facts":%s}`, h.FeatureID, house, mustPublicJSON(t, fs)), true},
@@ -195,9 +199,9 @@ func TestPublicPrivateClaimCannotLeakThroughLegacyScalars(t *testing.T) {
 	if o.Name != "" || o.Architect != nil || o.Address != "1 Public Road" || o.Style == nil || *o.Style != public.Value {
 		t.Fatal(o)
 	}
-	m := citymap.FeatureCollection{Type: "FeatureCollection", Features: []citymap.Feature{{Type: "Feature", ID: "msk-osm-way-123", Geometry: citymap.Geometry{Type: "Point", Coordinates: json.RawMessage(`[37,55]`)}, Properties: citymap.Properties{HasInfo: true, Reported: map[string]houses.ResearchFact{"years": private}}}}}
+	m := citymap.FeatureCollection{Type: "FeatureCollection", Features: []citymap.Feature{{Type: "Feature", ID: "msk-osm-way-123", Geometry: citymap.Geometry{Type: "Point", Coordinates: json.RawMessage(`[37,55]`)}, Properties: citymap.Properties{Name: private.Value, Address: private.Value, HasInfo: true, Reported: map[string]houses.ResearchFact{"years": private, "name": private, "address": private}}}}}
 	read, ok := projectPublicRead(publicReadRoute{kind: publicMap}, []byte(mustPublicJSON(t, m)), nil)
-	if !ok || !strings.Contains(mustPublicJSON(t, read), `"has_info":false`) {
+	if !ok || !strings.Contains(mustPublicJSON(t, read), `"has_info":false`) || strings.Contains(mustPublicJSON(t, read), private.Value) {
 		t.Fatal(read, ok)
 	}
 }

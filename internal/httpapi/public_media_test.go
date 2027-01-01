@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 	"image"
 	"image/jpeg"
@@ -255,5 +256,52 @@ func TestPublicMediaColdConfigAndLegacyBinding(t *testing.T) {
 	writeFixture(t, dir, rec.localName(), string(invalid))
 	if _, _, e := readPublicMedia(m.root, rec); e == nil {
 		t.Fatal("invalid JPEG bytes")
+	}
+}
+
+func TestPublicMediaProductionConstructorLiveLookup(t *testing.T) {
+	raw := fixturePublicJPEG(t)
+	makeRecord := func(feature string) publicMediaRecord {
+		rec := fixtureMediaRecord(t, raw, "classic")
+		rec.FeatureID = feature
+		rec.HouseID = houses.House{CityID: "msk", FeatureID: feature}.ID()
+		rec.ID = rec.HouseID
+		return rec
+	}
+	existing, missing := makeRecord("msk-osm-way-1"), makeRecord("msk-osm-way-123")
+	legacy := fixtureMediaRecord(t, raw, "classic")
+	legacy.City = "spb"
+	legacy.FeatureID = ""
+	legacy.HouseID = houses.House{Address: "Synthetic Legacy Fixture"}.ID()
+	legacy.ID = legacy.HouseID
+	dir := t.TempDir()
+	writeFixture(t, dir, existing.localName(), string(raw))
+	writePublicManifest(t, dir, []publicMediaRecord{existing, missing, legacy})
+	m, e := loadPublicMedia(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.root.Close()
+	app := newAPIMode(nil, nil, nil, nil, "", localVisitors(t), true, true, m)
+	for _, rec := range []publicMediaRecord{existing, legacy} {
+		if w := request(app, "GET", "/v1/illustration/"+rec.ID, ""); w.Code != 404 {
+			t.Fatal("missing live catalog", w.Code)
+		}
+	}
+	pack := metroPacks(t)
+	maps, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer maps.Close()
+	if e = maps.EnableMetropolises(pack); e != nil {
+		t.Fatal(e)
+	}
+	app = newAPIMode(nil, nil, nil, nil, "", localVisitors(t), true, true, m, maps)
+	if w := request(app, "GET", "/v1/illustration/"+existing.ID, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), raw) {
+		t.Fatal("exact synthetic map lookup", w.Code)
+	}
+	if w := request(app, "GET", "/v1/illustration/"+missing.ID, ""); w.Code != 404 {
+		t.Fatal("missing map identity", w.Code)
 	}
 }

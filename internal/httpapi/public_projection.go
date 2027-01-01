@@ -400,9 +400,13 @@ func publicPurposeOf(p *houses.Purpose) *publicPurposeDTO {
 	}
 	o := &publicPurposeDTO{Now: publicText(p.Now, 300), Was: publicText(p.Was, 300), AI: p.AI, CheckedAt: publicDay(p.CheckedAt)}
 	for _, s := range p.Sources {
-		if u := publicCitation(s); u != "" {
-			o.Sources = append(o.Sources, u)
+		u := publicCitation(s)
+		// Legacy cached purpose text has no per-source attribution. If any
+		// source is excluded, the entire composite cannot be safely divided.
+		if u == "" {
+			return nil
 		}
+		o.Sources = append(o.Sources, u)
 	}
 	if o.Now == "" && o.Was == "" || o.AI && len(o.Sources) == 0 {
 		return nil
@@ -673,6 +677,13 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 				return nil, false
 			}
 			reported, site := publicInfo(p.Reported), publicInfo(p.SiteReported)
+			name, address := p.Name, p.Address
+			if f, ok := p.Reported["name"]; ok && strings.TrimSpace(f.Value) == strings.TrimSpace(name) && reported["name"].Value == "" {
+				name = ""
+			}
+			if f, ok := p.Reported["address"]; ok && strings.TrimSpace(f.Value) == strings.TrimSpace(address) && reported["address"].Value == "" {
+				address = ""
+			}
 			hasInfo, meaningful := p.HasInfo, p.HasMeaningfulInfo
 			// If the pack reports evidence but none survives the public
 			// projection, do not advertise that hidden evidence on the map.
@@ -681,7 +692,7 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 				no := false
 				meaningful = &no
 			}
-			out = append(out, publicFeatureDTO{f.Type, f.ID, geometry, publicFeatureProperties{publicText(p.Name, 600), publicText(p.Address, 600), publicText(p.Source, 100),
+			out = append(out, publicFeatureDTO{f.Type, f.ID, geometry, publicFeatureProperties{publicText(name, 600), publicText(address, 600), publicText(p.Source, 100),
 				publicCitation(p.SourceURL), hasInfo, meaningful, publicText(p.LegacyID, 80), publicText(p.DistrictID, 80), reported, publicSiteScope(p.SiteScope), site}})
 		}
 		return struct {
@@ -818,9 +829,13 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 		body := publicText(strings.ReplaceAll(strings.ReplaceAll(in.Text, "\r", " "), "\n", " "), 6000)
 		sources := []string{}
 		for _, s := range in.Sources {
-			if u := publicCitation(s); u != "" {
-				sources = append(sources, u)
+			u := publicCitation(s)
+			// The biography is one cached text without per-claim provenance.
+			// Never retain text supported in part by a rejected source.
+			if u == "" {
+				return nil, false
 			}
+			sources = append(sources, u)
 		}
 		if name == "" || body == "" || len(sources) == 0 {
 			return nil, false
