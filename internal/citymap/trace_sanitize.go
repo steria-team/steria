@@ -54,7 +54,7 @@ func safeTraceText(value string, limit int) string {
 	return string(text)
 }
 func safeTraceURL(raw string) string {
-	if houses.PrawdomPage(raw) {
+	if houses.QueryPage(raw) {
 		return raw // the query is the house itself
 	}
 	u, err := url.Parse(raw)

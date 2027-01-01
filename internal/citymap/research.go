@@ -94,23 +94,26 @@ type ResearchRequest struct {
 	NightExperiment         bool                      `json:"-"`
 	AcceptedClaims          *map[string][]Fact        `json:"-"`
 	City, ID, Name, Address string
-	Lat, Lon                float64
-	PurposeOnly             bool
-	ExplicitPhoto           bool
-	PhotoOnly               bool
-	Refresh                 bool
-	SkipPhoto               bool
-	Trace                   *TraceRecorder
-	RetrievalIdentity       *RetrievalIdentity
-	Managed                 bool
-	Scope                   string
-	AnchorID                string
-	Accuracy                string
-	PhotoSourceURL          string                       `json:",omitempty"`
-	PhotoSnapshot           string                       `json:",omitempty"`
-	PhotoFootprintsSHA256   string                       `json:",omitempty"`
-	PhotoCandidateTitle     string                       `json:"-"` // discovery only, never a cached identity change
-	PhotoReferenceSink      func(*houses.PhotoReference) `json:"-"` // internal explicit free metadata-only candidate
+	// Locality is a town of the city's catalogue outside the city itself. The
+	// address then has no town in front.
+	Locality              string `json:",omitempty"`
+	Lat, Lon              float64
+	PurposeOnly           bool
+	ExplicitPhoto         bool
+	PhotoOnly             bool
+	Refresh               bool
+	SkipPhoto             bool
+	Trace                 *TraceRecorder
+	RetrievalIdentity     *RetrievalIdentity
+	Managed               bool
+	Scope                 string
+	AnchorID              string
+	Accuracy              string
+	PhotoSourceURL        string                       `json:",omitempty"`
+	PhotoSnapshot         string                       `json:",omitempty"`
+	PhotoFootprintsSHA256 string                       `json:",omitempty"`
+	PhotoCandidateTitle   string                       `json:"-"` // discovery only, never a cached identity change
+	PhotoReferenceSink    func(*houses.PhotoReference) `json:"-"` // internal explicit free metadata-only candidate
 
 	AllowYandexPhotoDiscovery bool            `json:"-"` // owner explicit reserved attempt only
 	YandexPhotoReserved       bool            `json:"-"`

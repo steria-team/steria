@@ -23,6 +23,7 @@ func (s *Service) ResearchUnifiedFreeBuilding(ctx context.Context, req citymap.R
 }
 func (s *Service) UnifiedFreeReady() bool { return s.unifiedRetrieval != nil }
 func (r *managedRetrieval) unifiedFree(ctx context.Context, req citymap.ResearchRequest, stage func(string)) (citymap.ResearchResult, error) {
+	req = localRequest(req)
 	out := citymap.ResearchResult{Claims: map[string][]citymap.Fact{}}
 	if req.Scope != "building" || len(req.UnifiedFields) == 0 {
 		return out, nil
@@ -44,7 +45,7 @@ func (r *managedRetrieval) unifiedFree(ctx context.Context, req citymap.Research
 		entry.Results = append(entry.Results, citymap.TraceRetrievalResult{URL: target, Decision: "discovery_only", Reason: "source_not_approved"})
 		row := &entry.Results[len(entry.Results)-1]
 		u, ok := safeRetrievalURL(target)
-		if !ok || !r.sourceHosts[strings.ToLower(u.Hostname())] || !generalSnippetEligible(req, target) || !unifiedSourcePathAllowed(u) || strings.HasSuffix(strings.ToLower(u.Path), ".pdf") {
+		if !ok || !r.sourceHosts[strings.ToLower(u.Hostname())] || !hostKnowsTown(req.City, strings.ToLower(u.Hostname())) || !generalSnippetEligible(req, target) || !unifiedSourcePathAllowed(u) || strings.HasSuffix(strings.ToLower(u.Path), ".pdf") {
 			continue
 		}
 		if reads >= 3 {
@@ -93,7 +94,7 @@ func freePageClaims(req citymap.ResearchRequest, target string, u *url.URL, page
 	out := map[string][]citymap.Fact{}
 	policyOK := false
 	var root *html5.Node
-	if req.City == "msk" && reviewedHTMLHost(strings.ToLower(u.Hostname())) {
+	if moscowCatalogueTown(req.City) != "" && reviewedHTMLHost(strings.ToLower(u.Hostname())) {
 		page, root, policyOK = reviewedHTML(page)
 	} else {
 		policyOK = unifiedPageAllowed(page)

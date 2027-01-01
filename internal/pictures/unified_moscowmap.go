@@ -176,11 +176,21 @@ func moscowMapSearched(d webSearchResult) []string {
 }
 
 func moscowMapTitleClaims(req citymap.ResearchRequest, d webSearchResult, results []webSearchResult) (map[string][]citymap.Fact, string) {
-	u, ok := safeRetrievalURL(d.URL)
-	if !ok || !strings.HasPrefix(u.Path, "/streets/") {
+	source := d.URL
+	if req.City == citymap.MytishchiLocality {
+		var ok bool
+		if source, ok = mytishchiMapURL(d.URL); !ok {
+			return nil, "unsafe_url"
+		}
+		if d, results, ok = mytishchiMapResults(d, results); !ok {
+			return nil, "title_conflict"
+		}
+	} else if u, ok := safeRetrievalURL(d.URL); !ok || !strings.HasPrefix(u.Path, "/streets/") {
 		return nil, "unsafe_url"
+	} else {
+		source = u.String()
 	}
-	if req.City != "msk" || req.Scope != "building" || !unifiedFieldRequested(req, "years") {
+	if moscowCatalogueTown(req.City) == "" || req.Scope != "building" || !unifiedFieldRequested(req, "years") {
 		return nil, "unsupported_field"
 	}
 	m := moscowMapTitle.FindStringSubmatch(safeSnippetText(d.Title, 300))
@@ -216,17 +226,20 @@ func moscowMapTitleClaims(req citymap.ResearchRequest, d webSearchResult, result
 	if !ok || value == "1917" {
 		return nil, "invalid_value"
 	}
-	fact := citymap.Fact{Value: value, Source: citymap.Source{URL: u.String(), Title: "MoscowMap, результат в поиске Яндекса", Match: "exact_public_building"}, CheckedAt: time.Now().UTC().Format(time.RFC3339), Precision: "search_title"}.WithProvenance(false)
+	fact := citymap.Fact{Value: value, Source: citymap.Source{URL: source, Title: "MoscowMap, результат в поиске Яндекса", Match: "exact_public_building"}, CheckedAt: time.Now().UTC().Format(time.RFC3339), Precision: "search_title"}.WithProvenance(false)
 	return map[string][]citymap.Fact{"years": {fact}}, "source_evidence_selected"
 }
 
 // The last of the three queries asks MoscowMap when the year is missing, so
 // the number and the price of the queries stay the same.
 func targetMoscowMapQuery(req citymap.ResearchRequest, q []retrievalQuery) []retrievalQuery {
-	if req.City != "msk" || !unifiedFieldRequested(req, "years") || len(q) < 3 {
+	if moscowCatalogueTown(req.City) == "" || !unifiedFieldRequested(req, "years") || len(q) < 3 {
 		return q
 	}
 	if first, _, ok := researchRussianQueryAddress(req.Address); ok {
+		if req.City != "msk" {
+			first += " " + moscowCatalogueTown(req.City)
+		}
 		q[2].Text = first + " год постройки" + moscowMapSite
 	}
 	return q
