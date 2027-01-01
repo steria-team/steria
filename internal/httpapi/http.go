@@ -263,7 +263,11 @@ func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biograp
 				return h, ok
 			}
 		}
-		return publicReadOnlyHandler(handler, ownerOnlyHandler(handler, visitors), visitors, media, index)
+		var reads *cityLocalReads
+		if lookup.maps != nil {
+			reads = &cityLocalReads{m: lookup.maps, illustrator: illustrator, purposes: purposes}
+		}
+		return publicReadOnlyHandlerWithCityReads(handler, ownerOnlyHandler(handler, visitors), visitors, media, index, reads)
 	}
 	if onlyOwner {
 		return ownerOnlyHandler(handler, visitors)

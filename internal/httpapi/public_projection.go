@@ -623,6 +623,83 @@ func publicOSMOf(in citymap.OSMIdentity) publicOSMIdentity {
 	return o
 }
 
+// projectPublicFeed and projectPublicMap are used by the old captured JSON
+// compatibility path and the typed local guest path. Keep one sanitization
+// implementation for every mode.
+func projectPublicFeed(in cityFeedResult, m *publicMedia) (any, bool) {
+	if in.Houses == nil {
+		return nil, false
+	}
+	var featured *[]publicHouseDTO
+	if in.FeaturedHouses != nil && *in.FeaturedHouses != nil {
+		// A featured photo unavailable for guests is not a photo-bearing
+		// featured card. Ordinary catalog rows are never removed.
+		visible := []publicHouseDTO{}
+		for _, h := range publicFeedHouses(*in.FeaturedHouses, m) {
+			if h.Photo != nil {
+				visible = append(visible, h)
+			}
+		}
+		featured = &visible
+	}
+	return struct {
+		FeaturedHouses *[]publicHouseDTO `json:"featured_houses,omitempty"`
+		Houses         []publicHouseDTO  `json:"houses"`
+		Total          int               `json:"total"`
+		NextOffset     *int              `json:"next_offset,omitempty"`
+	}{featured, publicFeedHouses(in.Houses, m), in.Total, in.NextOffset}, true
+}
+
+func publicFeedHouses(in []houses.House, m *publicMedia) []publicHouseDTO {
+	// The owner wire shape omits empty building_facts maps. The typed path
+	// must retain the same nil/empty semantics without a JSON round trip.
+	out := make([]publicHouseDTO, 0, len(in))
+	for _, h := range in {
+		if len(h.BuildingFacts) == 0 {
+			h.BuildingFacts = nil
+		}
+		out = append(out, publicHouseOf(h, m))
+	}
+	return out
+}
+
+func projectPublicMap(in citymap.FeatureCollection) (any, bool) {
+	if in.Features == nil {
+		return nil, false
+	}
+	out := make([]publicFeatureDTO, 0, len(in.Features))
+	for _, f := range in.Features {
+		p := f.Properties
+		geometry, ok := projectGeometry(f.Geometry)
+		if !ok {
+			return nil, false
+		}
+		reported, site := publicInfo(p.Reported), publicInfo(p.SiteReported)
+		name, address := p.Name, p.Address
+		if f, ok := p.Reported["name"]; ok && strings.TrimSpace(f.Value) == strings.TrimSpace(name) && reported["name"].Value == "" {
+			name = ""
+		}
+		if f, ok := p.Reported["address"]; ok && strings.TrimSpace(f.Value) == strings.TrimSpace(address) && reported["address"].Value == "" {
+			address = ""
+		}
+		hasInfo, meaningful := p.HasInfo, p.HasMeaningfulInfo
+		// If the pack reports evidence but none survives the public
+		// projection, do not advertise that hidden evidence on the map.
+		if len(p.Reported)+len(p.SiteReported) > 0 && len(reported)+len(site) == 0 {
+			hasInfo = false
+			no := false
+			meaningful = &no
+		}
+		out = append(out, publicFeatureDTO{f.Type, f.ID, geometry, publicFeatureProperties{publicText(name, 600), publicText(address, 600), publicText(p.Source, 100),
+			publicCitation(p.SourceURL), hasInfo, meaningful, publicText(p.LegacyID, 80), publicText(p.DistrictID, 80), reported, publicSiteScope(p.SiteScope), site}})
+	}
+	return struct {
+		Type      string             `json:"type"`
+		Features  []publicFeatureDTO `json:"features"`
+		Truncated bool               `json:"truncated"`
+	}{in.Type, out, in.Truncated}, true
+}
+
 func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, bool) {
 	switch route.kind {
 	case publicCities:
@@ -641,69 +718,17 @@ func projectPublicRead(route publicReadRoute, raw []byte, m *publicMedia) (any, 
 			Cities []publicCityDTO `json:"cities"`
 		}{out}, true
 	case publicFeed:
-		var in struct {
-			FeaturedHouses *[]houses.House `json:"featured_houses"`
-			Houses         []houses.House  `json:"houses"`
-			Total          int             `json:"total"`
-			NextOffset     *int            `json:"next_offset"`
-		}
-		if json.Unmarshal(raw, &in) != nil || in.Houses == nil {
+		var in cityFeedResult
+		if json.Unmarshal(raw, &in) != nil {
 			return nil, false
 		}
-		var featured *[]publicHouseDTO
-		if in.FeaturedHouses != nil {
-			// A featured photo unavailable for guests is not a photo-bearing
-			// featured card. Ordinary catalog rows are never removed.
-			visible := []publicHouseDTO{}
-			for _, h := range publicHouses(*in.FeaturedHouses, m) {
-				if h.Photo != nil {
-					visible = append(visible, h)
-				}
-			}
-			featured = &visible
-		}
-		return struct {
-			FeaturedHouses *[]publicHouseDTO `json:"featured_houses,omitempty"`
-			Houses         []publicHouseDTO  `json:"houses"`
-			Total          int               `json:"total"`
-			NextOffset     *int              `json:"next_offset,omitempty"`
-		}{featured, publicHouses(in.Houses, m), in.Total, in.NextOffset}, true
+		return projectPublicFeed(in, m)
 	case publicMap:
 		var in citymap.FeatureCollection
-		if json.Unmarshal(raw, &in) != nil || in.Features == nil {
+		if json.Unmarshal(raw, &in) != nil {
 			return nil, false
 		}
-		out := make([]publicFeatureDTO, 0, len(in.Features))
-		for _, f := range in.Features {
-			p := f.Properties
-			geometry, ok := projectGeometry(f.Geometry)
-			if !ok {
-				return nil, false
-			}
-			reported, site := publicInfo(p.Reported), publicInfo(p.SiteReported)
-			name, address := p.Name, p.Address
-			if f, ok := p.Reported["name"]; ok && strings.TrimSpace(f.Value) == strings.TrimSpace(name) && reported["name"].Value == "" {
-				name = ""
-			}
-			if f, ok := p.Reported["address"]; ok && strings.TrimSpace(f.Value) == strings.TrimSpace(address) && reported["address"].Value == "" {
-				address = ""
-			}
-			hasInfo, meaningful := p.HasInfo, p.HasMeaningfulInfo
-			// If the pack reports evidence but none survives the public
-			// projection, do not advertise that hidden evidence on the map.
-			if len(p.Reported)+len(p.SiteReported) > 0 && len(reported)+len(site) == 0 {
-				hasInfo = false
-				no := false
-				meaningful = &no
-			}
-			out = append(out, publicFeatureDTO{f.Type, f.ID, geometry, publicFeatureProperties{publicText(name, 600), publicText(address, 600), publicText(p.Source, 100),
-				publicCitation(p.SourceURL), hasInfo, meaningful, publicText(p.LegacyID, 80), publicText(p.DistrictID, 80), reported, publicSiteScope(p.SiteScope), site}})
-		}
-		return struct {
-			Type      string             `json:"type"`
-			Features  []publicFeatureDTO `json:"features"`
-			Truncated bool               `json:"truncated"`
-		}{in.Type, out, in.Truncated}, true
+		return projectPublicMap(in)
 	case publicOSMSearch:
 		var in struct {
 			Enabled bool                      `json:"enabled"`
