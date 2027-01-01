@@ -166,6 +166,9 @@ func (m *Map) viewportReviewed(city string, f *Feature) bool {
 			}
 		}
 	}
+	if facts := m.monumentFacts(city, f); len(facts) > 0 && meaningfulClaims(houses.MergeBuildingClaims(nil, facts)) {
+		return true
+	}
 	if city == "samui" && f.ID == samuiReviewedPagodaID && m.osm != nil && m.osm.snapshot == curatedOSMSnapshot && m.osm.footprintsSHA256 == reviewedOperatorFootprintsSHA256 {
 		idx := m.indexes[city]
 		if idx != nil && idx.reviewedSamuiSource != nil && idx.reviewedSamuiSource.ID == "way/179791388" && idx.reviewedSamuiSource.Version == 5 && f.Properties.Name == samuiReviewedPagodaName && f.Properties.Address == "" && f.Properties.SourceURL == samuiReviewedPagodaSourceURL && f.Geometry.Type == "Polygon" && f.Properties.SiteIdentity == nil && f.Properties.SiteScope == "" && len(f.Properties.SiteReported) == 0 && m.viewportAnchor(city, f) == nil && idx.features[f.ID] != nil && m.uniqueFeature(idx.features[f.ID]) {

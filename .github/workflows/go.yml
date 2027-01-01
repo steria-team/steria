@@ -82,3 +82,4 @@ jobs:
       - run: python -m unittest -v test_build
         working-directory: map-data/free-overlay
       - run: python map-data/free-overlay/build.py --check
+      - run: python map-data/wikidata-monuments/build.py --check

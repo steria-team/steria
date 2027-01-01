@@ -121,7 +121,7 @@ func run(ctx context.Context) error {
 	}
 	// Read-only versioned/licensed exact-building facts first. Attach even
 	// if the paid provider or durable journal is disabled.
-	maps.SetUnifiedFreeClaims(maps.FreeBuildingClaims)
+	maps.SetUnifiedFreeClaims(maps.OpenBuildingClaims)
 	if dir := os.Getenv("MAP_RESEARCH_DIR"); dir != "" {
 		configured := cardAutoConfigured()
 		// Initial opt-in only seeds an absent journal. An owner pause already
