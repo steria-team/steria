@@ -1,0 +1,130 @@
+name: draft-backend-journal-calibration
+on:
+  pull_request:
+    paths:
+      - 'tool/backend-journal-calibration/**'
+      - '.github/workflows/draft-backend-journal-calibration.yml'
+permissions:
+  contents: read
+jobs:
+  calibration:
+    if: github.event.pull_request.head.ref == 'draft/backend-journal-calibration-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 12
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: ./.github/actions/map-data
+      - uses: actions/checkout@v7
+        with:
+          ref: 95f181b0c46267a75a6fcb4bc8c13a0242d88dbe
+          path: journal-b-src
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: actions/checkout@v7
+        with:
+          ref: 54cea72f2583f3c5fa2456af07244b5fa98d4b6e
+          path: journal-c-src
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - name: Freeze exact B/C sources, data and diagnostic generator
+        shell: bash
+        run: |
+          set -euo pipefail
+          A=6cebcc651f577ed91077a2bb90fca42d99d6eeb7
+          B=95f181b0c46267a75a6fcb4bc8c13a0242d88dbe
+          C=54cea72f2583f3c5fa2456af07244b5fa98d4b6e
+          git diff --exit-code "$A" -- main.go internal go.mod go.sum map-data Dockerfile AGENTS.md openapi.yml
+          test "$(git -C journal-b-src rev-parse HEAD)" = "$B"
+          test "$(git -C journal-c-src rev-parse HEAD)" = "$C"
+          WORK="$RUNNER_TEMP/steria-journal-calibration"
+          mkdir -p "$WORK/evidence" "$WORK/journals"
+          git ls-tree -r "$A" map-data internal/houses/dataset > "$WORK/evidence/A-data-tree.txt"
+          git -C journal-b-src ls-tree -r "$B" map-data internal/houses/dataset > "$WORK/evidence/B-data-tree.txt"
+          git -C journal-c-src ls-tree -r "$C" map-data internal/houses/dataset > "$WORK/evidence/C-data-tree.txt"
+          cmp "$WORK/evidence/A-data-tree.txt" "$WORK/evidence/B-data-tree.txt"
+          cmp "$WORK/evidence/B-data-tree.txt" "$WORK/evidence/C-data-tree.txt"
+          protected=(internal/pictures/unified_retrieval.go internal/pictures/unified_moscowmap.go internal/pictures/unified_prawdom.go internal/pictures/retrieval_russian_address.go internal/pictures/retrieval_russian_house.go internal/citymap/unified_research.go internal/citymap/unified_entry.go internal/pictures/year_search_regression_test.go internal/pictures/unified_prawdom_test.go internal/pictures/unified_moscowmap_test.go internal/pictures/unified_moscowmap_description_test.go internal/citymap/unified_again_test.go)
+          git ls-tree -r "$A" -- "${protected[@]}" > "$WORK/evidence/A-protected-tree.txt"
+          git -C journal-b-src ls-tree -r "$B" -- "${protected[@]}" > "$WORK/evidence/B-protected-tree.txt"
+          git -C journal-c-src ls-tree -r "$C" -- "${protected[@]}" > "$WORK/evidence/C-protected-tree.txt"
+          cmp "$WORK/evidence/A-protected-tree.txt" "$WORK/evidence/B-protected-tree.txt"
+          cmp "$WORK/evidence/B-protected-tree.txt" "$WORK/evidence/C-protected-tree.txt"
+          cp -a map-data "$WORK/map-data"
+          (
+            cd "$WORK/map-data"
+            cat spb.geojson.gz.part* > spb.geojson.gz
+            sha256sum -c SHA256SUMS
+            for city in msk bangkok nyc; do
+              cat "$city.pack.tar.gz".part* > "$city.pack.tar.gz"
+              sha256sum -c "$city.pack.tar.gz.sha256"
+              tar -xzf "$city.pack.tar.gz"
+            done
+            cd mytishchi
+            cat msk.pack.tar.gz.part* > msk.pack.tar.gz
+            sha256sum -c msk.pack.tar.gz.sha256
+            tar -xzf msk.pack.tar.gz
+          ) > "$WORK/evidence/data-validation.txt" 2>&1
+          (
+            cd "$WORK/map-data"
+            sha256sum spb.geojson.gz samui.geojson.gz samui-osm-enrichment.json msk.pack.tar.gz bangkok.pack.tar.gz nyc.pack.tar.gz mytishchi/msk.pack.tar.gz
+          ) > "$WORK/evidence/data-pack-sha256.txt"
+          {
+            echo "B_source_sha=$B"
+            echo "C_source_sha=$C"
+            echo "harness_sha=$(git rev-parse HEAD)"
+            go version; uname -a; lscpu; free -m
+            cat /proc/self/cgroup
+            cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
+          } > "$WORK/evidence/runner.txt"
+          flags="-s -w -X github.com/steria-team/steria/internal/httpapi.builtAt=2027-01-01T00:00:00Z"
+          ( cd journal-b-src; CGO_ENABLED=0 go build -trimpath -ldflags="$flags" -o "$WORK/steria-b" . )
+          ( cd journal-c-src; CGO_ENABLED=0 go build -trimpath -ldflags="$flags" -o "$WORK/steria-c" . )
+          cp tool/backend-journal-calibration/journal_generator_test.go.txt journal-b-src/internal/citymap/synthetic_journal_calibration_test.go
+          ( cd journal-b-src; CGO_ENABLED=0 go test -c -o "$WORK/journal-generator.test" ./internal/citymap )
+          rm journal-b-src/internal/citymap/synthetic_journal_calibration_test.go
+          sha256sum "$WORK/steria-b" "$WORK/steria-c" > "$WORK/evidence/binary-sha256.txt"
+      - name: Generate valid synthetic fixtures and measure loopback actual B/C journal reads
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/steria-journal-calibration"
+          CPUS=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          echo "fixed_cpu_affinity=$CPUS" >> "$WORK/evidence/runner.txt"
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set dev lo up
+            ip -brief link > "$3/evidence/network-namespace.txt"
+            ip route >> "$3/evidence/network-namespace.txt"
+            exec runuser -u "$1" -- taskset -c "$2" bash "$4/tool/backend-journal-calibration/isolated_run.sh" "$3" "$4"
+          ' _ "$USER" "$CPUS" "$WORK" "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-journal-calibration-evidence
+          path: |
+            ${{ runner.temp }}/steria-journal-calibration/evidence/**/*.json
+            ${{ runner.temp }}/steria-journal-calibration/evidence/**/*.csv
+            ${{ runner.temp }}/steria-journal-calibration/evidence/**/*.txt
+            ${{ runner.temp }}/steria-journal-calibration/evidence/**/server-startup.log
+          if-no-files-found: error

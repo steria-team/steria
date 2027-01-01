@@ -1,0 +1,303 @@
+package citymap
+
+// Synthetic local calibration only. This file is copied into a disposable
+// exact B checkout and compiled as a test, never merged into product code.
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/steria-team/steria/internal/houses"
+)
+
+type calibrationTarget struct {
+	Key, ID, Identity, Field string
+}
+
+func calibrationClaim(field, value, confidence, label, day string) Fact {
+	verified := confidence == "verified"
+	evidence := "source_dataset"
+	if confidence == "ai_found" {
+		evidence = "citation_identity_match"
+	}
+	return Fact{Value: value, Source: Source{URL: "https://example.org/steria-synthetic-calibration/" + label, Title: "SYNTHETIC TEST ONLY"}, CheckedAt: day, Confidence: confidence, Verified: &verified, Evidence: evidence}
+}
+func calibrationValue(field string, ordinal int) string {
+	switch field {
+	case "years":
+		return fmt.Sprintf("%d", 1900+ordinal%110)
+	case "style":
+		return "Синтетический стиль для теста"
+	case "purpose", "original_purpose":
+		return "Синтетическое назначение для теста"
+	default:
+		return "Синтетический архитектор для теста"
+	}
+}
+func calibrationDay(now time.Time, i int) time.Time {
+	offset := 8 + i%358
+	if i%100 == 0 || i < 2 {
+		offset = 0
+	} else if i%100 < 10 {
+		offset = 1 + i%7
+	}
+	d := now.UTC().AddDate(0, 0, -offset)
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, i%60, 0, time.UTC)
+}
+func calibrationJob(target calibrationTarget, ordinal int, at time.Time, archive bool) unifiedJob {
+	id := hashUnified(fmt.Sprintf("synthetic-journal-only/%s/%d/%t", target.ID, ordinal, archive))[:32]
+	j := unifiedJob{Revision: unifiedSearchRevision, At: at, ID: id, Identity: target.Identity, Day: at.Format(time.DateOnly),
+		Owner: true, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "not_found", Missing: []string{target.Field}, Calls: []UnifiedCall{}}
+	if archive {
+		j.Revision = unifiedSearchRevision - 1
+	}
+	if ordinal%10 == 7 && !archive {
+		j.Status = "unknown"
+		j.Reason = "unknown_outcome"
+	} else if ordinal%10 == 0 && !archive {
+		j.Status = "partial"
+		j.Claims = map[string][]Fact{target.Field: {calibrationClaim(target.Field, calibrationValue(target.Field, ordinal), "source_reported", "paid", j.Day)}}
+	}
+	if !archive && ordinal < 2 {
+		j.Status = "partial"
+		j.Missing = []string{"years"}
+		if ordinal == 0 {
+			f := calibrationClaim("years", "1902", "ai_found", "expanded", j.Day)
+			f.Precision = "source_expanded_literal"
+			j.Claims = map[string][]Fact{"years": {f}}
+		} else {
+			j.Claims = map[string][]Fact{"years": {calibrationClaim("years", "1901", "source_reported", "conflict-a", j.Day), calibrationClaim("years", "1902", "source_reported", "conflict-b", j.Day)}}
+		}
+	}
+	// Historical non-owner reservations are synthetic; current-day requests
+	// are owner-only to model current policy, never actual metered activity.
+	if ordinal%10 == 3 && !archive {
+		j.Owner = false
+		j.UserHash = hashUnified("synthetic-historical-visitor")
+	}
+	cost := 488
+	call := UnifiedCall{ID: id + "/1", Operation: "direct_web", ReservedMilliRub: 488, TariffVersion: unifiedTariffVersion,
+		ReservedAt: at, Outcome: "observed", CompletedAt: &at, HTTPStatus: 200, EstimatedMilliRub: &cost}
+	if j.Status == "unknown" {
+		call.Outcome = "unknown"
+		call.CompletedAt = nil
+		call.EstimatedMilliRub = nil
+		call.HTTPStatus = 0
+	}
+	j.Calls = append(j.Calls, call)
+	return j
+}
+func TestGenerateSyntheticJournalCalibration(t *testing.T) {
+	data := os.Getenv("PERF_MAP_DIR")
+	out := os.Getenv("PERF_JOURNAL_DIR")
+	if data == "" || out == "" {
+		t.Fatal("isolated calibration inputs required")
+	}
+	index, e := houses.Load()
+	if e != nil {
+		t.Fatal(e)
+	}
+	m, e := Load(data, index, t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(data); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableOSMEnrichment(data); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableCuratedLandmarkPhotos(data); e != nil {
+		t.Fatal(e)
+	}
+	m.SetUnifiedFreeClaims(m.OpenBuildingClaims)
+	d := m.metro["msk"]
+	if d == nil {
+		t.Fatal("Moscow pack missing")
+	}
+	// Deterministic stride over immutable ID index; no paid/provider calls.
+	// Match exact target identity via production helper; choose only missing
+	// year/other fields and unambiguous target. Synthetic claims never publish.
+	targets := make([]calibrationTarget, 0, 19000)
+	seen := map[string]bool{}
+	for i := 0; i < d.manifest.Count && len(targets) < 19000; i++ {
+		ord := (i * 104729) % d.manifest.Count
+		entry, ok := d.entry(ord)
+		if !ok || seen[entry.id] || entry.id == "msk-osm-relation-5969167" || entry.id == "msk-osm-relation-1359372" {
+			continue
+		}
+		seen[entry.id] = true
+		target, ok := m.unifiedTarget("msk", entry.id, index, nil)
+		if !ok || target.identity == "" || target.reason != "" {
+			continue
+		}
+		missing := targetFields(target.facts)
+		if len(missing) == 0 || len(targets) < 2 && !fieldIn(missing, "years") {
+			continue
+		}
+		field := missing[0]
+		if len(targets) < 2 {
+			field = "years"
+		}
+		targets = append(targets, calibrationTarget{target.key, target.id, target.identity, field})
+	}
+	if len(targets) != 19000 {
+		t.Fatalf("only %d valid targets", len(targets))
+	}
+	now := time.Now().UTC()
+	type sizeMeta struct {
+		Name             string    `json:"name"`
+		Paid             int       `json:"paid"`
+		Free             int       `json:"free"`
+		Archived         int       `json:"archived"`
+		PaidClaimBearing int       `json:"paid_claim_bearing"`
+		FreeClaimBearing int       `json:"free_claim_bearing"`
+		PaidToday        int       `json:"paid_today"`
+		FreeToday        int       `json:"free_today"`
+		PaidRecent7      int       `json:"paid_recent7"`
+		FreeRecent7      int       `json:"free_recent7"`
+		PaidUnknown      int       `json:"paid_unknown"`
+		Bytes            int       `json:"bytes"`
+		SHA256           string    `json:"sha256"`
+		MockSaveMs       []float64 `json:"mock_save_ms"`
+	}
+	meta := struct {
+		GeneratedAt string     `json:"generated_at"`
+		AccuracyID  string     `json:"accuracy_id"`
+		ConflictID  string     `json:"conflict_id"`
+		Sizes       []sizeMeta `json:"sizes"`
+	}{GeneratedAt: now.Format(time.RFC3339), AccuracyID: targets[0].ID, ConflictID: targets[1].ID}
+	for _, sz := range []struct {
+		name       string
+		n, archive int
+	}{{"empty", 0, 0}, {"moderate", 2000, 100}, {"near", 19000, 1000}} {
+		db := unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}, Free: map[string]unifiedFreeJob{}}
+		x := sizeMeta{Name: sz.name, Archived: sz.archive}
+		for i := 0; i < sz.n; i++ {
+			target := targets[i]
+			at := calibrationDay(now, i)
+			day := at.Format(time.DateOnly)
+			f := unifiedFreeJob{Identity: target.Identity, At: at, Day: day, Status: "not_found", Missing: []string{target.Field}}
+			if i%10 == 1 && i >= 2 {
+				f.Status = "known"
+				f.Claims = map[string][]Fact{target.Field: {calibrationClaim(target.Field, calibrationValue(target.Field, i), "source_reported", "free", day)}}
+			}
+			if !(&UnifiedResearch{}).validFree(target.Key, f) {
+				t.Fatal("invalid synthetic free")
+			}
+			db.Free[target.Key] = f
+			if i < sz.n-sz.archive {
+				j := calibrationJob(target, i, at, false)
+				if !validUnifiedJob(target.Key, j) {
+					t.Fatal("invalid synthetic paid")
+				}
+				db.Jobs[target.Key] = j
+			}
+		}
+		for i := 0; i < sz.archive; i++ {
+			target := targets[i]
+			at := calibrationDay(now, 100000+i).AddDate(0, 0, -90)
+			j := calibrationJob(target, 100000+i, at, true)
+			k := target.Key + "#" + j.ID[:8]
+			if !validUnifiedJob(k, j) {
+				t.Fatal("invalid archived synthetic paid")
+			}
+			db.Jobs[k] = j
+		}
+		x.Paid = len(db.Jobs)
+		x.Free = len(db.Free)
+		today := now.Format(time.DateOnly)
+		cut := now.AddDate(0, 0, -7).Format(time.DateOnly)
+		for _, j := range db.Jobs {
+			if len(j.Claims) > 0 {
+				x.PaidClaimBearing++
+			}
+			if j.Day == today {
+				x.PaidToday++
+			}
+			if j.Day >= cut {
+				x.PaidRecent7++
+			}
+			if j.Status == "unknown" {
+				x.PaidUnknown++
+			}
+		}
+		for _, f := range db.Free {
+			if len(f.Claims) > 0 {
+				x.FreeClaimBearing++
+			}
+			if f.Day == today {
+				x.FreeToday++
+			}
+			if f.Day >= cut {
+				x.FreeRecent7++
+			}
+		}
+		raw, e := json.Marshal(db)
+		if e != nil || len(raw) > unifiedMaxJournalBytes {
+			t.Fatalf("fixture bytes %d %v", len(raw), e)
+		}
+		x.Bytes = len(raw)
+		x.SHA256 = hashUnified(string(raw))
+		path := filepath.Join(out, sz.name+".json")
+		if e = os.WriteFile(path, raw, 0600); e != nil {
+			t.Fatal(e)
+		}
+		// Separate full-save persistence timing on a local synthetic copy, no
+		// provider, no actual admission; use exact implementation's fsync.
+		saveDir := t.TempDir()
+		u := &UnifiedResearch{db: db, filename: filepath.Join(saveDir, "unified-research-v1.json")}
+		for range 3 {
+			start := time.Now()
+			if e = u.save(); e != nil {
+				t.Fatal(e)
+			}
+			x.MockSaveMs = append(x.MockSaveMs, float64(time.Since(start).Microseconds())/1000)
+		}
+		meta.Sizes = append(meta.Sizes, x)
+		t.Logf("SYNTHETIC %s jobs=%d free=%d bytes=%d paid_claims=%d free_claims=%d", sz.name, x.Paid, x.Free, x.Bytes, x.PaidClaimBearing, x.FreeClaimBearing)
+	}
+	// Separate restart-only recovery test, never providers or replay.
+	dir := t.TempDir()
+	target := targets[0]
+	at := calibrationDay(now, 0)
+	j := calibrationJob(target, 0, at, false)
+	j.Status = "running"
+	j.Claims = nil
+	j.Calls[0].Outcome = "reserved"
+	j.Calls[0].CompletedAt = nil
+	j.Calls[0].EstimatedMilliRub = nil
+	j.Calls[0].HTTPStatus = 0
+	free := unifiedFreeJob{Identity: target.Identity, At: at, Day: at.Format(time.DateOnly), Status: "running", Missing: []string{"years"}}
+	recovery := unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{target.Key: j}, Free: map[string]unifiedFreeJob{target.Key: free}}
+	b, e := json.Marshal(recovery)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(dir, "unified-research-v1.json"), b, 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e = m.EnableUnifiedResearch(dir, 5, 100, 600000, false, nil); e != nil {
+		t.Fatal(e)
+	}
+	got := m.unified.db.Jobs[target.Key]
+	if got.Status != "unknown" || got.Reason != "unknown_outcome" || got.Calls[0].Outcome != "unknown" || m.unified.db.Free[target.Key].Status != "unknown" {
+		t.Fatal("restart recovery changed")
+	}
+	if !strings.HasPrefix(meta.AccuracyID, "msk-") {
+		t.Fatal("bad synthetic target")
+	}
+	b, e = json.MarshalIndent(meta, "", "  ")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(out, "journal-meta.json"), b, 0600); e != nil {
+		t.Fatal(e)
+	}
+	t.Log("RECOVERY_UNKNOWN_ONLY; PROVIDERS=nil")
+}
