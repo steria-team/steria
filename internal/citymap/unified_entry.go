@@ -15,6 +15,17 @@ import (
 
 const freeEntryDailyLimit = 200
 
+// The owner's explicit search starts with the free check, so a lower number
+// here would stop it before the owner's money ceiling does.
+const freeEntryOwnerDailyLimit = 1000
+
+func freeEntryLimit(owner bool) int {
+	if owner {
+		return freeEntryOwnerDailyLimit
+	}
+	return freeEntryDailyLimit
+}
+
 type unifiedFreeJob struct {
 	Identity string            `json:"identity"`
 	At       time.Time         `json:"at"`
@@ -168,7 +179,7 @@ func (u *UnifiedResearch) decorateEntry(t unifiedTarget, user string, owner bool
 			out.EntryReason = "free_reader_unavailable"
 			return
 		}
-		if len(u.db.Free) >= unifiedMaxRecords || u.freeCount() >= freeEntryDailyLimit {
+		if len(u.db.Free) >= unifiedMaxRecords || u.freeCount() >= freeEntryLimit(owner) {
 			out.EntryReason = "free_limit"
 			return
 		}
@@ -279,7 +290,7 @@ func (m *Map) unifiedEntry(city, id, user string, owner bool, legacy *houses.Ind
 		}
 		return d, 200, nil
 	}
-	if !d.FreeSearchAvailable && !(manual && len(d.MissingFields) > 0 && u.freeCount() < freeEntryDailyLimit && len(u.db.Free) < unifiedMaxRecords && (u.freeProvider != nil || len(t.req.UnifiedSourceURLs) == 0)) {
+	if !d.FreeSearchAvailable && !(manual && len(d.MissingFields) > 0 && u.freeCount() < freeEntryLimit(owner) && len(u.db.Free) < unifiedMaxRecords && (u.freeProvider != nil || len(t.req.UnifiedSourceURLs) == 0)) {
 		u.mu.Unlock()
 		return d, 409, nil
 	}

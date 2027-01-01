@@ -128,6 +128,7 @@ type Map struct {
 	unified                 *UnifiedResearch
 	unifiedFreeClaims       UnifiedFreeClaims
 	unifiedPaidReady        func() bool
+	unifiedOwnerBudget      int
 	sharedFeedMu            sync.Mutex
 	sharedFeeds             map[string]sharedFeedCache
 	cities                  []City

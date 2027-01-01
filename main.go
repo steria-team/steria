@@ -149,6 +149,11 @@ func run(ctx context.Context) error {
 		if e != nil {
 			return e
 		}
+		ownerBudget, e := count("MAP_UNIFIED_RESEARCH_OWNER_BUDGET_MILLI_RUB", 1000000)
+		if e != nil {
+			return e
+		}
+		maps.SetUnifiedOwnerBudget(ownerBudget)
 		paid := os.Getenv("MAP_UNIFIED_BUILDING_RESEARCH_ENABLED") == "true"
 		var provider citymap.UnifiedProvider
 		if drawings != nil && visitors != nil {
