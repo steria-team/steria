@@ -18,7 +18,7 @@ func checkHouseRegister(t *testing.T, m *Map, index *houses.Index) {
 	if len(mskRegister.Records) < 20000 {
 		t.Fatalf("the register is missing: %d houses", len(mskRegister.Records))
 	}
-	var example, both string
+	var example, both, same, other string
 	for id, r := range mskRegister.Records {
 		f, ok := m.metro["msk"].byID(id)
 		if !ok {
@@ -30,18 +30,23 @@ func checkHouseRegister(t *testing.T, m *Map, index *houses.Index) {
 		facts := m.registerFacts("msk", f)
 		for field, fact := range facts {
 			kept := houses.MergeBuildingClaims(nil, map[string]Fact{field: fact})[field]
-			if f.Properties.Reported[field].Value != "" || len(kept) != 1 || kept[0].Value != fact.Value || kept[0].Source != fact.Source || kept[0].IsVerified() {
+			if f.Properties.Reported[field].Value != "" || len(kept) != 1 || kept[0].Value != fact.Value || kept[0].Source != fact.Source || !kept[0].IsVerified() {
 				t.Fatalf("%s: %s: %+v", id, field, kept)
 			}
 		}
 		if len(facts) == 3 && (example == "" || id < example) && mskMonuments.Records[id].QID == "" {
 			example = id
 		}
+		if was := f.Properties.Reported["years"].Value; was != "" && r.Years == was && (same == "" || id < same) {
+			same = id
+		} else if was != "" && r.Years == "" && r.Floors != "" && (other == "" || id < other) {
+			other = id
+		}
 		if v := mskMonuments.Records[id].Years; v != nil && r.Years != "" && v[0] != r.Years && (both == "" || id < both) {
 			both = id
 		}
 	}
-	if example == "" || both == "" {
+	if example == "" || both == "" || same == "" || other == "" {
 		t.Fatal("no examples")
 	}
 	want := mskRegister.Records[example]
@@ -55,7 +60,7 @@ func checkHouseRegister(t *testing.T, m *Map, index *houses.Index) {
 	}
 	for field, value := range map[string]string{"years": want.Years, "floors": want.Floors, "series": want.Series} {
 		for _, got := range []houses.BuildingFact{card.BuildingFacts[field], search.BuildingFacts[field]} {
-			if got.Value != value || got.Conflict || got.Confidence != "source_reported" || len(got.Sources) != 1 {
+			if got.Value != value || got.Conflict || got.Confidence != "verified" || len(got.Sources) != 1 {
 				t.Fatalf("%s %s: %+v, want %q", example, field, got, value)
 			}
 		}
@@ -71,6 +76,20 @@ func checkHouseRegister(t *testing.T, m *Map, index *houses.Index) {
 	old, _ := m.Detail("msk", both)
 	if old.BuildingFacts["years"].Value != mskMonuments.Records[both].Years[0] || old.BuildingFacts["years"].Conflict || old.BuildingFacts["floors"].Value != mskRegister.Records[both].Floors {
 		t.Fatalf("%s: %+v", both, old.BuildingFacts)
+	}
+	if old.BuildingFacts["years"].Confidence != "source_reported" {
+		t.Fatalf("%s: another year was confirmed", both)
+	}
+	// The register confirms the address and the same year, nothing else.
+	for id, year := range map[string]string{example: "verified", same: "verified", other: "source_reported"} {
+		card, _ := m.Detail("msk", id)
+		f, _ := m.metro["msk"].byID(id)
+		if a := card.BuildingFacts["address"]; a.Confidence != "verified" || a.Value != f.Properties.Address || len(a.Sources) < 2 {
+			t.Fatalf("%s: %+v", id, a)
+		}
+		if got := card.BuildingFacts["years"]; got.Confidence != year || got.Conflict {
+			t.Fatalf("%s: %+v, want %s", id, got, year)
+		}
 	}
 	// A house that is not in the register does not get empty fields.
 	if other, ok := m.Detail("bangkok", "bangkok-osm-way-32005418"); ok {

@@ -165,7 +165,8 @@ def build():
             count["years compared"] += 1
             count["years equal"] += gap == 0
             count["years within 5"] += gap <= 5
-        if built and not before:
+        # An equal year is kept to confirm the one on the map.
+        if built and before in ("", str(built)):
             value["years"] = str(built)
         for field, text in (("floors", floors(row)), ("series", series(row))):
             if text:

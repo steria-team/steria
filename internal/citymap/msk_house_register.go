@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"io"
 	"regexp"
+
+	"github.com/steria-team/steria/internal/houses"
 )
 
 // The open register of Moscow apartment houses («Реформа ЖКХ»), attached in
@@ -60,14 +62,33 @@ func loadHouseRegister(raw []byte) houseRegister {
 	return data
 }
 
+// registered finds the building in the register. The digest of all outlines
+// is enough: the build takes them from the same map.
+func (m *Map) registered(city, id string) (registeredHouse, bool) {
+	if city != "msk" || m.metro[city] == nil || m.metro[city].manifest.FootprintsSHA256 != mskRegister.FootprintsSHA256 {
+		return registeredHouse{}, false
+	}
+	r, ok := mskRegister.Records[id]
+	return r, ok
+}
+
+// claim is verified by the owner's decision of 1 January 2027: the register
+// is a trusted source.
+func (r registeredHouse) claim(value, precision string) Fact {
+	verified := true
+	return Fact{Value: value, CheckedAt: mskRegister.Snapshot, Confidence: "verified", Verified: &verified,
+		Evidence: "trusted_house_register", Precision: precision, Source: Source{
+			URL: "https://www.reformagkh.ru/opendata", Title: "Реформа ЖКХ: реестр многоквартирных домов",
+			Match: "exact_address", SourceID: "reestrmkd-77/" + r.ID, Snapshot: mskRegister.Snapshot}}
+}
+
 // registerFacts gives only the fields that the map itself does not have. It
-// reads nothing but the embedded file. The digest of all outlines is enough:
-// the build takes them from the same map.
+// reads nothing but the embedded file.
 func (m *Map) registerFacts(city string, f *Feature) map[string]Fact {
-	if city != "msk" || f == nil || m.metro[city] == nil || m.metro[city].manifest.FootprintsSHA256 != mskRegister.FootprintsSHA256 {
+	if f == nil {
 		return nil
 	}
-	r, ok := mskRegister.Records[f.ID]
+	r, ok := m.registered(city, f.ID)
 	if !ok {
 		return nil
 	}
@@ -77,14 +98,29 @@ func (m *Map) registerFacts(city string, f *Feature) map[string]Fact {
 		{"floors", r.Floors, "source_floor_count"},
 		{"series", r.Series, "source_project_series"},
 	} {
-		if v[1] == "" || f.Properties.Reported[v[0]].Value != "" {
-			continue
+		if v[1] != "" && f.Properties.Reported[v[0]].Value == "" {
+			facts[v[0]] = r.claim(v[1], v[2])
 		}
-		verified := false
-		facts[v[0]] = Fact{Value: v[1], CheckedAt: mskRegister.Snapshot, Confidence: "source_reported", Verified: &verified,
-			Evidence: "open_dataset_exact_address", Precision: v[2], Source: Source{
-				URL: "https://www.reformagkh.ru/opendata", Title: "Реформа ЖКХ: реестр многоквартирных домов",
-				Match: "exact_address", SourceID: "reestrmkd-77/" + r.ID, Snapshot: mskRegister.Snapshot}}
 	}
 	return facts
+}
+
+// confirmByRegister marks what the register says too: the address, by which
+// the building was found there, and a year that is the same. Values do not
+// change, and a disagreement between sources stays visible.
+func (m *Map) confirmByRegister(city, id string, facts map[string]houses.BuildingFact) {
+	r, ok := m.registered(city, id)
+	if !ok {
+		return
+	}
+	for field, precision := range map[string]string{"address": "source_address", "years": "source_building_year"} {
+		fact := facts[field]
+		if fact.Value == "" || fact.Conflict || fact.Confidence == "verified" || field == "years" && fact.Value != r.Years {
+			continue
+		}
+		claim := r.claim(fact.Value, precision)
+		fact.Confidence, fact.CheckedAt = claim.Confidence, claim.CheckedAt
+		fact.Sources = append([]Fact{claim}, fact.Sources[:min(len(fact.Sources), 5)]...)
+		facts[field] = fact
+	}
 }

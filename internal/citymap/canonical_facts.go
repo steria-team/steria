@@ -186,6 +186,9 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 			identity = m.unifiedIdentity(d.City, d.ID, req)
 		}
 		h.BuildingFacts = m.unifiedProject(d.City, d.ID, identity, h.BuildingFacts)
+		if m.unifiedFreeClaims != nil {
+			m.confirmByRegister(d.City, d.ID, h.BuildingFacts)
+		}
 	}
 	d.BuildingFacts = h.BuildingFacts
 	d.House = h
