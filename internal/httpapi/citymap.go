@@ -13,86 +13,26 @@ import (
 func addCityMap(mux *http.ServeMux, m *citymap.Map, illustrator Illustrator, purposes Purposes, visitors *auth.Service) {
 	addOSMEnrichment(mux, m)
 	mux.HandleFunc("GET /v1/cities", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"cities": m.Cities()}) })
+	reads := cityLocalReads{m: m, illustrator: illustrator, purposes: purposes}
 	mux.HandleFunc("GET /v1/city/houses", func(w http.ResponseWriter, r *http.Request) {
-		city := r.URL.Query().Get("city")
-		if city != "samui" && !citymap.MetroCity(city) {
-			writeError(w, 400, "unsupported city")
+		result, status, message := reads.feed(r)
+		if status != http.StatusOK {
+			writeError(w, status, message)
 			return
-		}
-		if !m.CityAvailable(city) {
-			writeError(w, 404, "city unavailable")
-			return
-		}
-		offset, limit := 0, 20
-		var err error
-		if r.URL.Query().Has("offset") {
-			offset, err = strconv.Atoi(r.URL.Query().Get("offset"))
-			if err != nil || offset < 0 {
-				writeError(w, 400, "invalid offset")
-				return
-			}
-		}
-		if r.URL.Query().Has("limit") {
-			limit, err = strconv.Atoi(r.URL.Query().Get("limit"))
-			if err != nil || limit < 1 || limit > 100 {
-				writeError(w, 400, "invalid limit")
-				return
-			}
-		}
-		result, total, next := m.HouseFeed(city, offset, limit)
-		for i, h := range result {
-			result[i] = describe(illustrator, purposes, h)
-		}
-		var featured *[]houses.House
-		if offset == 0 {
-			rows := m.FeaturedHouses(city)
-			for i, h := range rows {
-				rows[i] = describe(illustrator, purposes, h)
-			}
-			featured = &rows
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		mapCityAttribution(w, city)
-		writeJSON(w, 200, struct {
-			FeaturedHouses *[]houses.House `json:"featured_houses,omitempty"`
-			Houses         []houses.House  `json:"houses"`
-			Total          int             `json:"total"`
-			NextOffset     *int            `json:"next_offset,omitempty"`
-		}{featured, result, total, next})
+		mapCityAttribution(w, r.URL.Query().Get("city"))
+		writeJSON(w, http.StatusOK, result)
 	})
-
 	mux.HandleFunc("GET /v1/map/features", func(w http.ResponseWriter, r *http.Request) {
-		city := r.URL.Query().Get("city")
-		if !citymap.ValidCity(city) {
-			writeError(w, 400, "unsupported city")
-			return
-		}
-		if !m.CityAvailable(city) {
-			writeError(w, 404, "city unavailable")
-			return
-		}
-		pieces := strings.Split(r.URL.Query().Get("bbox"), ",")
-		var b citymap.Bounds
-		if len(pieces) != 4 {
-			writeError(w, 400, "bbox must be west,south,east,north")
-			return
-		}
-		for i, p := range pieces {
-			v, err := strconv.ParseFloat(p, 64)
-			if err != nil {
-				writeError(w, 400, "invalid bbox")
-				return
-			}
-			b[i] = v
-		}
-		zoom, err := strconv.Atoi(r.URL.Query().Get("zoom"))
-		if err != nil || zoom < 1 || zoom > 22 || !b.Valid() {
-			writeError(w, 400, "invalid bbox or zoom")
+		result, status, message := reads.viewport(r)
+		if status != http.StatusOK {
+			writeError(w, status, message)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		mapCityAttribution(w, city)
-		writeJSON(w, 200, m.Features(city, b, zoom))
+		mapCityAttribution(w, r.URL.Query().Get("city"))
+		writeJSON(w, http.StatusOK, result)
 	})
 	mux.HandleFunc("GET /v1/osm/search", func(w http.ResponseWriter, r *http.Request) {
 		city := r.URL.Query().Get("city")

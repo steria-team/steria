@@ -197,7 +197,11 @@ func (c *publicCapture) Write(p []byte) (int, error) {
 // any content router, private cache or mutation handler. Valid legacy visitor
 // tokens are projected as guests; malformed or expired supplied credentials
 // cannot silently become a public request.
-func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, media *publicMedia, spbIndex ...*houses.Index) http.Handler {
+func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, media *publicMedia) http.Handler {
+	return publicReadOnlyHandlerWithCityReads(local, private, visitors, media, nil, nil)
+}
+
+func publicReadOnlyHandlerWithCityReads(local, private http.Handler, visitors *auth.Service, media *publicMedia, spbIndex *houses.Index, reads *cityLocalReads) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		privateOwnerHeaders(w.Header())
@@ -224,11 +228,11 @@ func publicReadOnlyHandler(local, private http.Handler, visitors *auth.Service, 
 			return
 		}
 		if route.kind == publicFeed && r.URL.Query().Get("city") == "spb" {
-			var index *houses.Index
-			if len(spbIndex) > 0 {
-				index = spbIndex[0]
-			}
-			servePublicSPBFeed(w, r, index, media)
+			servePublicSPBFeed(w, r, spbIndex, media)
+			return
+		}
+		if reads != nil && (route.kind == publicMap || route.kind == publicFeed) {
+			servePublicCityRead(w, r, route, *reads, media)
 			return
 		}
 		if route.kind == publicPhoto || route.kind == publicDrawing {
