@@ -4,7 +4,7 @@ import "net/http"
 
 // Version is the version of the server. Raise it with every release and keep
 // it in step with openapi.yml (checked by a test).
-const Version = "0.44.0"
+const Version = "0.45.0"
 
 // builtAt is the RFC 3339 time of the build. The Dockerfile sets it with
 // -ldflags; it stays empty in a local run.

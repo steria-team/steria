@@ -62,7 +62,7 @@ func TestMytishchiExtendsMoscowWithoutChangingBase(t *testing.T) {
 		t.Fatal(card, ok)
 	}
 	h := card.House.(houses.House)
-	if h.CityID != "msk" || h.DistrictID != "mytishchi" || h.CanGenerateIllustration() {
+	if h.CityID != "msk" || h.DistrictID != "mytishchi" || !h.CanGenerateIllustration() {
 		t.Fatal(h)
 	}
 	if _, reason := m.photoIdentity(card); reason != "unsupported_locality" {
@@ -79,7 +79,7 @@ func TestMytishchiExtendsMoscowWithoutChangingBase(t *testing.T) {
 	if target, ok = m.unifiedTarget("msk", "msk-osm-way-1", nil, nil); !ok || target.reason != "" || target.req.Locality != "" {
 		t.Fatalf("%+v", target)
 	}
-	if a, status := m.AutomaticApproximateCandidate("msk", card.ID); status != "unavailable" || a.AutoApproximateEligible {
+	if a, status := m.AutomaticApproximateCandidate("msk", card.ID); status != "photo_lookup_not_supported" || !a.AutoApproximateEligible {
 		t.Fatal(status)
 	}
 	if s := m.Suggest("msk", "Мытищи"); len(s) != 1 || s[0].FeatureID != card.ID {

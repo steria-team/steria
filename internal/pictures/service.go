@@ -598,10 +598,7 @@ func (service *Service) draw(ctx context.Context, job *job, id string, house hou
 	if !house.CanGenerateIllustration() {
 		return false, nil
 	}
-	city := service.city
-	if house.RequiresLicensedPhoto() {
-		city = Cities[house.CityID]
-	}
+	city := drawingCity(service.city, house)
 	stage := func(stage Stage) {
 		service.mutex.Lock()
 		defer service.mutex.Unlock()
