@@ -96,6 +96,27 @@ func TestSamuiSiteAddressRejectsChangedEvidence(t *testing.T) {
 	if err := m.EnableOSMEnrichment(dir); err != nil {
 		t.Fatal(err)
 	}
+	// A named contour is eligible only with no unique public POI; a new
+	// ambiguous POI finding makes the old address association unsafe.
+	const namedID = "samui-osm-way-1553637453"
+	named, ok := m.detailWithSite("samui", namedID, false)
+	if !ok || m.attachSamuiSiteAddress(named).SiteInfo["address"].Value == "" {
+		t.Fatal("valid named contour did not project")
+	}
+	old, existed := m.osm.results[namedID]
+	m.osm.results[namedID] = OSMIdentity{Decision: "rejected", Scope: "site", Reason: "ambiguous_poi"}
+	if got := m.attachSamuiSiteAddress(named); got.SiteInfo["address"].Value != "" {
+		t.Fatal("ambiguous named contour retained an address", got.SiteInfo)
+	}
+	if existed {
+		m.osm.results[namedID] = old
+	} else {
+		delete(m.osm.results, namedID)
+	}
+	// OSMDetail's !present guard is defensive: its Samui Feature lookup
+	// uses exactly the feature already required by attachSamuiSiteAddress.
+	// A missing sidecar row is a present, rejected/no_unique_public_poi
+	// result, tested for the named contour above; no corrupt map is forged.
 	const id = "samui-osm-way-528664033"
 	d, _ := m.detailWithSite("samui", id, false)
 	if m.attachSamuiSiteAddress(d).SiteInfo["address"].Value == "" {
