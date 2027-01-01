@@ -1,5 +1,10 @@
 package pictures
 
+import (
+	"github.com/steria-team/steria/internal/citymap"
+	"github.com/steria-team/steria/internal/houses"
+)
+
 // City is the look shared by all pictures of one city. A new city needs only
 // a new value in Cities. The texts are short because the image model takes
 // maxPrompt characters for the style and the building together.
@@ -25,4 +30,17 @@ var Cities = map[string]City{
 		Look: "Акварель с тонкой тушью, как старая открытка Петербурга: цвета настоящие, приглушённые, " +
 			"северное небо, мокрая мостовая.",
 	},
+}
+
+// drawingCity keeps the catalogue/cache identity intact while naming the
+// actual town throughout the common photo, study and drawing pipeline.
+func drawingCity(fallback City, house houses.House) City {
+	if !house.RequiresLicensedPhoto() {
+		return fallback
+	}
+	city := Cities[house.CityID]
+	if house.CityID == "msk" && house.DistrictID == citymap.MytishchiLocality {
+		city.Name, city.Search = "Мытищи, Московская область, Россия", "Мытищи"
+	}
+	return city
 }

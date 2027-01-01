@@ -73,7 +73,7 @@ func waitApprox(t *testing.T, s *Service, h houses.House, expected Status) {
 }
 
 func TestApproximateAllCitiesNoPhotoOrVision(t *testing.T) {
-	for _, city := range []string{"spb", "msk", "bangkok", "samui"} {
+	for _, city := range []string{"spb", "msk", "mytishchi", "bangkok", "samui"} {
 		t.Run(city, func(t *testing.T) {
 			studio := &approximateStudio{prompt: make(chan string, 1), gate: make(chan struct{})}
 			dir := t.TempDir()
@@ -82,6 +82,10 @@ func TestApproximateAllCitiesNoPhotoOrVision(t *testing.T) {
 				t.Fatal(e)
 			}
 			h := approxHouse(city)
+			if city == "mytishchi" {
+				h = approxHouse("msk")
+				h.DistrictID, h.Address = "mytishchi", "Мытищи, улица Мира, 28"
+			}
 			if city == "bangkok" {
 				h.Photo = &houses.Photo{Source: "https://example.org/never-download.jpg", Usage: houses.PhotoDisplayOnly}
 			}
