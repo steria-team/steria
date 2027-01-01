@@ -1642,6 +1642,24 @@ paths:
         '404':
           description: Журнал недоступен
 
+  /v1/admin/media-inventory:
+    get:
+      summary: Инвентаризация существующих локальных медиа, только владелец
+      description: Только подтверждённый владелец может читать ограниченные страницы метаданных уже существующих файлов и ссылок. Не загружает, не генерирует, не записывает файлы, не меняет права или режим публикации; не возвращает байты, пути, пользовательские данные, промпты или следы поиска. Неизвестная связь/права/байты обозначаются отдельно, без автоматического одобрения.
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [memory, curated, generated, manifest]}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 5000, default: 0}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
+      responses:
+        '200':
+          description: Метаданные страницы; total_candidates считает отобранные локальные записи до пропуска, scan_state показывает неполный/недоступный просмотр, отсутствующие/непроверенные права не равны разрешению публиковать
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaInventoryPage'}
+        '400': {description: Invalid query or parameters}
+        '401': {description: Verified owner session required}
+        '403': {description: Owner access required}
+
   /v1/admin/ai-expenses:
     get:
       summary: Учёт платных запросов Яндекса (только владелец)
@@ -2642,6 +2660,66 @@ components:
               read_reasons: {$ref: '#/components/schemas/UnifiedReadReasons'}
               no_exact_evidence: {type: integer, minimum: 0}
               accepted_evidence: {type: integer, minimum: 0}
+    MediaInventoryPage:
+      type: object
+      required: [kind, offset, limit, total_candidates, skipped_page, skipped_reasons, scan_state, manifest_state, manifest_active, manifest_active_metadata_match, items]
+      properties:
+        kind: {type: string, enum: [memory, curated, generated, manifest]}
+        offset: {type: integer}
+        limit: {type: integer}
+        total_candidates: {type: integer}
+        next_offset: {type: integer}
+        skipped_page: {type: integer}
+        skipped_reasons: {type: object, additionalProperties: {type: integer}}
+        scan_state: {type: string}
+        manifest_state: {type: string}
+        manifest_active: {type: boolean, description: A separately configured publication manifest is loaded; the inventory cannot change it}
+        manifest_active_metadata_match: {type: boolean, description: Current disk metadata equals the already loaded manifest; not a publication approval}
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [media_id, variant, storage, bytes, bindings]
+            properties:
+              media_id: {type: string}
+              variant: {type: string, enum: [photo, classic, beta, approximate]}
+              storage: {type: string, enum: [memory, curated_disk, generated_disk, manifest_disk]}
+              bytes:
+                type: object
+                required: [state]
+                properties:
+                  state: {type: string}
+                  size: {type: integer}
+                  sha256: {type: string}
+                  content_type: {type: string}
+              bindings:
+                type: array
+                maxItems: 32
+                items:
+                  type: object
+                  required: [house_id, city, association, provenance, rights_state, manifest_match]
+                  properties:
+                    house_id: {type: string}
+                    city: {type: string}
+                    feature_id: {type: string}
+                    association: {type: string}
+                    provenance: {type: string}
+                    rights_state: {type: string}
+                    manifest_match: {type: string}
+                    source_page: {type: string, format: uri}
+                    original_url: {type: string, format: uri}
+                    author: {type: string}
+                    license: {type: string}
+                    license_url: {type: string, format: uri}
+                    license_url_origin: {type: string, enum: [stored, derived_from_label, manifest_record]}
+                    license_form_state: {type: string, enum: [stored_url_missing, canonical_supported, canonical_equivalent_unaccepted, unsupported_or_unconfirmed]}
+                    expected_sha256: {type: string}
+                    original_sha1: {type: string}
+                    checked_date: {type: string}
+              photo_inputs: {type: integer}
+              public_source_pages: {type: array, maxItems: 8, items: {type: string, format: uri}}
+              metadata_state: {type: string}
     UnifiedBuildingResearch:
       type: object
       required: [city, id, requested_id, status, search_available, missing_fields, found_fields, building_facts, quota, accuracy, filtered_fields]
