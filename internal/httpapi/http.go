@@ -34,10 +34,18 @@ func OwnerOnlyEnabled() bool { return auth.OwnerOnlyEnabled() }
 // without requiring Railway variable access; only explicit emergency off
 // restores the prior compatible data API. Existing owner sessions stay valid.
 func NewOwnerOnlyDefault(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, maps ...*citymap.Map) http.Handler {
-	return newAPI(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled(), maps...)
+	configured, public := publicReadMode()
+	public = public && visitors != nil && len(visitors.OwnerProviderNames()) == 1
+	// A configured public switch never selects the old compatibility mode.
+	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, OwnerOnlyEnabled() || configured, public, configuredPublicMedia(public), maps...)
 }
 
 func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner bool, maps ...*citymap.Map) http.Handler {
+	return newAPIMode(index, illustrator, biographer, purposes, ownerCode, visitors, onlyOwner, false, nil, maps...)
+}
+
+func newAPIMode(index *houses.Index, illustrator Illustrator, biographer Biographer, purposes Purposes, ownerCode string, visitors *auth.Service, onlyOwner, publicRead bool, media *publicMedia, maps ...*citymap.Map) http.Handler {
+	onlyOwner = onlyOwner || publicRead
 	mux := http.NewServeMux()
 	lookup := houseLookup{legacy: index}
 	if len(maps) > 0 {
@@ -141,7 +149,7 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 	mux.HandleFunc("POST "+purposePath+"{id}", startPurpose(index, purposes, visitors))
 	mux.HandleFunc("OPTIONS "+purposePath+"{id}", preflight("GET, HEAD, POST, OPTIONS"))
 	mux.HandleFunc("GET /v1/version", version)
-	addAuth(mux, visitors, onlyOwner)
+	addAuth(mux, visitors, onlyOwner, publicRead)
 	mux.HandleFunc("POST /{$}", dialogflow)
 	mux.HandleFunc("OPTIONS /test", preflight("GET, HEAD, OPTIONS"))
 	mux.HandleFunc("OPTIONS /v1/house", preflight("GET, HEAD, OPTIONS"))
@@ -238,6 +246,9 @@ func newAPI(index *houses.Index, illustrator Illustrator, biographer Biographer,
 		}
 		mux.ServeHTTP(writer, request)
 	})
+	if publicRead {
+		return publicReadOnlyHandler(handler, ownerOnlyHandler(handler, visitors), visitors, media)
+	}
 	if onlyOwner {
 		return ownerOnlyHandler(handler, visitors)
 	}

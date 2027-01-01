@@ -1,0 +1,337 @@
+package httpapi
+
+import (
+	"bytes"
+	"crypto/hkdf"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/steria-team/steria/internal/citymap"
+)
+
+func TestPublicModePrivateDefault(t *testing.T) {
+	for _, tc := range []struct {
+		flag, emergency, ownerEmergency string
+		configured, enabled             bool
+	}{
+		{"", "", "", false, false}, {"false", "", "", true, false}, {"TRUE", "", "", true, false},
+		{"true", "", "", true, true}, {"true", "true", "", true, false}, {"true", "", "true", true, false},
+		{"", "", "true", false, false}, {"", "true", "true", true, false},
+	} {
+		t.Run(fmt.Sprintf("%s/%s/%s", tc.flag, tc.emergency, tc.ownerEmergency), func(t *testing.T) {
+			t.Setenv("PUBLIC_READ_ONLY_ENABLED", tc.flag)
+			t.Setenv("PUBLIC_READ_ONLY_EMERGENCY_OFF", tc.emergency)
+			t.Setenv("OWNER_ONLY_EMERGENCY_OFF", tc.ownerEmergency)
+			c, e := publicReadMode()
+			if c != tc.configured || e != tc.enabled {
+				t.Fatal(c, e)
+			}
+			s := localVisitors(t)
+			app := NewOwnerOnlyDefault(nil, nil, nil, nil, "", s)
+			r := request(app, "GET", "/v1/admin/card-auto-budget", "")
+			if tc.configured || tc.ownerEmergency == "" {
+				if r.Code != 401 {
+					t.Fatal(r.Code, r.Body)
+				}
+			}
+			r = request(app, "GET", "/v1/auth", "")
+			if strings.Contains(r.Body.String(), `"public_read_only":true`) != tc.enabled {
+				t.Fatal(r.Body)
+			}
+		})
+	}
+	t.Setenv("PUBLIC_READ_ONLY_ENABLED", "true")
+	t.Setenv("OWNER_ONLY_EMERGENCY_OFF", "")
+	app := NewOwnerOnlyDefault(nil, nil, nil, nil, "", nil)
+	if r := request(app, "GET", "/v1/cities", ""); r.Code != 401 {
+		t.Fatal(r.Code, r.Body)
+	}
+}
+
+func TestPublicRouteOpenAPIMatrix(t *testing.T) {
+	raw, err := os.ReadFile("../../openapi.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := localVisitors(t)
+	owner, visitor := visitorSession(t, s, "owner"), visitorSession(t, s, "visitor")
+	allowed := map[string]bool{}
+	for _, p := range strings.Fields("/v1/cities /v1/city/houses /v1/map/features /v1/osm/search /v1/feature/{id}/osm /v1/building-research/{id} /v1/feature/{id} /v1/house/id/{id} /v1/house /v1/house/nearby /v1/architect /v1/architect/biography /v1/suggest /v1/photo/{id} /v1/illustration/{id} /v1/illustration/{id}/beta /v1/illustration/{id}/approximate /v1/purpose/{id}") {
+		allowed[p] = true
+	}
+	bootstrap := map[string]bool{"/test": true, "/v1/version": true, "/v1/auth": true, "/v1/auth/owner": true, "/v1/auth/start": true, "/v1/auth/callback": true}
+	var local, private int
+	app := publicReadOnlyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { local++; w.WriteHeader(503) }), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { private++; w.WriteHeader(299) }), s, nil)
+	pathPattern := regexp.MustCompile(`^  (/[^:]*):$`)
+	methodPattern := regexp.MustCompile(`^    (get|post|put|patch|delete|head|options):$`)
+	replace := regexp.MustCompile(`\{[^}]+\}`)
+	var path string
+	total := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if p := pathPattern.FindStringSubmatch(line); p != nil {
+			path = p[1]
+			continue
+		}
+		m := methodPattern.FindStringSubmatch(line)
+		if m == nil || path == "" {
+			continue
+		}
+		method := strings.ToUpper(m[1])
+		actual := replace.ReplaceAllString(path, "0123456789abcdef")
+		if path == "/v1/auth/callback" {
+			actual = CallbackPath
+		}
+		total++
+		for _, role := range []struct {
+			token          string
+			owner, visitor bool
+		}{{"", false, false}, {visitor, false, true}, {owner, true, false}} {
+			local, private = 0, 0
+			var r *httptest.ResponseRecorder
+			if role.token == "" {
+				r = request(app, method, actual, "")
+			} else {
+				r = sessionRequest(app, method, actual, role.token)
+			}
+			boot := (method == "GET" && bootstrap[path]) || (method == "POST" && path == "/v1/auth/session") || method == "OPTIONS"
+			if role.owner || boot {
+				if private != 1 || local != 0 || r.Code != 299 {
+					t.Fatalf("%s %s owner/bootstrap %d %d %d", method, path, r.Code, local, private)
+				}
+				continue
+			}
+			if method == "GET" && allowed[path] {
+				if strings.HasPrefix(path, "/v1/photo/") || strings.HasPrefix(path, "/v1/illustration/") {
+					if r.Code != 404 || local != 0 || private != 0 {
+						t.Fatal(path, r.Code, local, private)
+					}
+				} else if local != 1 || private != 0 || (r.Code != 503 && r.Code != 204) {
+					t.Fatal(path, r.Code, local, private)
+				}
+			} else {
+				want := 401
+				if role.visitor {
+					want = 403
+				}
+				if r.Code != want || local != 0 || private != 0 {
+					t.Fatalf("%s %s %d != %d", method, path, r.Code, want)
+				}
+			}
+		}
+	}
+	if total < 60 {
+		t.Fatal("incomplete matrix", total)
+	}
+}
+
+func TestPublicGatewayAdversarial(t *testing.T) {
+	s := localVisitors(t)
+	v := visitorSession(t, s, "visitor")
+	expiredPayload := base64.RawURLEncoding.EncodeToString([]byte(`{"u":"visitor","e":1}`))
+	key, e := hkdf.Key(sha256.New, []byte("fixture-secret"), nil, "steria sign-in v1", 32)
+	if e != nil {
+		t.Fatal(e)
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("session\n" + expiredPayload))
+	expired := expiredPayload + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	calls := 0
+	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if len(r.Header) != 0 || r.Method != "GET" || r.Body != http.NoBody {
+			t.Fatal("credential/intent passed to local handler", r.Header, r.Method)
+		}
+		w.Header().Set("X-Data-Attribution", "fixture credit")
+		w.Header().Set("Set-Cookie", "secret=123")
+		w.Header().Set("X-Private", "secret")
+		w.Header().Set("Cache-Control", "public,max-age=900")
+		fmt.Fprint(w, `{"suggestions":[{"title":"Fixture House","type":"house","name":"Fixture","feature_id":"msk-osm-way-1","owner_secret":"secret"}],"trace":"secret"}`)
+	})
+	strict := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Fatal("unexpected private dispatch") })
+	app := publicReadOnlyHandler(local, strict, s, nil)
+	for _, tc := range []struct {
+		path, method, body string
+		headers            map[string][]string
+		code               int
+	}{
+		{"/v1/suggest?city=msk&q=Fixture", "GET", "", map[string][]string{"Authorization": {"Bearer " + v}, "Cookie": {"secret"}, "X-Steria-Intent": {"paid"}}, 200},
+		{"/v1/suggest", "HEAD", "", nil, 200},
+		{"/v1/suggest?city=msk&city=spb", "GET", "", nil, 400},
+		{"/v1/suggest?token=secret", "GET", "", nil, 400},
+		{"/v1/suggest?session_token=secret", "GET", "", nil, 400},
+		{"/v1/suggest?x=1", "GET", "", nil, 400},
+		{"/v1/suggest?city=x;y=y", "GET", "", nil, 400},
+		{"/v1/suggest", "GET", "x", nil, 400},
+		{"/v1/suggest", "GET", "", map[string][]string{"X-HTTP-Method-Override": {"POST"}}, 400},
+		{"/v1/suggest", "GET", "", map[string][]string{"Authorization": {"Bearer " + v, "Bearer " + v}}, 401},
+		{"/v1/suggest", "GET", "", map[string][]string{"Authorization": {"Bearer " + expired}}, 401},
+		{"/v1/suggest", "GET", "", map[string][]string{"Authorization": {"Bearer invalid"}}, 401},
+		{"/v1/%73uggest", "GET", "", nil, 401},
+		{"/v1/../v1/suggest", "GET", "", nil, 401},
+		{"/v1/suggest/", "GET", "", nil, 401},
+		{"/v1/feature/a%2fb", "GET", "", nil, 401},
+		{"/v1/suggest", "POST", "", nil, 401},
+	} {
+		before := calls
+		r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		for k, v := range tc.headers {
+			for _, value := range v {
+				r.Header.Add(k, value)
+			}
+		}
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, r)
+		if w.Code != tc.code || strings.Contains(w.Body.String(), "secret") || w.Header().Get("Set-Cookie") != "" || w.Header().Get("X-Private") != "" || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") || !strings.Contains(w.Header().Get("Vary"), "Authorization") {
+			t.Fatal(tc.path, w.Code, w.Header(), w.Body)
+		}
+		if tc.code == 200 {
+			if calls != before+1 || w.Header().Get("X-Data-Attribution") != "fixture credit" {
+				t.Fatal("missing dispatch or attribution")
+			}
+			if tc.method == "HEAD" && w.Body.Len() != 0 {
+				t.Fatal("HEAD body")
+			}
+		} else if calls != before {
+			t.Fatal("unexpected dispatch")
+		}
+	}
+	for _, code := range []int{200, 202, 204, 400, 404, 429, 500, 502, 503} {
+		app := publicReadOnlyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(code)
+			fmt.Fprint(w, "private diagnostic secret")
+		}), strict, s, nil)
+		w := request(app, "GET", "/v1/purpose/a", "")
+		if strings.Contains(w.Body.String(), "secret") || w.Code < 200 || w.Code == 200 {
+			t.Fatal(code, w.Code, w.Body)
+		}
+	}
+	capture := &publicCapture{header: make(http.Header)}
+	if _, e := capture.Write(bytes.Repeat([]byte{'x'}, publicResponseMax+1)); e == nil || !capture.overflow || capture.body.Len() != 0 {
+		t.Fatal("unbounded response")
+	}
+	app = publicReadOnlyHandler(nil, strict, s, nil)
+	if w := request(app, "GET", "/v1/suggest", ""); w.Code != 503 {
+		t.Fatal(w.Code, w.Body)
+	}
+	w := httptest.NewRecorder()
+	writePublicJSON(w, httptest.NewRequest("GET", "/", nil), 200, make(chan int))
+	if w.Code != 503 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestPublicActualMetroReads(t *testing.T) {
+	dir := metroPacks(t)
+	m, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	s := localVisitors(t)
+	owner, visitor := visitorSession(t, s, "owner"), visitorSession(t, s, "visitor")
+	original := http.DefaultTransport
+	calls := 0
+	http.DefaultTransport = publicTransport(func(r *http.Request) (*http.Response, error) { calls++; return nil, fmt.Errorf("unexpected provider") })
+	defer func() { http.DefaultTransport = original }()
+	app := newAPIMode(nil, nil, nil, nil, "", s, true, true, nil, m)
+	for _, p := range []string{"/v1/cities", "/v1/map/features?city=bangkok&bbox=100.50,13.72,100.53,13.74&zoom=17", "/v1/feature/bangkok-osm-way-1?city=bangkok", "/v1/feature/bangkok-osm-way-1/osm?city=bangkok", "/v1/osm/search?city=bangkok&q=River", "/v1/house?city=msk&address=1+Market+Street", "/v1/building-research/msk-osm-way-1?city=msk", "/v1/suggest?city=msk&q=Market"} {
+		g := request(app, "GET", p, "")
+		o := sessionRequest(app, "GET", p, owner)
+		v := sessionRequest(app, "GET", p, visitor)
+		if g.Code != 200 || o.Code != 200 || v.Code != 200 || g.Body.String() != v.Body.String() {
+			t.Fatalf("%s guest=%d owner=%d visitor=%d guestbody=%s", p, g.Code, o.Code, v.Code, g.Body)
+		}
+		if !json.Valid(g.Body.Bytes()) || strings.Contains(g.Body.String(), "photo_reference") || strings.Contains(g.Body.String(), "trace") || strings.Contains(g.Body.String(), "quota") {
+			t.Fatal(p, g.Body)
+		}
+	}
+	for _, p := range []string{"/v1/feature/bangkok-osm-way-1/research?city=bangkok", "/v1/building-research/msk-osm-way-1/entry?city=msk", "/v1/admin/card-auto-budget/settings", "/v1/illustration/0123456789abcdef"} {
+		for _, tok := range []string{"", visitor} {
+			var w *httptest.ResponseRecorder
+			if tok == "" {
+				w = request(app, "POST", p, "")
+			} else {
+				w = sessionRequest(app, "POST", p, tok)
+			}
+			if w.Code != 401 && w.Code != 403 {
+				t.Fatal(p, w.Code, w.Body)
+			}
+		}
+	}
+	for _, p := range []string{"/v1/photo/0123456789abcdef", "/v1/illustration/0123456789abcdef", "/v1/illustration/0123456789abcdef/beta", "/v1/illustration/0123456789abcdef/approximate"} {
+		if w := request(app, "GET", p, ""); w.Code != 404 {
+			t.Fatal(p, w.Code)
+		}
+	}
+	if calls != 0 {
+		t.Fatal("provider called", calls)
+	}
+}
+
+type publicTransport func(*http.Request) (*http.Response, error)
+
+func (f publicTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestPublicNonemptyLargeMapAndFeed(t *testing.T) {
+	dir := t.TempDir()
+	features := []citymap.Feature{}
+	records := []map[string]any{}
+	for i := 1; i <= 530; i++ {
+		x, y := 37.61+float64(i%30)*.0002, 55.75+float64(i/30)*.0002
+		id := fmt.Sprintf("msk-osm-way-%d", 900000000+i)
+		coords := fmt.Sprintf("[[[%.6f,%.6f],[%.6f,%.6f],[%.6f,%.6f],[%.6f,%.6f],[%.6f,%.6f]]]", x, y, x+.0001, y, x+.0001, y+.0001, x, y+.0001, x, y)
+		features = append(features, citymap.Feature{Type: "Feature", ID: id, Geometry: citymap.Geometry{Type: "Polygon", Coordinates: json.RawMessage(coords)}, Properties: citymap.Properties{Address: fmt.Sprintf("%d Fixture Street", i), Source: "OpenStreetMap", SourceURL: fmt.Sprintf("https://www.openstreetmap.org/way/%d", 900000000+i)}})
+		if i <= 120 {
+			records = append(records, map[string]any{"feature_id": id, "source_fid": i, "match": "exact_address_geometry", "iou": .95, "r_years_string": "1920", "year_precision": "year"})
+		}
+	}
+	raw, e := json.Marshal(citymap.FeatureCollection{Type: "FeatureCollection", Features: features})
+	if e != nil {
+		t.Fatal(e)
+	}
+	side, e := json.Marshal(map[string]any{"version": 1, "city": "msk", "source": "how-old-is-this.house", "source_url": "https://kontikimaps.ru/how-old/cities250/datasets/", "license": "ODbL-1.0", "attribution": "© how-old-is-this.house, 2024", "dataset_snapshot": "2023-11-18", "footprints_sha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "records": records})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = citymap.BuildMetroPack(citymap.PackBuildOptions{City: "msk", Input: writeFixture(t, dir, "msk.geojson", string(raw)), OutputDir: dir, Snapshot: "2026-12-29T00:11:00Z", HOITH: writeFixture(t, dir, "history.json", string(side))}); e != nil {
+		t.Fatal(e)
+	}
+	m, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	if e = m.EnableMetropolises(dir); e != nil {
+		t.Fatal(e)
+	}
+	app := newAPIMode(nil, nil, nil, nil, "", localVisitors(t), true, true, nil, m)
+	r := request(app, "GET", "/v1/map/features?city=msk&bbox=37.60,55.74,37.64,55.78&zoom=17", "")
+	f := readAPIResponse[citymap.FeatureCollection](t, r, 200)
+	if len(f.Features) < 400 {
+		t.Fatal("map response unexpectedly empty/small", len(f.Features), f.Truncated)
+	}
+	r = request(app, "GET", "/v1/city/houses?city=msk&limit=100", "")
+	var feed struct {
+		Houses []publicHouseDTO
+		Total  int
+	}
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &feed) != nil || len(feed.Houses) != 100 || feed.Total != 120 {
+		t.Fatalf("nonempty feed expected: status=%d rows=%d total=%d response=%.500s", r.Code, len(feed.Houses), feed.Total, r.Body.String())
+	}
+	if len(feed.Houses[0].BuildingFacts) == 0 {
+		t.Fatal("lost known facts")
+	}
+	t.Logf("map polygons=%d; feed rows=%d/%d; map response and catalog nonempty", len(f.Features), len(feed.Houses), feed.Total)
+}

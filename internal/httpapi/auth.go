@@ -16,7 +16,7 @@ const CallbackPath = "/v1/auth/callback"
 
 // addAuth serves the sign-in. Without a service there are no providers and
 // everything is open.
-func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
+func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner, publicRead bool) {
 	mux.HandleFunc("GET /v1/auth", func(writer http.ResponseWriter, request *http.Request) {
 		names := []string{}
 		if visitors != nil {
@@ -28,7 +28,11 @@ func addAuth(mux *http.ServeMux, visitors *auth.Service, onlyOwner bool) {
 				names = visitors.OwnerProviderNames()
 			}
 			privateOwnerHeaders(writer.Header())
-			writeJSON(writer, http.StatusOK, map[string]any{"providers": names, "owner_only": true})
+			body := map[string]any{"providers": names, "owner_only": true}
+			if publicRead {
+				body["public_read_only"] = true
+			}
+			writeJSON(writer, http.StatusOK, body)
 			return
 		}
 		writer.Header().Set("Cache-Control", "no-cache")
