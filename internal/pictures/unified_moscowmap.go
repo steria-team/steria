@@ -16,11 +16,12 @@ import (
 // Yandex often cuts the title before the year. The owner's examples of the same
 // day ask for the year anyway, so the description under the same title is read
 // too, if it begins with the same address: "…, дом 9/1 строение 1: кирпичное
-// здание 1966 года".
+// здание 1966 года". The description is the <headline> of the answer; the
+// passages are other pieces of the page (live run of 1 January 2027).
 var (
 	moscowMapTitle   = regexp.MustCompile(`(?i)^(.+?)\s+на карте москвы(?:\s*:\s*(.*))?$`)
 	moscowMapYear    = regexp.MustCompile(`(?i)(?:^|,\s*)год постройки\s*:?\s*([0-9]{4})\s*(?:$|,)`)
-	moscowMapSnippet = regexp.MustCompile(`(?i)^([^:]+?)\s*:\s*(?:[а-яё-]+\s+){0,3}здание\s+([0-9]{4})\s+года(?:$|[\s,.])`)
+	moscowMapSnippet = regexp.MustCompile(`(?i)^([^:]+?)(?:\s*:|\s+[—–-])\s*(?:[а-яё-]+\s+){0,3}здание\s+([0-9]{4})\s+(?:года|г\.)(?:$|[\s,.;…])`)
 )
 
 const moscowMapSite = " site:moscowmap.ru"
@@ -68,6 +69,51 @@ func moscowMapAddress(req citymap.ResearchRequest, found moscowAddress, results 
 	return true
 }
 
+// moscowMapTexts keeps the description and the passages of one result. Invisible
+// hyphenation is removed: it is no reason to lose the whole text.
+func moscowMapTexts(d *webSearchResult, headline, extended retrievalXMLText, passages []retrievalXMLText) {
+	clean := func(t retrievalXMLText) string {
+		raw := strings.NewReplacer("\u00ad", "", "\u200b", "", "\ufeff", "").Replace(string(t))
+		text := safeSnippetText(raw, 1200)
+		d.Hidden = d.Hidden || text == "" && strings.TrimSpace(raw) != ""
+		return text
+	}
+	d.About = [2]string{clean(headline), clean(extended)}
+	for i, p := range passages[:min(3, len(passages))] {
+		d.Passages[i] = clean(p)
+	}
+}
+
+func moscowMapParts(d webSearchResult) []string {
+	parts := []string{safeSnippetText(d.Title, 300)}
+	for _, text := range append(d.About[:], d.Passages[:]...) {
+		if text != "" {
+			parts = append(parts, text)
+		}
+	}
+	return parts
+}
+
+// moscowMapSearched is the text in which the year was looked for. The title has
+// its own line in the journal.
+func moscowMapSearched(d webSearchResult) []string {
+	var out []string
+	for i, texts := range [][]string{d.About[:], d.Passages[:]} {
+		for _, text := range texts {
+			if text != "" {
+				out = append(out, [2]string{"Описание: ", "Фрагмент: "}[i]+text)
+			}
+		}
+	}
+	if d.Hidden {
+		out = append(out, "Часть текста скрыта проверкой безопасности.")
+	}
+	if len(out) == 0 {
+		out = append(out, "Яндекс прислал только заголовок, без описания.")
+	}
+	return out
+}
+
 func moscowMapTitleClaims(req citymap.ResearchRequest, d webSearchResult, results []webSearchResult) (map[string][]citymap.Fact, string) {
 	u, ok := safeRetrievalURL(d.URL)
 	if !ok || !strings.HasPrefix(u.Path, "/streets/") {
@@ -84,25 +130,35 @@ func moscowMapTitleClaims(req citymap.ResearchRequest, d webSearchResult, result
 	if !ok || !moscowMapAddress(req, found, results) {
 		return nil, "title_conflict"
 	}
+	// Yandex describes one page differently for different queries, so all the
+	// answers of this search about it are read. They must agree.
+	years := map[string]bool{}
+	for _, r := range append([]webSearchResult{d}, results...) {
+		if r.URL != d.URL {
+			continue
+		}
+		for _, text := range moscowMapParts(r) {
+			address, year := "", ""
+			if t := moscowMapTitle.FindStringSubmatch(text); t != nil {
+				text = t[1] + ": " + t[2]
+				if y := moscowMapYear.FindStringSubmatch(t[2]); y != nil {
+					address, year = t[1], y[1]
+				}
+			}
+			if p := moscowMapSnippet.FindStringSubmatch(text); p != nil && year == "" {
+				address, year = p[1], p[2]
+			}
+			if a, _, ok := unifiedMoscowRecordAddress(address); year != "" && ok && a == found {
+				years[year] = true
+			}
+		}
+	}
+	if len(years) != 1 {
+		return nil, "evidence_value_missing" // no year, or the page disagrees with itself
+	}
 	year := ""
-	if y := moscowMapYear.FindStringSubmatch(m[2]); y != nil {
-		year = y[1]
-	}
-	for _, passage := range d.Passages {
-		p := moscowMapSnippet.FindStringSubmatch(passage)
-		if p == nil {
-			continue
-		}
-		if a, _, ok := unifiedMoscowRecordAddress(p[1]); !ok || a != found {
-			continue
-		}
-		if year != "" && year != p[2] {
-			return nil, "evidence_value_missing" // the page disagrees with itself
-		}
-		year = p[2]
-	}
-	if year == "" {
-		return nil, "evidence_value_missing"
+	for y := range years {
+		year = y
 	}
 	value, _, ok := unifiedMoscowRecordValue("years", year)
 	// Housing registers write 1917 for "before the revolution, year unknown".

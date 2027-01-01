@@ -89,6 +89,9 @@ type TraceRetrievalResult struct {
 	DurationMS   int64  `json:"duration_ms,omitempty"`
 	// Fields lists what the opened page gave, empty if nothing was accepted.
 	Fields []string `json:"fields,omitempty"`
+	// Searched is the short search text in which a year was looked for, when
+	// the page itself may not be opened (MoscowMap).
+	Searched []string `json:"searched,omitempty"`
 }
 type TraceRetrieval struct {
 	Kind          string                 `json:"kind,omitempty"`
@@ -518,6 +521,10 @@ func sanitizeRetrieval(q TraceRetrieval) TraceRetrieval {
 		result.Reason = safeTraceReason(result.Reason)
 		result.Title = safeTraceText(result.Title, 160)
 		result.Fields = safeTraceFields(result.Fields)
+		result.Searched = append([]string(nil), result.Searched[:min(6, len(result.Searched))]...)
+		for i, text := range result.Searched {
+			result.Searched[i] = safeTraceText(text, 600)
+		}
 		result.DurationMS = max(0, min(result.DurationMS, 120000))
 		q.Results[i] = result
 	}

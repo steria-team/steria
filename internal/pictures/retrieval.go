@@ -38,6 +38,11 @@ type webSearchResult struct {
 	URL      string
 	Title    string
 	Passages [3]string
+	// What the search says about the page itself: <headline>, then the longer
+	// <extended-text>. Only the MoscowMap exception reads them, so they are
+	// empty for other sites. Hidden means that some text was not safe to keep.
+	About  [2]string
+	Hidden bool
 }
 type webSearcher interface {
 	SearchWeb(context.Context, string) ([]webSearchResult, error)
@@ -328,6 +333,8 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 				URL      string             `xml:"url"`
 				Title    retrievalXMLText   `xml:"title"`
 				Passages []retrievalXMLText `xml:"passages>passage"`
+				Headline retrievalXMLText   `xml:"headline"`
+				Extended retrievalXMLText   `xml:"properties>extended-text"`
 			} `xml:"results>grouping>group>doc"`
 		} `xml:"response"`
 	}
@@ -350,6 +357,9 @@ func (yandex *Yandex) searchWebLocale(ctx context.Context, query, searchType, lo
 			if text := safeSnippetText(string(p), 600); text != "" {
 				d.Passages[i] = text
 			}
+		}
+		if moscowMapHost(doc.URL) {
+			moscowMapTexts(&d, doc.Headline, doc.Extended, doc.Passages)
 		}
 		out = append(out, d)
 	}
