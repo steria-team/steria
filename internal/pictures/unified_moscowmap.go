@@ -24,6 +24,9 @@ var (
 	moscowMapSnippet = regexp.MustCompile(`(?i)^([^:]+?)(?:\s*:|\s+[—–-])\s*(?:[а-яё-]+\s+){0,3}здание\s+([0-9]{4})\s+(?:года|г\.)(?:$|[\s,.;…])`)
 )
 
+// The row of the page's own table, as Yandex prints it.
+var moscowMapRow = regexp.MustCompile(`(?:^|\. )Год постройки\s*[.:]\s*([0-9]{4})(?:$|[\s,.;…])`)
+
 const moscowMapSite = " site:moscowmap.ru"
 
 func moscowMapHost(raw string) bool {
@@ -40,30 +43,42 @@ func moscowMapHost(raw string) bool {
 // map has no house "9/1 с1" of its own, and the results name neither "9 с1" nor
 // another corner number with this part. A plain "9" is never taken for "9/1".
 func moscowMapAddress(req citymap.ResearchRequest, found moscowAddress, results []webSearchResult) bool {
+	var others []moscowAddress
+	for _, r := range results {
+		if !moscowMapHost(r.URL) {
+			continue
+		}
+		if m := moscowMapTitle.FindStringSubmatch(safeSnippetText(r.Title, 300)); m != nil {
+			if a, _, ok := unifiedMoscowRecordAddress(m[1]); ok {
+				others = append(others, a)
+			}
+		}
+	}
+	return exactOrCornerAddress(req, found, others)
+}
+
+func cornerNumber(target, a moscowAddress) bool {
+	return target.part != "" && !strings.ContainsAny(target.house, "/-") && strings.HasPrefix(a.house, target.house+"/") &&
+		a.street == target.street && a.partType == target.partType && a.part == target.part
+}
+
+// others are the houses that the same source names on this street.
+func exactOrCornerAddress(req citymap.ResearchRequest, found moscowAddress, others []moscowAddress) bool {
 	target, _, ok := unifiedMoscowRecordAddress(req.Address)
 	if !ok || found == target {
 		return ok
 	}
-	corner := func(a moscowAddress) bool {
-		return target.part != "" && !strings.ContainsAny(target.house, "/-") && strings.HasPrefix(a.house, target.house+"/") &&
-			a.street == target.street && a.partType == target.partType && a.part == target.part
-	}
 	at := strings.LastIndex(req.Address, ", ")
-	if !corner(found) || at < 0 || req.UnifiedAddressKnown == nil {
+	if !cornerNumber(target, found) || at < 0 || req.UnifiedAddressKnown == nil {
 		return false
 	}
 	street, number := req.Address[:at+2], req.Address[at+2:]
 	if !strings.HasPrefix(number, target.house) || req.UnifiedAddressKnown(street+found.house+number[len(target.house):]) {
 		return false
 	}
-	for _, r := range results {
-		if !moscowMapHost(r.URL) {
-			continue
-		}
-		if m := moscowMapTitle.FindStringSubmatch(safeSnippetText(r.Title, 300)); m != nil {
-			if a, _, ok := unifiedMoscowRecordAddress(m[1]); ok && a != found && (a == target || corner(a)) {
-				return false
-			}
+	for _, a := range others {
+		if a != found && (a == target || cornerNumber(target, a)) {
+			return false
 		}
 	}
 	return true
@@ -82,6 +97,52 @@ func moscowMapTexts(d *webSearchResult, headline, extended retrievalXMLText, pas
 	for i, p := range passages[:min(3, len(passages))] {
 		d.Passages[i] = clean(p)
 	}
+}
+
+// moscowMapTextYears reads one text that begins with the address of the house.
+// The real answer of 1 January 2027 names it twice: "Ипатьевский переулок,
+// 9/1 стр. 1. Ипатьевский переулок, дом 9/1 строение 1 — кирпичное нежилое
+// здание 1966 года постройки (3 этажа)… Год постройки. 1966."
+func moscowMapTextYears(text string, found moscowAddress) []string {
+	same := func(s string) bool {
+		a, _, ok := unifiedMoscowRecordAddress(s)
+		return ok && a == found
+	}
+	if t := moscowMapTitle.FindStringSubmatch(text); t != nil {
+		if y := moscowMapYear.FindStringSubmatch(t[2]); y != nil && same(t[1]) {
+			return []string{y[1]}
+		}
+		text = t[1] + ": " + t[2]
+	}
+	// The sentences before the last one must all be the address.
+	leads := func(s string) bool {
+		if same(s) {
+			return true
+		}
+		for at, r := range s {
+			if r == '.' && strings.HasPrefix(s[at:], ". ") && same(s[:at]) && same(s[at+2:]) {
+				return true
+			}
+		}
+		return false
+	}
+	var years []string
+	named := false
+	if p := moscowMapSnippet.FindStringSubmatch(text); p != nil {
+		if !leads(p[1]) {
+			return nil
+		}
+		named, years = true, append(years, p[2])
+	}
+	for at := 0; !named && at < len(text) && at < 300; at++ {
+		named = strings.HasPrefix(text[at:], ". ") && same(text[:at])
+	}
+	if named {
+		for _, y := range moscowMapRow.FindAllStringSubmatch(text, -1) {
+			years = append(years, y[1])
+		}
+	}
+	return years
 }
 
 func moscowMapParts(d webSearchResult) []string {
@@ -138,17 +199,7 @@ func moscowMapTitleClaims(req citymap.ResearchRequest, d webSearchResult, result
 			continue
 		}
 		for _, text := range moscowMapParts(r) {
-			address, year := "", ""
-			if t := moscowMapTitle.FindStringSubmatch(text); t != nil {
-				text = t[1] + ": " + t[2]
-				if y := moscowMapYear.FindStringSubmatch(t[2]); y != nil {
-					address, year = t[1], y[1]
-				}
-			}
-			if p := moscowMapSnippet.FindStringSubmatch(text); p != nil && year == "" {
-				address, year = p[1], p[2]
-			}
-			if a, _, ok := unifiedMoscowRecordAddress(address); year != "" && ok && a == found {
+			for _, year := range moscowMapTextYears(text, found) {
 				years[year] = true
 			}
 		}

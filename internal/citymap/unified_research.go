@@ -27,7 +27,7 @@ const UnifiedJobReserveMilliRub = 3000
 const unifiedTariffVersion = "2026-12-31-RUB-VAT"
 
 // Raised when the search learns to find the year where it could not before.
-const unifiedSearchRevision = 2
+const unifiedSearchRevision = 3
 
 const unifiedMaxRecords = 20000
 const unifiedMaxJournalBytes = 64 << 20

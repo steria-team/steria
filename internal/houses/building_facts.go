@@ -158,7 +158,7 @@ func GenericBuildingLabel(raw string) bool {
 	return false
 }
 func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
-	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || (!safeFactURL(f.Source.URL) && !safeReviewedPackFactURL(f)) || field == "name" && GenericBuildingLabel(f.Value) {
+	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || (!safeFactURL(f.Source.URL) && !safeReviewedPackFactURL(f) && !PrawdomPage(f.Source.URL)) || field == "name" && GenericBuildingLabel(f.Value) {
 		return ResearchFact{}, false
 	}
 	f.Value = strings.TrimSpace(f.Value)
