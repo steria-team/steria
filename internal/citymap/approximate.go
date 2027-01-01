@@ -17,6 +17,10 @@ func (m *Map) ApproximateCandidate(d Detail) (houses.House, bool) {
 	if !ok || !licensedCity(d.City) || h.CityID != d.City || h.FeatureID != d.ID {
 		return h, false
 	}
+	if h.CityID == "msk" && h.DistrictID == "mytishchi" {
+		h.ApproximateBlockReason = "unsupported_locality"
+		return h, true
+	}
 	// A sketch can be bound to the exact physical contour without
 	// identifying a facade or borrowing the name of a tenant.
 	if f, exists := m.Feature(d.City, d.ID); exists && f.ID == d.ID {

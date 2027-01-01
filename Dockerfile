@@ -29,6 +29,11 @@ RUN set -e; cd /map-data; for city in msk bangkok nyc; do \
       fi; \
     done
 
+RUN set -e; cd /map-data; if ls mytishchi/msk.pack.tar.gz.part* >/dev/null 2>&1; then \
+    cd mytishchi; cat msk.pack.tar.gz.part* > msk.pack.tar.gz; \
+    sha256sum -c msk.pack.tar.gz.sha256; tar -xzf msk.pack.tar.gz; \
+    rm msk.pack.tar.gz msk.pack.tar.gz.part*; fi
+
 FROM scratch
 # Needed to load photos over HTTPS.
 COPY --from=base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/

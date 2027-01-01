@@ -60,6 +60,12 @@ func (m *Map) Nearby(city, id string, point *houses.Point) (NearbyResult, error)
 		}
 		out.House = houses.House{CityID: city, Lat: &point.Lat, Lon: &point.Lon}
 	}
+	// Nearby is local to the selected extension; base Moscow remains unchanged.
+	if disk != nil && disk.mytishchi != nil && disk.mytishchiBounds.contains(point.Lon, point.Lat) {
+		if id == "" || disk.mytishchi.hasIDLocal(id) {
+			disk = disk.mytishchi
+		}
+	}
 	idx := m.indexes[city]
 	valid := false
 	for _, c := range m.cities {

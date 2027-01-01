@@ -24,6 +24,9 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 	if !ok {
 		return ResearchRequest{}, "unidentified_building"
 	}
+	if d.City == "msk" && f.Properties.DistrictID == "mytishchi" {
+		return ResearchRequest{}, "unsupported_locality"
+	}
 	name, address := strings.TrimSpace(d.Name), strings.TrimSpace(d.Address)
 	if MetroCity(d.City) {
 		name, address = strings.TrimSpace(h.Name), strings.TrimSpace(h.Address)

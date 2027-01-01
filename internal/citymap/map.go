@@ -72,31 +72,33 @@ type Geometry struct {
 	Coordinates json.RawMessage `json:"coordinates"`
 }
 type Properties struct {
-	Name              string          `json:"name,omitempty"`
-	Address           string          `json:"address,omitempty"`
-	Source            string          `json:"source"`
-	HasMeaningfulInfo *bool           `json:"has_meaningful_info,omitempty"`
-	HasInfo           bool            `json:"has_info"`
-	LegacyID          string          `json:"legacy_id,omitempty"`
-	SourceURL         string          `json:"source_url,omitempty"`
-	DistrictID        string          `json:"district_id,omitempty"`
-	Reported          map[string]Fact `json:"reported,omitempty"`
-	SiteIdentity      *OSMIdentity    `json:"site_identity,omitempty"`
-	SiteScope         string          `json:"site_scope,omitempty"`
-	SiteReported      map[string]Fact `json:"site_reported,omitempty"`
-	Aliases           []string        `json:"aliases,omitempty"`
+	Name              string            `json:"name,omitempty"`
+	Address           string            `json:"address,omitempty"`
+	Source            string            `json:"source"`
+	HasMeaningfulInfo *bool             `json:"has_meaningful_info,omitempty"`
+	HasInfo           bool              `json:"has_info"`
+	LegacyID          string            `json:"legacy_id,omitempty"`
+	SourceURL         string            `json:"source_url,omitempty"`
+	DistrictID        string            `json:"district_id,omitempty"`
+	Reported          map[string]Fact   `json:"reported,omitempty"`
+	SiteIdentity      *OSMIdentity      `json:"site_identity,omitempty"`
+	SiteScope         string            `json:"site_scope,omitempty"`
+	SiteReported      map[string]Fact   `json:"site_reported,omitempty"`
+	Aliases           []string          `json:"aliases,omitempty"`
+	OSMTags           map[string]string `json:"tags,omitempty"` // importer-only; cleared before packing
 }
 type Feature struct {
-	Type       string     `json:"type"`
-	ID         string     `json:"id"`
-	Geometry   Geometry   `json:"geometry"`
-	Properties Properties `json:"properties"`
-	box        Bounds
-	center     []float64
-	rings      [][][][]float64
-	house      *houses.House
-	offset     int64
-	bytes      int
+	Type          string     `json:"type"`
+	ID            string     `json:"id"`
+	Geometry      Geometry   `json:"geometry"`
+	Properties    Properties `json:"properties"`
+	box           Bounds
+	center        []float64
+	rings         [][][][]float64
+	house         *houses.House
+	offset        int64
+	bytes         int
+	metroSnapshot string
 }
 type FeatureCollection struct {
 	Type      string    `json:"type"`
