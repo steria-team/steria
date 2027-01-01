@@ -350,6 +350,7 @@ func TestFreeBuildingOverlayActualPinnedSources(t *testing.T) {
 	}
 	checkWikidataMonuments(t, m, index)
 	checkHouseRegister(t, m, index)
+	checkShoppingCentres(t, m, index)
 	checkMytishchiRealPack(t, m, index)
 	// Existing year conflict cannot be overwritten: the reviewed document
 	// gives 1910, existing map says 1911. A commissioning year is not construction.
