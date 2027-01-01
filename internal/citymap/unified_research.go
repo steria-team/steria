@@ -107,26 +107,26 @@ type unifiedJournal struct {
 	Jobs    map[string]unifiedJob     `json:"jobs"`
 }
 type UnifiedResearch struct {
-	freeProvider            UnifiedProvider
-	traces                  *traceStore // owner-only history, nil if it is off
-	autoGuard               *aiauto.Guard
-	freeSlots               chan struct{}
-	lock                    *os.File
-	closeOnce               sync.Once
-	workers                 sync.WaitGroup
-	ctx                     context.Context
-	cancel                  context.CancelFunc
-	revision                uint64
-	mu                      sync.Mutex
-	filename                string
-	db                      unifiedJournal
-	provider                UnifiedProvider
-	paidReady               func() bool
-	now                     func() time.Time
-	perUser, global, budget int
-	enabled                 bool
-	broken                  bool
-	slots                   chan struct{}
+	freeProvider                         UnifiedProvider
+	traces                               *traceStore // owner-only history, nil if it is off
+	autoGuard                            *aiauto.Guard
+	freeSlots                            chan struct{}
+	lock                                 *os.File
+	closeOnce                            sync.Once
+	workers                              sync.WaitGroup
+	ctx                                  context.Context
+	cancel                               context.CancelFunc
+	revision                             uint64
+	mu                                   sync.Mutex
+	filename                             string
+	db                                   unifiedJournal
+	provider                             UnifiedProvider
+	paidReady                            func() bool
+	now                                  func() time.Time
+	perUser, global, budget, ownerBudget int
+	enabled                              bool
+	broken                               bool
+	slots                                chan struct{}
 }
 
 func (m *Map) SetUnifiedFreeClaims(f UnifiedFreeClaims) {
@@ -147,6 +147,20 @@ func (m *Map) SetUnifiedFreeClaims(f UnifiedFreeClaims) {
 // SetUnifiedPaidReady installs the common accounting ledger gate before
 // initializing the paid job journal. Existing source facts remain readable.
 func (m *Map) SetUnifiedPaidReady(f func() bool) { m.unifiedPaidReady = f }
+
+// SetUnifiedOwnerBudget raises the daily ceiling of reservations for the
+// verified owner only; everyone else keeps the common one. Call it before
+// EnableUnifiedResearch.
+func (m *Map) SetUnifiedOwnerBudget(milliRub int) { m.unifiedOwnerBudget = milliRub }
+
+// budgetFor is the daily ceiling of reservations. Both ceilings are compared
+// with the same sum of all reservations of the day.
+func (u *UnifiedResearch) budgetFor(owner bool) int {
+	if owner {
+		return max(u.budget, u.ownerBudget)
+	}
+	return u.budget
+}
 func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub int, paid bool, provider UnifiedProvider) error {
 	m.unifiedConfigured = true
 	if dir == "" || perUser < 1 || global < 1 || budgetMilliRub < 0 || (paid && provider == nil) {
@@ -171,7 +185,7 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 			cancel()
 		}
 	}()
-	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}, Free: map[string]unifiedFreeJob{}}, provider: provider, freeProvider: m.unifiedFreeProvider, autoGuard: m.unifiedAutoGuard, freeSlots: make(chan struct{}, 2), paidReady: m.unifiedPaidReady, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, enabled: paid, slots: make(chan struct{}, 2)}
+	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}, Free: map[string]unifiedFreeJob{}}, provider: provider, freeProvider: m.unifiedFreeProvider, autoGuard: m.unifiedAutoGuard, freeSlots: make(chan struct{}, 2), paidReady: m.unifiedPaidReady, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, ownerBudget: m.unifiedOwnerBudget, enabled: paid, slots: make(chan struct{}, 2)}
 	if m.research != nil {
 		u.slots = m.research.slots
 		u.traces = m.research.traces
@@ -518,7 +532,7 @@ func (u *UnifiedResearch) quotaLocked(user string, owner bool) UnifiedQuota {
 			}
 		}
 	}
-	q := UnifiedQuota{DailyLimit: u.perUser, Remaining: max(0, u.perUser-mine), GlobalRemaining: max(0, u.global-total), Owner: owner, ResetAt: time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC), BudgetRemainingMilliRub: max(0, u.budget-reserve)}
+	q := UnifiedQuota{DailyLimit: u.perUser, Remaining: max(0, u.perUser-mine), GlobalRemaining: max(0, u.global-total), Owner: owner, ResetAt: time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC), BudgetRemainingMilliRub: max(0, u.budgetFor(owner)-reserve)}
 	return q
 }
 
@@ -1162,7 +1176,7 @@ func (m *Map) UnifiedUsage(day string, offset, limit int) (UnifiedUsage, bool) {
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	out := UnifiedUsage{Day: day, Enabled: u.enabled && !u.broken && (u.paidReady == nil || u.paidReady()), BudgetMilliRub: u.budget, Calls: []UnifiedCall{}}
+	out := UnifiedUsage{Day: day, Enabled: u.enabled && !u.broken && (u.paidReady == nil || u.paidReady()), BudgetMilliRub: u.budgetFor(true), Calls: []UnifiedCall{}}
 	var calls []UnifiedCall
 	for _, j := range u.db.Jobs {
 		if j.Day != day {
