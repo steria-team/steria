@@ -452,14 +452,14 @@ func (m *Map) Detail(city, id string) (Detail, bool) {
 		return Detail{}, false
 	}
 	d, ok := m.detailWithSite(city, id, false)
-	return m.canonicalDetail(m.attachPurpose(m.attachPhoto(d))), ok
+	return m.attachSamuiSiteAddress(m.canonicalDetail(m.attachPurpose(m.attachPhoto(d)))), ok
 }
 func (m *Map) EnrichedDetail(city, id string) (Detail, bool) {
 	if MetroCity(city) {
 		return m.Detail(city, id)
 	}
 	d, ok := m.detailWithSite(city, id, true)
-	return m.canonicalDetail(m.attachPurpose(m.attachPhoto(d))), ok
+	return m.attachSamuiSiteAddress(m.canonicalDetail(m.attachPurpose(m.attachPhoto(d)))), ok
 }
 func (m *Map) detailWithSite(city, id string, overlay bool) (Detail, bool) {
 	d, ok := m.detailBuilding(city, id)

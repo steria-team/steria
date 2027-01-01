@@ -107,15 +107,16 @@ type FeatureCollection struct {
 }
 type cell struct{ x, y int }
 type cityIndex struct {
-	features            map[string]*Feature
-	grid                map[cell][]*Feature
-	large               []*Feature
-	geometry            *os.File
-	spool               *bufio.Writer
-	offset              int64
-	reviewedSamuiSource *samuiReviewedSourceBinding  // one exact reviewed contour, not serialized
-	freeTransportSHA256 string                       // exact validated compressed SPb source used for embedded facts
-	freeBindings        map[string]freeSourceBinding // only individually reviewed overlay features
+	features                 map[string]*Feature
+	grid                     map[cell][]*Feature
+	large                    []*Feature
+	geometry                 *os.File
+	spool                    *bufio.Writer
+	offset                   int64
+	samuiSiteAddressBindings map[string]*samuiReviewedSourceBinding // exact screened site contours only
+	reviewedSamuiSource      *samuiReviewedSourceBinding            // one exact reviewed contour, not serialized
+	freeTransportSHA256      string                                 // exact validated compressed SPb source used for embedded facts
+	freeBindings             map[string]freeSourceBinding           // only individually reviewed overlay features
 }
 type Map struct {
 	curatedLandmarkPins     map[string]curatedLandmarkPin
@@ -350,6 +351,12 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 					f.Properties = raw.Properties.Properties
 					if f.ID == samuiReviewedPagodaID {
 						idx.reviewedSamuiSource = raw.reviewedSource()
+					}
+					if _, reviewed := samuiSiteAddresses[f.ID]; reviewed {
+						if idx.samuiSiteAddressBindings == nil {
+							idx.samuiSiteAddressBindings = make(map[string]*samuiReviewedSourceBinding)
+						}
+						idx.samuiSiteAddressBindings[f.ID] = raw.reviewedSource()
 					}
 				} else if c.ID == "spb" {
 					var raw freeInputFeature
