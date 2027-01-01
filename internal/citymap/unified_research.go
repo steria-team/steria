@@ -69,6 +69,7 @@ type UnifiedDetail struct {
 	BuildingFacts       map[string]houses.BuildingFact `json:"building_facts"`
 	Quota               UnifiedQuota                   `json:"quota"`
 	JobID               string                         `json:"job_id,omitempty"`
+	SearchedAt          *time.Time                     `json:"searched_at,omitempty"`
 }
 type UnifiedCall struct {
 	ID                string     `json:"id"`
@@ -572,6 +573,11 @@ func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) (
 		out.Stage = j.Stage
 		out.Reason = j.Reason
 		out.JobID = j.ID
+		// At is persisted by the worker upon completion; never infer a date
+		// from queued/running/failed/uncertain or free-only data.
+		if !j.At.IsZero() && (j.Status == "known" || j.Status == "partial" || j.Status == "not_found") {
+			out.SearchedAt = &j.At
+		}
 		if owner {
 			out.Diagnostics = j.Diagnostics
 		}

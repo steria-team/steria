@@ -109,7 +109,7 @@ func TestUnifiedFreeFirstAndDedup(t *testing.T) {
 		t.Fatal(e)
 	}
 	reopened := unifiedWait(t, m2, unifiedOne, "partial")
-	if reopened.JobID != got.JobID || reopened.BuildingFacts["style"].Value != got.BuildingFacts["style"].Value || calls.Load() != 1 {
+	if reopened.JobID != got.JobID || reopened.BuildingFacts["style"].Value != got.BuildingFacts["style"].Value || calls.Load() != 1 || got.SearchedAt == nil || reopened.SearchedAt == nil || !got.SearchedAt.Equal(*reopened.SearchedAt) {
 		t.Fatal(reopened)
 	}
 	raw, e := os.ReadFile(filepath.Join(dir, "unified-research-v1.json"))
@@ -426,5 +426,69 @@ func TestUnifiedNYCExactOTIAndPreservesLPC(t *testing.T) {
 	ordinary, ok := m.Detail("nyc", id)
 	if !ok || ordinary.BuildingFacts["purpose"].Confidence != "ai_found" || ordinary.BuildingFacts["years"].Value != "1929 - 1931" || providerCalls.Load() != 1 {
 		t.Fatal(ordinary.BuildingFacts, providerCalls.Load())
+	}
+}
+
+func TestUnifiedSearchedAtOnlyExactCompletedJob(t *testing.T) {
+	m := unifiedMap(t, 1)
+	if err := m.EnableUnifiedResearch(t.TempDir(), 5, 100, 600000, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	target, ok := m.unifiedTarget("samui", unifiedOne, nil, nil)
+	if !ok || target.identity == "" {
+		t.Fatal(target)
+	}
+	at := time.Date(2027, 1, 1, 3, 4, 5, 0, time.UTC)
+	for _, tc := range []struct {
+		name, status string
+		at           time.Time
+		identity     string
+		revision     int
+		owner, want  bool
+	}{
+		{"not tried", "", at, target.identity, unifiedSearchRevision, false, false},
+		{"queued", "queued", at, target.identity, unifiedSearchRevision, false, false},
+		{"running", "running", at, target.identity, unifiedSearchRevision, false, false},
+		{"known", "known", at, target.identity, unifiedSearchRevision, false, true},
+		{"partial", "partial", at, target.identity, unifiedSearchRevision, false, true},
+		{"not found", "not_found", at, target.identity, unifiedSearchRevision, false, true},
+		{"failed", "failed", at, target.identity, unifiedSearchRevision, false, false},
+		{"unknown", "unknown", at, target.identity, unifiedSearchRevision, false, false},
+		{"old zero date", "partial", time.Time{}, target.identity, unifiedSearchRevision, false, false},
+		{"wrong identity", "known", at, "stale", unifiedSearchRevision, false, false},
+		{"explicit new search eligible after improvement", "not_found", at, target.identity, unifiedSearchRevision - 1, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m.unified.mu.Lock()
+			if tc.status == "" {
+				delete(m.unified.db.Jobs, target.key)
+			} else {
+				m.unified.db.Jobs[target.key] = unifiedJob{ID: "fixed-job", Status: tc.status, At: tc.at, Identity: tc.identity, Revision: tc.revision}
+			}
+			m.unified.mu.Unlock()
+			d, ok := m.UnifiedRead("samui", unifiedOne, "reader", tc.owner, nil, nil)
+			if !ok || (d.SearchedAt != nil) != tc.want {
+				t.Fatal(d)
+			}
+			for _, mode := range []string{"strict", "balanced", "expanded"} {
+				raw, err := json.Marshal(ProjectUnifiedAccuracy(d, mode))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var payload map[string]any
+				if err = json.Unmarshal(raw, &payload); err != nil {
+					t.Fatal(err)
+				}
+				if tc.want {
+					if payload["searched_at"] != at.Format(time.RFC3339) {
+						t.Fatal(string(raw))
+					}
+				} else {
+					if _, exists := payload["searched_at"]; exists {
+						t.Fatal(string(raw))
+					}
+				}
+			}
+		})
 	}
 }
