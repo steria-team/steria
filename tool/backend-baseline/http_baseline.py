@@ -233,14 +233,14 @@ def percentile(values,p):
     if not values: return None
     values=sorted(values)
     return round(values[math.ceil(len(values)*p)-1],3)
-def summarize(rows):
+def summarize(rows, by_city=False):
     groups=collections.defaultdict(list)
-    for r in rows: groups[(r["phase"],r["family"])].append(r)
+    for r in rows: groups[(r["phase"],r["family"],r["city"] if by_city else "all")].append(r)
     out=[]
-    for (phase,family), rr in sorted(groups.items()):
+    for (phase,family,city), rr in sorted(groups.items()):
         valid=[r for r in rr if r["ok"]]
         ms=[r["ms"] for r in valid]
-        out.append({"phase":phase,"family":family,"attempts":len(rr),"ok":len(valid),
+        out.append({"phase":phase,"family":family,"city":city,"attempts":len(rr),"ok":len(valid),
                     "errors":len(rr)-len(valid),"timeouts":sum(r["timeout"] for r in rr),
                     "p50_ms":percentile(ms,.5),"p95_ms":percentile(ms,.95) if len(ms)>=20 else None,
                     "p99_ms":percentile(ms,.99) if len(ms)>=100 else None,"max_ms":round(max(ms),3) if ms else None,
@@ -410,7 +410,7 @@ def main():
         run_phase("day100",100,60,16)
         run_phase("peak20",20,60,16)
         run_phase("burst10",10,6,16)
-        for n in (30,60,120):
+        for n in (30,60,120,240,480):
             run_phase("stress"+str(n),n,30,16)
         phase[0]="finish"
         for summary in phase_summaries:
@@ -418,7 +418,7 @@ def main():
             summary["peak_rss_mib"]=round(max((r["rss_kib"] for r in rs),default=0)/1024,2)
             summary["peak_cpu_pct_one_core"]=round(max((r["cpu_pct_one_core"] or 0 for r in rs),default=0),2)
             summary["cpu_seconds"]=round(rs[-1]["cpu_seconds"]-rs[0]["cpu_seconds"],3) if len(rs)>=2 else None
-        (out/"summary.json").write_text(json.dumps({"config":config,"phases":phase_summaries,"routes":summarize(rows),
+        (out/"summary.json").write_text(json.dumps({"config":config,"phases":phase_summaries,"routes":summarize(rows),"routes_by_city":summarize(rows,True),
              "boot_peak_rss_mib":round(max((r["rss_kib"] for r in resources if r["phase"]=="boot"),default=0)/1024,2)},ensure_ascii=False,indent=2))
         for filename, data in (("requests.csv",rows),("sessions.csv",sessions),("resources.csv",resources)):
             with open(out/filename,"w",newline="") as f:
