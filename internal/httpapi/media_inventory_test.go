@@ -2,10 +2,12 @@ package httpapi
 
 import (
 	"container/list"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -150,9 +152,9 @@ func TestMediaInventoryGeneratedAndManifestNoMutation(t *testing.T) {
 	spbID := h.ID()
 	name := spbID + ".v2.jpg"
 	writeFixture(t, dir, name, string(fixture))
-	writeFixture(t, dir, spbID+".v2.json", `{"prompt":"private-secret-prompt","facts":{"photos":2,"sources":["https://commons.wikimedia.org/wiki/File:Fixture.jpg","https://private.local/secret","https://example.org/record?token=secret"]}}`)
+	writeFixture(t, dir, spbID+".v2.json", `{"address":`+jsonAddress(t, h.Address)+`,"prompt":"private-secret-prompt","facts":{"photos":2,"sources":["https://commons.wikimedia.org/wiki/File:Fixture.jpg","https://private.local/secret","https://example.org/record?token=secret"]}}`)
 	writeFixture(t, dir, spbID+".beta.v1.jpg", string(fixture))
-	writeFixture(t, dir, spbID+".beta.v1.json", `{"night_reserved":true,"prompt":"private-night"}`)
+	writeFixture(t, dir, spbID+".beta.v1.json", `{"address":`+jsonAddress(t, h.Address)+`,"facts":{},"night_reserved":true,"prompt":"private-night"}`)
 	writeFixture(t, dir, spbID+".geometry.v1.jpg", string(fixture))
 	writeFixture(t, dir, spbID+".v0.jpg", string(fixture))
 	writeFixture(t, dir, "aaaaaaaaaaaaaaaa.v2.jpg", string(fixture))
@@ -168,7 +170,7 @@ func TestMediaInventoryGeneratedAndManifestNoMutation(t *testing.T) {
 	mapHouse := houses.House{CityID: "msk", FeatureID: "msk-osm-way-1"}
 	mapID := mapHouse.ID()
 	writeFixture(t, dir, mapID+".approx.v1.jpg", string(fixture))
-	writeFixture(t, dir, mapID+".approx.v1.json", `{"approximate_city":"msk","approximate_feature":"msk-osm-way-1","facts":{"photos":0},"prompt":"hidden"}`)
+	writeFixture(t, dir, mapID+".approx.v1.json", `{"address":"Fixture","approximate":true,"approximate_city":"msk","approximate_feature":"msk-osm-way-1","facts":{"photos":0},"prompt":"hidden"}`)
 	// Exact approved synthetic generated record; test only, never real publication.
 	rec := fixtureMediaRecord(t, fixture, "classic")
 	rec.ID = spbID
@@ -361,4 +363,128 @@ func TestMediaInventoryCuratedActualMetadataNoFetch(t *testing.T) {
 	if missing != 14 || mismatch != 1 {
 		t.Fatal(missing, mismatch)
 	}
+}
+
+func TestMediaInventoryUnavailableBoundariesAndLicenseMetadata(t *testing.T) {
+	m := inventoryManifest{state: "not_configured"}
+	v := inventoryResponse{Limit: 20}
+	(mediaInventory{}).curated(&v, m)
+	if v.ScanState != "unavailable" {
+		t.Fatal(v.ScanState)
+	}
+	(mediaInventory{}).manifest(&v, m)
+	if v.ScanState != "not_configured" {
+		t.Fatal(v.ScanState)
+	}
+	mp, e := citymap.Load("", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer mp.Close()
+	(mediaInventory{maps: mp}).curated(&v, m)
+	if v.ScanState != "curated_references_unavailable" {
+		t.Fatal(v.ScanState)
+	}
+	(mediaInventory{drawingDir: t.TempDir() + "/missing"}).generated(&v, m)
+	if v.ScanState != "unavailable" {
+		t.Fatal(v.ScanState)
+	}
+	proxy := newPhotoProxy(nil)
+	for i := 0; i <= mediaaudit.MaxScan; i++ {
+		proxy.files[strconv.Itoa(i)] = nil
+	}
+	(mediaInventory{photos: proxy}).memory(&v, m)
+	if v.ScanState != "scan_limit" {
+		t.Fatal(v.ScanState)
+	}
+	proxy = newPhotoProxy(nil)
+	proxy.files["1234567890123456"] = list.New().PushFront(&photoFile{id: "1234567890123456", body: fixturePublicJPEG(t), contentType: "image/jpeg"})
+	(mediaInventory{photos: proxy}).memory(&v, m)
+	if v.ScanState != "legacy_bindings_unavailable" {
+		t.Fatal(v.ScanState)
+	}
+	for _, x := range []struct{ label, stored, url, origin string }{
+		{"CC0", "", "https://creativecommons.org/publicdomain/zero/1.0/", "derived_from_label"},
+		{"Public domain", "", "https://creativecommons.org/publicdomain/mark/1.0/", "derived_from_label"},
+		{"CC BY 4.0", "", "https://creativecommons.org/licenses/by/4.0/", "derived_from_label"},
+		{"FAL", "", "", ""},
+		{"CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", "https://creativecommons.org/licenses/by/4.0/", "stored"},
+	} {
+		if u, o := inventoryLicenseLink(x.label, x.stored); u != x.url || o != x.origin {
+			t.Fatal(x, u, o)
+		}
+	}
+	if inventoryHash(strings.Repeat("Z", 64), 64) != "" {
+		t.Fatal("invalid hex")
+	}
+}
+
+func TestMediaInventoryGeneratedBadRecordsAndMedia(t *testing.T) {
+	d := t.TempDir()
+	idx, e := loadHouses()
+	if e != nil {
+		t.Fatal(e)
+	}
+	h, ok := idx.Find("Невский 28")
+	if !ok {
+		t.Fatal("fixture")
+	}
+	base := h.ID()
+	raw := fixturePublicJPEG(t)
+	writeFixture(t, d, base+".v2.jpg", string([]byte{137, 80, 78, 71, 13, 10, 26, 10, 0}))
+	writeFixture(t, d, base+".v2.json", `{"address":`+jsonAddress(t, h.Address)+`,"facts":{"photos":0}}`)
+	writeFixture(t, d, base+".beta.v1.jpg", string(raw))
+	writeFixture(t, d, base+".beta.v1.json", `{`)
+	writeFixture(t, d, "aaaaaaaaaaaaaaaa.v2.jpg", string(raw))
+	writeFixture(t, d, "aaaaaaaaaaaaaaaa.v2.json", `{"address":`+jsonAddress(t, h.Address)+`,"facts":{"photos":0}}`)
+	writeFixture(t, d, "bbbbbbbbbbbbbbbb.v2.jpg", string(raw))
+	writeFixture(t, d, "bbbbbbbbbbbbbbbb.v2.json", strings.Repeat(" ", 65537))
+	writeFixture(t, d, "cccccccccccccccc.v2.jpg", string(raw))
+	if e := os.Symlink(filepath.Join(d, base+".v2.json"), filepath.Join(d, "cccccccccccccccc.v2.json")); e != nil {
+		t.Fatal(e)
+	}
+	app, owner, _ := inventoryApp(t, mediaInventory{legacy: idx, drawingDir: d})
+	v := inventoryRead(t, app, owner, "generated", "&limit=20")
+	if len(v.Items) != 1 || v.Items[0].Bytes.State != "invalid_type" || v.SkippedReasons["generated_provenance_unavailable"] != 3 || v.SkippedReasons["generated_binding_unresolved"] != 1 {
+		t.Fatal(v)
+	}
+}
+
+func TestMediaInventoryGeneratedDeclaredIdentityNeverFallsBack(t *testing.T) {
+	idx, e := loadHouses()
+	if e != nil {
+		t.Fatal(e)
+	}
+	h, ok := idx.Find("Невский 28")
+	if !ok {
+		t.Fatal("fixture")
+	}
+	d := t.TempDir()
+	base := h.ID()
+	raw := fixturePublicJPEG(t)
+	writeFixture(t, d, base+".v2.jpg", string(raw))
+	writeFixture(t, d, base+".v2.json", `{"address":`+jsonAddress(t, h.Address)+`,"facts":{},"approximate_city":"msk","approximate_feature":"msk-osm-way-1"}`)
+	writeFixture(t, d, base+".beta.v1.jpg", string(raw))
+	writeFixture(t, d, base+".beta.v1.json", `{"address":`+jsonAddress(t, h.Address)+`,"facts":{},"approximate_city":"spb"}`)
+	writeFixture(t, d, base+".approx.v1.jpg", string(raw))
+	writeFixture(t, d, base+".approx.v1.json", `{"address":`+jsonAddress(t, h.Address)+`,"facts":{},"approximate":true,"approximate_city":"spb","approximate_feature":"`+base+`"}`)
+	app, owner, _ := inventoryApp(t, mediaInventory{legacy: idx, drawingDir: d})
+	v := inventoryRead(t, app, owner, "generated", "&limit=20")
+	if len(v.Items) != 1 || v.Items[0].Variant != "approximate" || v.SkippedReasons["generated_binding_unresolved"] != 2 {
+		t.Fatal(v)
+	}
+	writeFixture(t, d, base+".approx.v1.json", `null`)
+	v = inventoryRead(t, app, owner, "generated", "&limit=20")
+	if len(v.Items) != 0 || v.SkippedReasons["generated_provenance_unavailable"] != 1 {
+		t.Fatal(v)
+	}
+}
+
+func jsonAddress(t *testing.T, a string) string {
+	t.Helper()
+	b, e := json.Marshal(a)
+	if e != nil {
+		t.Fatal(e)
+	}
+	return string(b)
 }

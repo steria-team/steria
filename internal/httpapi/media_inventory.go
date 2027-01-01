@@ -349,11 +349,13 @@ func parseInventoryDrawing(name string) (string, string, bool) {
 }
 
 type inventoryDrawingMetadata struct {
-	ApproximateCity    string `json:"approximate_city"`
-	ApproximateFeature string `json:"approximate_feature"`
-	NightReserved      bool   `json:"night_reserved"`
-	GeometryCanary     bool   `json:"geometry_canary"`
-	Facts              struct {
+	Address            *string `json:"address"`
+	Approximate        bool    `json:"approximate"`
+	ApproximateCity    string  `json:"approximate_city"`
+	ApproximateFeature string  `json:"approximate_feature"`
+	NightReserved      bool    `json:"night_reserved"`
+	GeometryCanary     bool    `json:"geometry_canary"`
+	Facts              *struct {
 		Photos  *int     `json:"photos"`
 		Sources []string `json:"sources"`
 	} `json:"facts"`
@@ -362,30 +364,30 @@ type inventoryDrawingMetadata struct {
 // Only selected safe typed metadata fields of an existing drawing record;
 // do not return record content, prompt, description, trace or private path.
 func readInventoryDrawingMetadata(root *os.Root, name string) (inventoryDrawingMetadata, string) {
-	var m inventoryDrawingMetadata
+	var m *inventoryDrawingMetadata
 	record := strings.TrimSuffix(name, ".jpg") + ".json"
 	info, e := root.Lstat(record)
 	if os.IsNotExist(e) {
-		return m, "missing"
+		return inventoryDrawingMetadata{}, "missing"
 	}
 	if e != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 64<<10 {
-		return m, "unavailable"
+		return inventoryDrawingMetadata{}, "unavailable"
 	}
-	f, e := root.Open(record)
+	f, e := mediaaudit.OpenChild(root, record)
 	if e != nil {
-		return m, "unavailable"
+		return inventoryDrawingMetadata{}, "unavailable"
 	}
 	defer f.Close()
 	current, e := f.Stat()
 	if e != nil || !current.Mode().IsRegular() || !os.SameFile(info, current) || current.Size() != info.Size() || !current.ModTime().Equal(info.ModTime()) {
-		return m, "unavailable"
+		return inventoryDrawingMetadata{}, "unavailable"
 	}
 	b, e := io.ReadAll(io.LimitReader(f, (64<<10)+1))
 	after, statErr := root.Lstat(record)
-	if e != nil || statErr != nil || !after.Mode().IsRegular() || !os.SameFile(info, after) || !after.ModTime().Equal(info.ModTime()) || after.Size() != info.Size() || int64(len(b)) != info.Size() || json.Unmarshal(b, &m) != nil {
+	if e != nil || statErr != nil || !after.Mode().IsRegular() || !os.SameFile(info, after) || !after.ModTime().Equal(info.ModTime()) || after.Size() != info.Size() || int64(len(b)) != info.Size() || json.Unmarshal(b, &m) != nil || m == nil || m.Address == nil || m.Facts == nil {
 		return inventoryDrawingMetadata{}, "unavailable"
 	}
-	return m, "present"
+	return *m, "present"
 }
 
 func (inv mediaInventory) generated(out *inventoryResponse, manifest inventoryManifest) {
@@ -425,19 +427,23 @@ func (inv mediaInventory) generated(out *inventoryResponse, manifest inventoryMa
 		}
 		var h houses.House
 		var exact bool
+		declared := meta.ApproximateCity != "" || meta.ApproximateFeature != ""
+		if meta.Approximate != (variant == "approximate") || declared != (variant == "approximate") || declared && (meta.ApproximateCity == "" || meta.ApproximateFeature == "") {
+			inventorySkip(out, "generated_binding_unresolved")
+			continue
+		}
 		if legacyShareID.MatchString(id) {
-			if inv.legacy != nil {
+			if inv.legacy != nil && (!declared || meta.ApproximateCity == "spb" && meta.ApproximateFeature == id) {
 				h, exact = inv.legacy.ByID(id)
 			}
 		} else if inv.maps != nil {
-			if meta.ApproximateCity != "" && meta.ApproximateFeature != "" {
+			if declared {
 				h, exact = inv.maps.InventoryFeatureIdentity(meta.ApproximateCity, meta.ApproximateFeature, id)
-			}
-			if !exact {
+			} else {
 				h, exact = inv.maps.InventoryKnownHouse(id)
 			}
 		}
-		if !exact || h.ID() != id {
+		if !exact || h.ID() != id || legacyShareID.MatchString(id) && *meta.Address != h.Address {
 			inventorySkip(out, "generated_binding_unresolved")
 			continue
 		}

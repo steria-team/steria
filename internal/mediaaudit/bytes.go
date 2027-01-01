@@ -63,7 +63,7 @@ func File(root *os.Root, name string) Bytes {
 	if before.Size() <= 0 || before.Size() > MaxBytes {
 		return Bytes{State: "invalid_size", Size: before.Size()}
 	}
-	f, e := root.Open(name)
+	f, e := OpenChild(root, name)
 	if e != nil {
 		return Bytes{State: "unavailable"}
 	}

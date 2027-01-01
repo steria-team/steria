@@ -39,7 +39,7 @@ func readInventoryManifest(dir string) inventoryManifest {
 	if e != nil || !info.Mode().IsRegular() || info.Size() > publicManifestMaxBytes {
 		return m
 	}
-	f, e := root.Open("manifest.json")
+	f, e := mediaaudit.OpenChild(root, "manifest.json")
 	if e != nil {
 		return m
 	}
