@@ -66,6 +66,10 @@ func checkWikidataMonuments(t *testing.T, m *Map, index *houses.Index) {
 			t.Fatalf("%s is still searched for", field)
 		}
 	}
+	// The point of this monument is 19 m from the house; its name is the same.
+	if d, ok := m.UnifiedRead("msk", "msk-osm-relation-5969167", "", false, index, nil); !ok || d.BuildingFacts["years"].Value != "1784" {
+		t.Fatalf("Дом Пашкова: %+v", d.BuildingFacts["years"])
+	}
 	f, _ := m.metro["msk"].byID(example)
 	if !m.viewportReviewed("msk", f) {
 		t.Fatal("the map does not mark the building")

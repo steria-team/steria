@@ -25,6 +25,10 @@ import (
 // photo journals. Only the explicit unified action may spend its reservation.
 const UnifiedJobReserveMilliRub = 3000
 const unifiedTariffVersion = "2026-12-31-RUB-VAT"
+
+// Raised when the search learns to find the year where it could not before.
+const unifiedSearchRevision = 1
+
 const unifiedMaxRecords = 20000
 const unifiedMaxJournalBytes = 64 << 20
 
@@ -80,6 +84,7 @@ type UnifiedCall struct {
 	EstimatedMilliRub *int       `json:"estimated_milli_rub,omitempty"`
 }
 type unifiedJob struct {
+	Revision        int                 `json:"revision,omitempty"`
 	Automatic       bool                `json:"automatic,omitempty"`
 	Diagnostics     *UnifiedDiagnostics `json:"diagnostics,omitempty"`
 	At              time.Time           `json:"at"`
@@ -454,6 +459,10 @@ func (m *Map) unifiedTarget(city, id string, legacy *houses.Index, purpose func(
 		if city == "msk" && reason == "" && m.metro[city] != nil {
 			if f, ok := m.metro[city].lookup(req.Address); ok && f.ID == id {
 				t.req.UnifiedContainsPoint = unifiedPhysicalPointMatcher(f)
+				t.req.UnifiedAddressKnown = func(address string) bool {
+					_, known := m.metro[city].lookup(address)
+					return known
+				}
 			}
 		}
 		if reason == "photo_search_disabled" {
@@ -512,13 +521,26 @@ func (u *UnifiedResearch) quotaLocked(user string, owner bool) UnifiedQuota {
 	q := UnifiedQuota{DailyLimit: u.perUser, Remaining: max(0, u.perUser-mine), GlobalRemaining: max(0, u.global-total), Owner: owner, ResetAt: time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC), BudgetRemainingMilliRub: max(0, u.budget-reserve)}
 	return q
 }
+
+// A finished search of an older revision that left the year empty may be
+// made once more, only by the owner's explicit button. Unknown outcomes are
+// never replayed and opening a card never repeats a search.
+func supersededUnifiedJob(t unifiedTarget, j unifiedJob, owner bool) bool {
+	return owner && j.Identity == t.identity && j.Revision < unifiedSearchRevision &&
+		(j.Status == "not_found" || j.Status == "partial") && fieldIn(targetFields(mergeMissing(t.facts, j.Claims)), "years")
+}
 func (u *UnifiedResearch) viewLocked(t unifiedTarget, user string, owner bool) (out UnifiedDetail) {
 	if f, ok := u.db.Free[t.key]; ok && f.Identity == t.identity {
 		t.facts = mergeMissing(t.facts, f.Claims)
 	}
+	j, searched := u.db.Jobs[t.key]
+	if searched && supersededUnifiedJob(t, j, owner) {
+		t.facts = mergeMissing(t.facts, j.Claims)
+		searched = false
+	}
 	out = UnifiedDetail{City: strings.SplitN(t.key, "/", 2)[0], ID: t.id, RequestedID: t.requestedID, Status: "not_tried", MissingFields: targetFields(t.facts), FoundFields: []string{}, BuildingFacts: t.facts, Quota: u.quotaLocked(user, owner)}
 	defer u.decorateEntry(t, user, owner, &out)
-	if j, ok := u.db.Jobs[t.key]; ok {
+	if searched {
 		if u.broken && (j.Status == "queued" || j.Status == "running") {
 			out.Status = "unknown"
 			out.Reason = "storage_unavailable"
@@ -621,7 +643,7 @@ func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 	}
 	if automatic {
 		f, ok := u.db.Free[t.key]
-		if !owner || !ok || f.Identity != t.identity || (f.Status != "not_found" && f.Status != "unsupported") || u.autoGuard == nil || !fieldIn(d.MissingFields, "years") {
+		if _, searched := u.db.Jobs[t.key]; searched || !owner || !ok || f.Identity != t.identity || (f.Status != "not_found" && f.Status != "unsupported") || u.autoGuard == nil || !fieldIn(d.MissingFields, "years") {
 			d.SearchAvailable = false
 			d.Reason = "automatic_not_allowed"
 			return d, 409, nil
@@ -664,7 +686,12 @@ func (m *Map) unifiedStart(city, id, user string, owner bool, legacy *houses.Ind
 			return d, 409, nil
 		}
 	}
-	j := unifiedJob{Automatic: automatic, At: u.now().UTC(), ID: jobID, Identity: t.identity, Day: u.now().UTC().Format(time.DateOnly), UserHash: hashUnified(user), Owner: owner, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "queued", Stage: "identify", Missing: append([]string(nil), d.MissingFields...), Calls: []UnifiedCall{}}
+	j := unifiedJob{Revision: unifiedSearchRevision, Automatic: automatic, At: u.now().UTC(), ID: jobID, Identity: t.identity, Day: u.now().UTC().Format(time.DateOnly), UserHash: hashUnified(user), Owner: owner, ReserveMilliRub: UnifiedJobReserveMilliRub, Status: "queued", Stage: "identify", Missing: append([]string(nil), d.MissingFields...), Calls: []UnifiedCall{}}
+	if old, ok := u.db.Jobs[t.key]; ok {
+		// Keep the money ledger of the earlier search; its facts move on.
+		j.Claims, old.Claims = old.Claims, nil
+		u.db.Jobs[t.key+"#"+old.ID[:8]] = old
+	}
 	u.db.Jobs[t.key] = j
 	if err = u.persist(); err != nil {
 		if automatic {
@@ -804,8 +831,15 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		j.Status = "failed"
 		j.Reason = "research_failed"
 	default:
-		j.Claims = claims
-		facts := mergeMissing(t.facts, claims)
+		merged := map[string][]Fact{}
+		for field, facts := range j.Claims {
+			merged[field] = facts
+		}
+		for field, facts := range claims {
+			merged[field] = facts
+		}
+		j.Claims = merged
+		facts := mergeMissing(t.facts, merged)
 		missing := targetFields(facts)
 		if len(missing) == 0 {
 			j.Status = "known"
@@ -823,7 +857,7 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		u.db.Jobs[t.key] = j
 		return
 	}
-	traceStatus, traceClaims = j.Status, j.Claims
+	traceStatus, traceClaims = j.Status, claims
 	if j.Status == "unknown" {
 		autoOutcome = "unknown"
 	} else if j.Status == "failed" {

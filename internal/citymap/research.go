@@ -85,12 +85,14 @@ type RetrievalIdentity struct {
 	Aliases                        []string
 }
 type ResearchRequest struct {
-	UnifiedContainsPoint    func(lon, lat float64) bool `json:"-"`
-	UnifiedSourceURLs       []string                    `json:"-"`
-	UnifiedFields           []string                    `json:"-"`
-	UnifiedMode             string                      `json:"-"` // only for the trace
-	NightExperiment         bool                        `json:"-"`
-	AcceptedClaims          *map[string][]Fact          `json:"-"`
+	UnifiedContainsPoint func(lon, lat float64) bool `json:"-"`
+	// UnifiedAddressKnown tells whether the map has a building at this address.
+	UnifiedAddressKnown     func(address string) bool `json:"-"`
+	UnifiedSourceURLs       []string                  `json:"-"`
+	UnifiedFields           []string                  `json:"-"`
+	UnifiedMode             string                    `json:"-"` // only for the trace
+	NightExperiment         bool                      `json:"-"`
+	AcceptedClaims          *map[string][]Fact        `json:"-"`
 	City, ID, Name, Address string
 	Lat, Lon                float64
 	PurposeOnly             bool

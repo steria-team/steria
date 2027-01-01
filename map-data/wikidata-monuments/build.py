@@ -18,7 +18,7 @@ import tarfile
 from urllib.parse import unquote
 
 from shapely import STRtree
-from shapely.geometry import Point, box, shape
+from shapely.geometry import Point, Polygon, box, shape
 
 HERE = Path(__file__).resolve().parent
 MAP = HERE.parent
@@ -71,6 +71,11 @@ PURPOSES = [(value, re.compile("^(?:здани[ея] |бывш\\S+ )?(?:" + rule
 ]]
 # The same names as the server accepts.
 PHOTO_FILE = re.compile(r"[^/\\\\%:;|#?\[\]{}<>\x00-\x1f]{1,120}\.(?:jpe?g|png)", re.I)
+# A house may be found by its name: the point of the monument often stands at
+# the gate or in the yard. The date of these can be that of an institution.
+INSTITUTION = re.compile(r"музе|школ|лице|гимнази|училищ|институт|университет|академи|колледж|театр|клуб|библиотек|больниц|"
+                         r"фабрик|завод|банк|станци|вокзал|монастыр|посольств|министерств|общежити|центр", re.I)
+NEAR = 50  # metres
 ROMAN = {15: "XV", 16: "XVI", 17: "XVII", 18: "XVIII", 19: "XIX", 20: "XX", 21: "XXI"}
 
 
@@ -124,7 +129,28 @@ def purpose(item):
     return next((value for value, rule in PURPOSES if rule.search(label)), None)
 
 
-def buildings(points):
+def plain(name):
+    return " ".join(re.findall(r"\w+", (name or "").lower().replace("ё", "е")))
+
+
+def named(item):
+    """A name of its own that can be looked up on the map."""
+    label = (item.get("label") or [""])[0]
+    if (len(item["point"]) != 1 or item["point"][0][2] > .00005 or {"Q19860854", "Q839954"} & set(item.get("type", []))
+            or NEVER.search(label) or INSTITUTION.search(label) or len(plain(label).split()) < 2):
+        return ""
+    return plain(label)
+
+
+def metres(outline, point):
+    """From a point to an outline; the map is small enough for a flat scale."""
+    flat = lambda xy: [(x * 62900, y * 111300) for x, y in xy]
+    parts = getattr(outline, "geoms", [outline])
+    return min(Polygon(flat(p.exterior.coords), [flat(r.coords) for r in p.interiors])
+               .distance(Point(*flat([(point.x, point.y)]))) for p in parts)
+
+
+def buildings(points, names):
     raw = b"".join(f.read_bytes() for f in sorted(MAP.glob("msk.pack.tar.gz.part*")))
     if hashlib.sha256(raw).hexdigest() != (MAP / "msk.pack.tar.gz.sha256").read_text().split()[0]:
         raise ValueError("Moscow pack differs")
@@ -132,10 +158,11 @@ def buildings(points):
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
         read = lambda name: archive.extractfile("msk.pack/" + name).read()
         manifest, entries, shards = json.loads(read("manifest.json")), read("entries.bin"), {}
-        found = []
+        found, called = [], collections.defaultdict(list)
         for i in range(0, len(entries), 168):
             row = entries[i:i + 168]
-            near = tree.query(box(*struct.unpack(">4d", row[136:168])))
+            west, south, east, north = struct.unpack(">4d", row[136:168])
+            near = tree.query(box(west - .001, south - .0006, east + .001, north + .0006))
             if not len(near):
                 continue
             shard, offset, length = struct.unpack(">IQI", row[120:136])
@@ -146,16 +173,38 @@ def buildings(points):
             inside = [int(j) for j in near if outline.contains(points[j])]
             if inside:
                 found.append((feature, inside))
-    return manifest, found
+            name = plain(feature["properties"].get("name"))
+            if name in names:
+                called[name].append((feature, outline))
+    return manifest, found, called
+
+
+def by_name(items, called, taken):
+    """Houses without a monument inside whose own name is that of one monument
+    nearby: the same name once among the monuments and once on the map around."""
+    owners = collections.defaultdict(list)
+    for key, item in items.items():
+        if named(item):
+            owners[named(item)].append(key)
+    for name, houses in called.items():
+        if len(owners[name]) != 1:
+            continue
+        key = owners[name][0]
+        point = Point(*items[key]["point"][0][:2])
+        near = [f for f, outline in houses if metres(outline, point) <= NEAR]
+        if len(near) == 1 and near[0]["id"] not in taken:
+            yield near[0], key
 
 
 def build():
     source = (HERE / "msk-items.json.gz").read_bytes()
     snapshot = json.loads(gzip.decompress(source))
-    items = {k: v for k, v in snapshot["items"].items() if one_building(v)}
+    names = {named(v) for v in snapshot["items"].values()} - {""}
+    everything = snapshot["items"]
+    items = {k: v for k, v in everything.items() if one_building(v)}
     keys = list(items)
     points = [Point(*items[k]["point"][0][:2]) for k in keys]
-    manifest, found = buildings(points)
+    manifest, found, called = buildings(points, names)
     owners = collections.Counter(j for _, inside in found for j in inside)
     # These houses already have a candidate from the lists of monuments.
     queued = json.loads((MAP / "msk-wlm-photo-review-v1.json").read_text())["records"]
@@ -163,21 +212,8 @@ def build():
     photos = {}
     holdout = set((HERE / "holdout.txt").read_text().split())
     records, count = {}, collections.Counter()
-    for feature, inside in found:
-        # Exactly one monument in one outline, otherwise it is unclear whose
-        # year and purpose these are.
-        if len(inside) != 1 or owners[inside[0]] != 1 or feature["id"] in holdout:
-            continue
-        key = keys[inside[0]]
-        item, known = items[key], feature["properties"].get("reported") or {}
-        address = feature["properties"].get("address") or ""
-        files = [f for f in (unquote(x).replace("_", " ") for x in item.get("image", []))
-                 if PHOTO_FILE.fullmatch(f) and f.lower() not in used]
-        if files and address and feature["id"] not in queued:
-            photos[feature["id"]] = {"qid": key, "address": address, "point": item["point"][0][:2],
-                                     "file": files[0]}
-            used.add(files[0].lower())
-            count["photo candidates"] += 1
+    def add(feature, key):
+        item, known = everything[key], feature["properties"].get("reported") or {}
         row = {"qid": key, "rev": item["rev"], "geometry_sha256": house_digest(feature["geometry"])}
         for field, value in (("years", years(item)), ("architect", labels(item, "P84")),
                              ("style", labels(item, "P149")), ("original_purpose", purpose(item))):
@@ -189,6 +225,28 @@ def build():
             count["buildings"] += 1
             count["buildings without facts before"] += not any(
                 f in known for f in ("years", "architect", "style", "purpose", "original_purpose"))
+
+    for feature, inside in found:
+        # Exactly one monument in one outline, otherwise it is unclear whose
+        # year and purpose these are.
+        if len(inside) != 1 or owners[inside[0]] != 1 or feature["id"] in holdout:
+            continue
+        key = keys[inside[0]]
+        item = items[key]
+        address = feature["properties"].get("address") or ""
+        files = [f for f in (unquote(x).replace("_", " ") for x in item.get("image", []))
+                 if PHOTO_FILE.fullmatch(f) and f.lower() not in used]
+        if files and address and feature["id"] not in queued:
+            photos[feature["id"]] = {"qid": key, "address": address, "point": item["point"][0][:2],
+                                     "file": files[0]}
+            used.add(files[0].lower())
+            count["photo candidates"] += 1
+        add(feature, key)
+    for feature, key in by_name(everything, called, records):
+        if feature["id"] not in holdout:
+            before = len(records)
+            add(feature, key)
+            count["found by name"] += len(records) - before
     return {"version": 1, "snapshot": snapshot["snapshot"], "source_sha256": hashlib.sha256(source).hexdigest(),
             "footprints_sha256": manifest["footprints_sha256"], "records": dict(sorted(records.items())),
             "photos": dict(sorted(photos.items()))}, count
