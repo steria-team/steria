@@ -366,6 +366,28 @@ func (d *diskCity) ordinals(c cell, maxCount int) ([]uint32, bool) {
 	}
 	return out, n != int(count)
 }
+
+// How long a request waits for a free disk reader before it is refused.
+const slotWait = 2 * time.Second
+
+// takeSlot waits for a free disk reader: the app asks for several squares of
+// the map at once, and each takes only some tens of milliseconds.
+func (d *diskCity) takeSlot() bool {
+	select {
+	case d.slots <- struct{}{}:
+		return true
+	default:
+	}
+	wait := time.NewTimer(slotWait)
+	defer wait.Stop()
+	select {
+	case d.slots <- struct{}{}:
+		return true
+	case <-wait.C:
+		return false
+	}
+}
+
 func metroCells(b Bounds) (int, int, int, int) {
 	const step = .005
 	return int(math.Floor(b[0] / step)), int(math.Floor(b[1] / step)), int(math.Floor(b[2] / step)), int(math.Floor(b[3] / step))
@@ -397,13 +419,11 @@ func (d *diskCity) featuresLocal(b Bounds, zoom int, retainMetadata ...bool) Fea
 		return out
 	}
 	if d.slots != nil {
-		select {
-		case d.slots <- struct{}{}:
-			defer func() { <-d.slots }()
-		default:
+		if !d.takeSlot() {
 			out.Truncated = true
 			return out
 		}
+		defer func() { <-d.slots }()
 	}
 	x, y, X, Y := metroCells(b)
 	if (X-x+1)*(Y-y+1) > 500 || b[2]-b[0] > .2 || b[3]-b[1] > .2 {

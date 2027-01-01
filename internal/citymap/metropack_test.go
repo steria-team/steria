@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -99,6 +100,18 @@ func TestMetroDiskPackStress(t *testing.T) {
 	if len(got.Features) == 0 || len(got.Features) > 500 {
 		t.Fatal(len(got.Features))
 	}
+	// The app loads several squares at once: a short queue, not empty answers.
+	var busy sync.WaitGroup
+	for range 12 {
+		busy.Add(1)
+		go func() {
+			defer busy.Done()
+			if r := m.Features("msk", b, 17); len(r.Features) != len(got.Features) {
+				t.Errorf("parallel request: %d buildings, want %d", len(r.Features), len(got.Features))
+			}
+		}()
+	}
+	busy.Wait()
 	if r := m.Features("msk", b, 12); len(r.Features) != 0 {
 		t.Fatal(r)
 	}

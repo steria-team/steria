@@ -36,12 +36,12 @@ func (m *Map) Nearby(city, id string, point *houses.Point) (NearbyResult, error)
 	}
 	disk := m.metro[city]
 	if disk != nil && disk.slots != nil {
-		select {
-		case disk.slots <- struct{}{}:
-			defer func() { <-disk.slots }()
-		default:
+		if !disk.takeSlot() {
 			return out, ErrNearbyBusy
 		}
+		// disk may become the extension below; it shares these slots.
+		slots := disk.slots
+		defer func() { <-slots }()
 	}
 	if id != "" {
 		d, ok := m.Detail(city, id)
