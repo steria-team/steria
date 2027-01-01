@@ -267,7 +267,7 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 		}
 		filtered := false
 		for _, f := range v.Sources {
-			if f.Confidence == "ai_found" && accuracy == "balanced" && (f.Precision == "source_qualified_period" || f.Precision == "source_expanded_literal") {
+			if accuracy == "balanced" && (f.Confidence == "ai_found" && (f.Precision == "source_qualified_period" || f.Precision == "source_expanded_literal") || k == "heritage_status" && (f.Source.Match == "thai_register_probable_id" || f.Source.Match == "thai_register_probable_point")) {
 				filtered = true
 				continue
 			}
@@ -275,10 +275,14 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 		}
 		if filtered {
 			p := houses.BuildBuildingFacts(map[string][]Fact{k: claims})
-			visible[k] = p[k]
+			if projected, ok := p[k]; ok {
+				visible[k] = projected
+			} else {
+				visible[k] = houses.BuildingFact{Confidence: "unknown"}
+			}
 		}
 	}
-	visibilityFields := unifiedFields
+	visibilityFields := append(append([]string{}, unifiedFields...), "heritage_status")
 	if accuracy == "strict" {
 		visibilityFields = append(append([]string{}, unifiedFields...), houses.RegisterFieldNames...)
 	}

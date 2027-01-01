@@ -166,6 +166,9 @@ func (m *Map) viewportReviewed(city string, f *Feature) bool {
 			}
 		}
 	}
+	if claims := bangkokRegistry.claims(city, m.metro[city], f); meaningfulClaims(claims) {
+		return true
+	}
 	if facts := m.openFacts(city, f); len(facts) > 0 && meaningfulClaims(houses.MergeBuildingClaims(nil, facts)) {
 		return true
 	}

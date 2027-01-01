@@ -1,0 +1,495 @@
+{
+  "version": 1,
+  "checked_at": "2027-01-01",
+  "fad_snapshot": "2026-08-10",
+  "fad_sha256": "25fff1e3138a1f14b0dd763ccefc19cf0620e1763573f61db79d73fc712c66c1",
+  "map_snapshot": "2026-12-26T00:00:00Z",
+  "footprints_sha256": "edf8ffe0c066b7ea45f4f01a5afe669d3a82ee74ee88af74d0fa85f2b04ab4f1",
+  "records": [
+    {
+      "feature_id": "bangkok-osm-relation-16017576",
+      "geometry_sha256": "e676c3ad5c819b219b26e85792b8139ea6f7c4bf42bab192fd71a06d5a954549",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-72",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 4,
+      "osm_name": "พระราชวังสราญรมย์",
+      "data_name": "พระราชวังสราญรมย์ (กระทรวงการต่างประเทศเดิม)",
+      "claims": [
+        {
+          "field": "architect",
+          "value": "Egon Muller",
+          "precision": "source_text"
+        },
+        {
+          "field": "heritage_status",
+          "value": "Saranrom Palace: в реестре, публикация 28.12.2002",
+          "precision": "heritage_register_notice"
+        },
+        {
+          "field": "original_purpose",
+          "value": "Дворец",
+          "precision": "source_text"
+        },
+        {
+          "field": "years",
+          "value": "С 1866 года, завершён после 1868",
+          "precision": "source_qualified_period"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1004865076",
+      "geometry_sha256": "3be2bd4b3588dab82fba546be73442934593e3d2c7f4f4d44d776c04af2d3006",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-5594",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 3,
+      "osm_name": "บำรุงชาติสาสนายาไทย",
+      "data_name": "บ้านหมอหวาน",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Baan Mor Waan: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        },
+        {
+          "field": "original_purpose",
+          "value": "Жилой дом и помещение традиционной аптеки",
+          "precision": "source_text"
+        },
+        {
+          "field": "style",
+          "value": "Колониальный стиль",
+          "precision": "source_text"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1020471361",
+      "geometry_sha256": "71c4f5b830217d58d858fbcaf3b5e7b428adc620eea61389276368b11bdd1f51",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "824545898964062208",
+      "source_url": "https://www.dol.go.th/building/824545898964062208/",
+      "source_kind": "dol",
+      "match": "condo_name",
+      "osm_version": 4,
+      "osm_name": "Supalai Elite Surawong",
+      "data_name": "Supalai Elite Surawong",
+      "claims": [
+        {
+          "field": "condominium_registered",
+          "value": "Supalai Elite Surawong: № 1/2562 (2019, точная дата не указана)",
+          "precision": "condominium_registration_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-107936513",
+      "geometry_sha256": "c55c52ad243f7436366ad6dcfbed6b8d7ba9646d1d51be674468450845bacf9a",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-65",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 13,
+      "osm_name": "ป้อมพระสุเมรุ",
+      "data_name": "ป้อมพระสุเมรุ",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Phra Sumen Fort: в реестре, публикация 26.03.2001",
+          "precision": "heritage_register_notice"
+        },
+        {
+          "field": "original_purpose",
+          "value": "Оборонительное укрепление",
+          "precision": "source_text"
+        },
+        {
+          "field": "years",
+          "value": "1783 (строительство городских укреплений)",
+          "precision": "source_qualified_period"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1156218683",
+      "geometry_sha256": "32475b78203258071c645e69927977af2a3140afe363e109b732c9a2a38e102a",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-150",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 1,
+      "osm_name": "ป้อมป้องปัจจามิตร",
+      "data_name": "ป้อมป้องปัจจามิตร",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Patchamit Fort: в реестре, публикация 12.03.1985",
+          "precision": "heritage_register_notice"
+        },
+        {
+          "field": "original_purpose",
+          "value": "Оборонительное укрепление",
+          "precision": "source_text"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1193087460",
+      "geometry_sha256": "984adcffc1fa10706d63add26095a8f43b2269d5db818858dae217af20f8100c",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-5565",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "point_name",
+      "osm_version": 2,
+      "osm_name": "บ้านผ่านฟ้า",
+      "data_name": "ร้านอาหาร ณ บางกอก (บ้านผ่านฟ้าเดิม)",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Ban Phan Fa: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        },
+        {
+          "field": "original_purpose",
+          "value": "Жилой дом",
+          "precision": "source_text"
+        },
+        {
+          "field": "years",
+          "value": "Предположительно, эпоха Рамы V (1868–1910)",
+          "precision": "source_qualified_period"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1196018775",
+      "geometry_sha256": "cf71e627a357679bc8ce12bf00540939dd7efef1309d0a654b1bea6bb1c9ec1f",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-8868",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_point",
+      "osm_version": 2,
+      "osm_name": "",
+      "data_name": "มัสยิดเซฟี (ตึกขาว)",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Мечеть Сайфи (Белый дом): в реестре, публикация 21.12.2018",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1197038155",
+      "geometry_sha256": "8f54e69b50442bd10595e80e9c55a21a8f068c41d3ed9abd00dd1188b0cb4a64",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-10064",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_point",
+      "osm_version": 2,
+      "osm_name": "",
+      "data_name": "บ้านพระยาอนุมานราชธน",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Дом Прайя Ануман Раджадхона: в реестре, публикация 10.02.2017",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1204519132",
+      "geometry_sha256": "40f006cd68367891192fbf3816eb99967b1a26789602245cac0646740eea863c",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-138",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_id",
+      "osm_version": 4,
+      "osm_name": "ป้อมวิไชยประสิทธิ์",
+      "data_name": "ป้อมวิชัยประสิทธิ์",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Wichai Prasit Fort: в реестре, публикация 22.11.1949",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-127290889",
+      "geometry_sha256": "cab766d27603bd68e5ec6b35540f49e7e7417b9db175af8e3c7e3f69f36a2ebf",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-12",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_id",
+      "osm_version": 7,
+      "osm_name": "ศาลหลักเมืองกรุงเทพมหานคร",
+      "data_name": "ศาลหลักเมือง",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Bangkok City Pillar Shrine: в реестре, публикация 27.04.2009",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-1372588615",
+      "geometry_sha256": "0f5635336d3b657ad2b98af33615ed13d27f8091f35e43e86cc0958f7f85948a",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-42",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_id",
+      "osm_version": 2,
+      "osm_name": "วังบ้านหม้อ",
+      "data_name": "วังบ้านหม้อ",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Ban Mo Palace: в реестре, публикация 14.02.1989",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-207322366",
+      "geometry_sha256": "887cb911ae31be083c8133fd418959812dadfac60847f6fe16c47a17e5a0dfff",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-63",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 10,
+      "osm_name": "วังบางขุนพรหม",
+      "data_name": "วังบางขุนพรหม(ธนาคารแห่งประเทศไทย)",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Bang Khun Prom Palace: в реестре, публикация 14.11.2001",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-208058784",
+      "geometry_sha256": "0713a2cb211f91c63f19e0f68b60638592af0daa87afa5f97d68a95264e5b37f",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-27",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 4,
+      "osm_name": "วังเทวะเวสม์",
+      "data_name": "วังเทวะเวสม์",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Devavesm Palace: в реестре, публикация 01.02.1987",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-231405186",
+      "geometry_sha256": "06a90867670e08547be2963cbd8a3c401fe80e6b7da2a7b79063de62f2152ee6",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-15006",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "point_name",
+      "osm_version": 8,
+      "osm_name": "อาคารอีสต์เอเชียติก",
+      "data_name": "อาคารอีสต์เอเชียติก",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "East Asiatic Company Building: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-245676490",
+      "geometry_sha256": "8e7ae4be1dafa26f3ab06926bd91844cd751cb7d900a616f5d3c7c80097c677a",
+      "map_name": "วัดแม่พระลูกประคำ",
+      "map_address": "10100",
+      "source_id": "fad-5650",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_point",
+      "osm_version": 9,
+      "osm_name": "วัดแม่พระลูกประคำ",
+      "data_name": "วัดกาลหว่าร์",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Holy Rosary Church: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-305102093",
+      "geometry_sha256": "910396c642a3c290f60c39dbe67eff434f41afb19f487970fdd83e135a6fa809",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-5649",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 5,
+      "osm_name": "ธนาคารไทยพาณิชย์",
+      "data_name": "ธนาคารไทยพาณิชย์ (สาขาตลาดน้อย)",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Siam Commercial Bank, Talat Noi: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-32005418",
+      "geometry_sha256": "264f8e7ec4c8d8d932635f0adb1a153551892b6d90bd2a9ee21866b92cdd480c",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "fad-5487",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "point_name",
+      "osm_version": 24,
+      "osm_name": "อาสนวิหารอัสสัมชัญ",
+      "data_name": "อาสนวิหารอัสสัมชัญ",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Assumption Cathedral: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-320082376",
+      "geometry_sha256": "5a530f828d718965b652286734baafa428328b16f4081f7dca0f9b49510982c9",
+      "map_name": "มัสยิดหลวงโกชาอิศหาก",
+      "map_address": "10100",
+      "source_id": "fad-8889",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "osm_id",
+      "osm_version": 4,
+      "osm_name": "มัสยิดหลวงโกชาอิศหาก",
+      "data_name": "มัสยิดหลวงโกชาอิศหาก",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Luang Kocha Itsahak Mosque: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        },
+        {
+          "field": "original_purpose",
+          "value": "Мечеть",
+          "precision": "source_text"
+        },
+        {
+          "field": "style",
+          "value": "Западная архитектура с исламскими элементами",
+          "precision": "source_text"
+        },
+        {
+          "field": "years",
+          "value": "Эпоха Рамы V (1868–1910)",
+          "precision": "source_qualified_period"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-338298845",
+      "geometry_sha256": "6e3b7b08ba811eecf7f517e9b9b93f4e2a998931cfe0aa827925d94ec7c006c6",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "824545878999175168",
+      "source_url": "https://www.dol.go.th/building/824545878999175168/",
+      "source_kind": "dol",
+      "match": "condo_name",
+      "osm_version": 3,
+      "osm_name": "Supakarn Condominium",
+      "data_name": "Supakarn Condominium",
+      "claims": [
+        {
+          "field": "condominium_registered",
+          "value": "Supakarn Condominium: 18.06.1987, № 1/2530",
+          "precision": "condominium_registration_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-39879811",
+      "geometry_sha256": "1ae00e0abe2c2289f500e08e7d8f1a797b7734e21efabf1dac4bb6c76444b561",
+      "map_name": "",
+      "map_address": "11, ถนนคอนแวนต์, 10500",
+      "source_id": "fad-8880",
+      "source_url": "https://data.go.th/en/dataset/gis-finearts",
+      "source_kind": "fad",
+      "match": "probable_point",
+      "osm_version": 10,
+      "osm_name": "",
+      "data_name": "โบสถ์ไคร้สต์เชิช",
+      "claims": [
+        {
+          "field": "heritage_status",
+          "value": "Возможная связь — Christ Church: запись ожидает регистрации",
+          "precision": "heritage_register_notice"
+        }
+      ]
+    },
+    {
+      "feature_id": "bangkok-osm-way-79627137",
+      "geometry_sha256": "8c280d029747ed6fe35fa9b9f4137ac3040c8bb17c3d2ed94b89dc69bc5c84d2",
+      "map_name": "",
+      "map_address": "",
+      "source_id": "824545894354522112",
+      "source_url": "https://www.dol.go.th/building/824545894354522112/",
+      "source_kind": "dol",
+      "match": "condo_name",
+      "osm_version": 6,
+      "osm_name": "Ivy Sathorn",
+      "data_name": "Ivy Sathorn",
+      "claims": [
+        {
+          "field": "condominium_registered",
+          "value": "Ivy Sathorn: 25.12.2009, № 13/2552",
+          "precision": "condominium_registration_notice"
+        }
+      ]
+    }
+  ]
+}
