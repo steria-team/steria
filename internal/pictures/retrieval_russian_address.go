@@ -5,6 +5,9 @@ import (
 	"strings"
 )
 
+// YEAR SEARCH, PROTECTED: see "Protected year search" in AGENTS.md before any
+// change here, in researchHouseAt or in the queries of unified_retrieval.go.
+
 // Research uses the same typed house/corpus/structure parser as the exact
 // Moscow photo matcher, but handles common punctuation and street types in
 // printed address prose. Do not change the independent photo candidate policy.
@@ -17,7 +20,7 @@ func researchAddressWords(raw string) []string {
 	// Before generic tokenization, preserve a spaced fraction and a house
 	// letter. "10 / 2" is NOT 10; "10 А" is NOT 10. A dot after 10
 	// remains a real boundary: "10. А ..." is not a house letter.
-	raw = strings.ToLower(photoText(raw))
+	raw = strings.ToLower(researchPrintedNumber(photoText(raw)))
 	raw = researchFraction.ReplaceAllString(raw, "${1}${2}${3}")
 	raw = researchHouseLetter.ReplaceAllString(raw, "${1}${2}${3}")
 	return strings.Fields(photoAddressText(raw))
@@ -130,7 +133,7 @@ func parseResearchRussianAddressBy(raw string, streetOf func([]string) string) (
 		if street == "" {
 			continue
 		}
-		house, kind, part, n := mskHouseAt(words[i:])
+		house, kind, part, n := researchHouseAt(words[i:])
 		if n > 0 && i+n == len(words) {
 			return moscowAddress{street, house, kind, part}, true
 		}
@@ -148,7 +151,8 @@ func additionalResearchAddressPart(words []string) bool {
 		return true
 	}
 	// A further numbered/typed component must not be silently ignored.
-	return mskPartKind(w) != "" || mskPart.MatchString(w) || mskAttachedPart.MatchString(w) ||
+	return strings.HasPrefix(w, researchPlot) || researchPartStart.MatchString(w) || researchLongHouse.MatchString(w) ||
+		mskPartKind(w) != "" || mskPart.MatchString(w) || mskAttachedPart.MatchString(w) ||
 		mskHouse.MatchString(w)
 }
 
@@ -170,7 +174,7 @@ func researchRussianAddressMatch(target, raw string) bool {
 			if !typed || candidateName != name || researchStreetContinues(words, start) {
 				continue
 			}
-			house, kind, part, n := mskHouseAt(words[i:])
+			house, kind, part, n := researchHouseAt(words[i:])
 			if n == 0 {
 				continue
 			}
@@ -205,7 +209,7 @@ func researchRussianTitleAddressConflict(target, title string) bool {
 			if !typed || candidateName != name {
 				continue
 			}
-			house, kind, part, n := mskHouseAt(words[i:])
+			house, kind, part, n := researchHouseAt(words[i:])
 			if n > 0 && (street != addr.street || house != addr.house || kind != addr.partType || part != addr.part || additionalResearchAddressPart(words[i+n:])) {
 				return true
 			}
@@ -238,15 +242,28 @@ func researchRussianQueryAddress(raw string) (first, second string, ok bool) {
 	if n != name {
 		return "", "", false
 	}
-	first = `"` + n + `" ` + types[0] + " " + addr.house
-	second = types[1] + ` "` + n + `" дом ` + addr.house
+	house, word := addr.house, " дом "
+	if plot, ok := strings.CutPrefix(house, "вл"); ok {
+		house, word = "вл. "+plot, " владение "
+		second = types[1] + ` "` + n + `"` + word + plot
+	} else {
+		second = types[1] + ` "` + n + `"` + word + house
+	}
+	first = `"` + n + `" ` + types[0] + " " + house
+	// The letter of a корпус is printed as a capital: "корпус В".
+	part := strings.ToUpper(addr.part)
+	corpus, structure, both := strings.Cut(part, "+")
 	switch addr.partType {
 	case "corpus":
-		first += " корп. " + addr.part
-		second += " корпус " + addr.part
+		first += " корп. " + corpus
+		second += " корпус " + corpus
+		if both {
+			first += " стр. " + structure
+			second += " строение " + structure
+		}
 	case "structure":
-		first += " стр. " + addr.part
-		second += " строение " + addr.part
+		first += " стр. " + part
+		second += " строение " + part
 	}
 	return first, second, true
 }
