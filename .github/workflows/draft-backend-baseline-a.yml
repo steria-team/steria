@@ -1,0 +1,113 @@
+name: draft-backend-baseline-a
+on:
+  pull_request:
+    paths:
+      - 'tool/backend-baseline/**'
+      - '.github/workflows/draft-backend-baseline-a.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.event.pull_request.head.ref == 'draft/backend-baseline-a-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 12
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: ./.github/actions/map-data
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - name: Freeze exact private baseline build and immutable packs
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=6cebcc651f577ed91077a2bb90fca42d99d6eeb7
+          git cat-file -e "$BASE^{commit}"
+          git diff --exit-code "$BASE" -- main.go internal go.mod go.sum map-data Dockerfile AGENTS.md openapi.yml
+          git diff --name-only "$BASE" HEAD | grep -Ev '^(tool/backend-baseline/|\.github/workflows/draft-backend-baseline-a\.yml$)' > /tmp/unexpected-baseline-diff || true
+          test ! -s /tmp/unexpected-baseline-diff
+          WORK="$RUNNER_TEMP/steria-baseline-a"
+          mkdir -p "$WORK/evidence"
+          cp -a map-data "$WORK/map-data"
+          (
+            cd "$WORK/map-data"
+            cat spb.geojson.gz.part* > spb.geojson.gz
+            sha256sum -c SHA256SUMS
+            for city in msk bangkok nyc; do
+              cat "$city.pack.tar.gz".part* > "$city.pack.tar.gz"
+              sha256sum -c "$city.pack.tar.gz.sha256"
+              tar -xzf "$city.pack.tar.gz"
+            done
+            cd mytishchi
+            cat msk.pack.tar.gz.part* > msk.pack.tar.gz
+            sha256sum -c msk.pack.tar.gz.sha256
+            tar -xzf msk.pack.tar.gz
+          ) > "$WORK/evidence/data-validation.txt" 2>&1
+          (
+            cd "$WORK/map-data"
+            sha256sum spb.geojson.gz samui.geojson.gz samui-osm-enrichment.json msk.pack.tar.gz bangkok.pack.tar.gz nyc.pack.tar.gz mytishchi/msk.pack.tar.gz
+            find . -name manifest.json -type f -print0 | sort -z | xargs -0 sha256sum
+          ) > "$WORK/evidence/data-pack-sha256.txt"
+          sha256sum internal/houses/dataset/spb_houses.csv.gz >> "$WORK/evidence/data-pack-sha256.txt"
+          git ls-tree -r "$BASE" map-data internal/houses/dataset > "$WORK/evidence/data-tree.txt"
+          {
+            echo "source_sha=$BASE"
+            echo "harness_sha=$(git rev-parse HEAD)"
+            go version
+            uname -a
+            lscpu
+            free -m
+            cat /proc/self/cgroup
+            cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
+          } > "$WORK/evidence/runner.txt"
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/steria-team/steria/internal/httpapi.builtAt=2027-01-01T00:00:00Z" -o "$WORK/steria" .
+          CGO_ENABLED=0 go test -c -o "$WORK/citymap-profile.test" ./internal/citymap
+          sha256sum "$WORK/steria" > "$WORK/evidence/binary-sha256.txt"
+      - name: Run loopback-only actual server and read-only profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/steria-baseline-a"
+          CPUS=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          echo "fixed_cpu_affinity=$CPUS" >> "$WORK/evidence/runner.txt"
+          # No IP route to any external destination exists in the new namespace.
+          # If unshare or setup fails, fail closed. Never run workload outside it.
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set dev lo up
+            ip -brief link > "$3/evidence/network-namespace.txt"
+            ip route >> "$3/evidence/network-namespace.txt"
+            exec runuser -u "$1" -- taskset -c "$2" bash "$4/tool/backend-baseline/isolated_run.sh" "$3" "$4"
+          ' _ "$USER" "$CPUS" "$WORK" "$GITHUB_WORKSPACE"
+      - name: Generate diagnostic profile top (not part of HTTP latency)
+        if: always()
+        shell: bash
+        run: |
+          WORK="$RUNNER_TEMP/steria-baseline-a"
+          if test -f "$WORK/evidence/profiles/cpu-warm.pprof"; then
+            go tool pprof -top -nodecount=30 "$WORK/citymap-profile.test" "$WORK/evidence/profiles/cpu-warm.pprof" > "$WORK/evidence/profile-cpu-top.txt"
+            go tool pprof -top -alloc_space -nodecount=30 "$WORK/citymap-profile.test" "$WORK/evidence/profiles/alloc-after.pprof" > "$WORK/evidence/profile-alloc-top.txt"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-baseline-a-evidence
+          path: |
+            ${{ runner.temp }}/steria-baseline-a/evidence/*.json
+            ${{ runner.temp }}/steria-baseline-a/evidence/*.csv
+            ${{ runner.temp }}/steria-baseline-a/evidence/*.txt
+            ${{ runner.temp }}/steria-baseline-a/evidence/server-startup.log
+            ${{ runner.temp }}/steria-baseline-a/evidence/profiles/*.pprof
+          if-no-files-found: error
