@@ -99,11 +99,27 @@ func unifiedIdentityQueries(req citymap.ResearchRequest) []retrievalQuery {
 	if req.City == "msk" && len(q) >= 2 {
 		if first, second, ok := researchRussianQueryAddress(req.Address); ok {
 			q[0].Text = first + " Москва"
+			// A name of the building itself helps; a tenant's label does not.
+			if name := queryText(req.Name); name != "" && name != queryText(req.Address) && mskBuildingName(name) {
+				q[0].Text = name + " " + q[0].Text
+			}
 			q[1].Text = second + " Москва здание история"
 			q = append(q, retrievalQuery{"ru", first + " Москва год постройки архитектор"})
 		}
 	}
 	return q
+}
+func mskBuildingName(name string) bool {
+	if unifiedRecordPhysical(name) {
+		return true
+	}
+	n := normalizeEvidence(name)
+	for _, word := range []string{"усадьба", "палаты", "доходный", "изба", "вокзал", "синагога", "мечеть", "часовня", "колокольня"} {
+		if phraseContains(n, word) {
+			return true
+		}
+	}
+	return false
 }
 func unifiedFieldRequested(req citymap.ResearchRequest, k string) bool {
 	for _, f := range req.UnifiedFields {
@@ -358,11 +374,16 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 	seenQ, seenPage := map[string]bool{}, map[string]bool{}
 	sources := []generalEvidence{}
 	reads := 0
-	var readFailed bool
+	var readFailed, pagesDone bool
 	diagnostics := &citymap.UnifiedDiagnostics{}
 	out.UnifiedDiagnostics = diagnostics
 	for _, q := range queries[:min(3, len(queries))] {
 		if q.Text == "" || seenQ[q.Text] || utf8.RuneCountInString(q.Text) > 400 || len(strings.Fields(q.Text)) > 35 {
+			continue
+		}
+		// MoscowMap is asked even when the page limit is used up: its
+		// results are never opened.
+		if pagesDone && !strings.HasSuffix(q.Text, moscowMapSite) {
 			continue
 		}
 		seenQ[q.Text] = true
@@ -401,7 +422,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			// The owner allowed the year printed in a moscowmap result title.
 			// The page itself is never opened: it is behind a robot check.
 			if moscowMapHost(d.URL) {
-				claims, reason := moscowMapTitleClaims(req, d)
+				claims, reason := moscowMapTitleClaims(req, d, docs)
 				seen.Reason = reason
 				if seenPage[d.URL] {
 					hostDiagnostic.Record("duplicate")
@@ -415,7 +436,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				}
 				seen.Decision = "selected"
 				hostDiagnostic.Record("accepted_evidence")
-				traceUnifiedClaims(req, seen, claims, []string{d.Title})
+				traceUnifiedClaims(req, seen, claims, []string{strings.TrimSpace(d.Title + " " + d.Passages[0])})
 				for field, facts := range claims {
 					out.Claims[field] = append(out.Claims[field], facts...)
 					diagnostics.StructuredClaims += len(facts)
@@ -543,7 +564,8 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			}
 		}
 		req.Trace.Retrieval(entry)
-		if reads >= 5 || len(sources) >= 3 || len(out.Claims) == len(req.UnifiedFields) || automatic && len(out.Claims["years"]) > 0 {
+		pagesDone = reads >= 5 || len(sources) >= 3
+		if len(out.Claims) == len(req.UnifiedFields) || automatic && len(out.Claims["years"]) > 0 {
 			break
 		}
 	}
