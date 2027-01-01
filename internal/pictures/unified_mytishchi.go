@@ -96,49 +96,89 @@ func mytishchiMapURL(raw string) (string, bool) {
 	return page, houses.MoscowMapPage(page)
 }
 
-// "Олимпийский проспект д. 19 корпус 1 (г. Мытищи) на карте Москвы и Московской
-// области". Titles with a year often leave the town out: "Олимпийский проспект
-// д. 15 корпус 16 на карте Москвы и Московской области: индекс 141006, год
-// постройки 1968". The postcode names the town then: 141000–141021 are Mytishchi.
+// A postal code identifies a delivery area, not the city boundary: the same
+// 141000 and 141015 are used in other localities of the urban district. Require
+// an explicit city marker attached to the exact address of this page.
 var (
-	mytishchiMapLabel = regexp.MustCompile(`(?i)\s*\(г\.\s*мытищи\)`)
-	mytishchiMapTitle = regexp.MustCompile(`(?i)(на карте москвы) и московской области`)
-	mytishchiMapTown  = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:г\.\s*|город\s+)мытищи(?:$|[^\p{L}])|индекс\s*:?\s*1410(?:[01][0-9]|2[01])(?:$|[^0-9])`)
-	otherMapTown      = regexp.MustCompile(`(?i)\(г\.[^)]*\)`)
+	mytishchiMapLabel   = regexp.MustCompile(`(?i)\s*\((?:г\.\s*|город\s+)мытищи\)`)
+	mytishchiMapTitle   = regexp.MustCompile(`(?i)(на карте москвы) и московской области`)
+	mytishchiMapTown    = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])((?:г\.\s*|город\s+)мытищи)(?:$|[^\p{L}\p{N}-])`)
+	mytishchiMapInTown  = regexp.MustCompile(`(?i)\s+в$`)
+	mapYearAbbreviation = regexp.MustCompile(`(?i)[0-9]{4}\s+г\.\s+(?:постройки|строительства)(?:$|[^\p{L}])`)
+	// A house/corpus number is numeric, unlike a named settlement. Do not
+	// mistake "д. 15" or "с. 1" for a village. A deliberately conservative
+	// locality guard also rejects a competing locality in a later snippet.
+	otherMapTown = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(?:г\.\s*|г\s+|город\s+|д\.\s*|дер\.\s*|деревня\s+|п\.\s*|пос\.\s*|пос[её]лок\s+|пгт\.?\s*|с\.\s*|село\s+|хутор\s+|станица\s+|насел[её]нный пункт\s+)[\p{L}]`)
 )
 
+func plainMytishchiMapText(text string) string {
+	return mytishchiMapTitle.ReplaceAllString(mytishchiMapLabel.ReplaceAllString(text, ""), "${1}")
+}
+
+// Accept only a city marker which follows the exact address of this source
+// page, not a generic mention of the city in nearby descriptions. The address
+// may be followed by "(г. Мытищи)" or "в г. Мытищи".
+func mytishchiMapAddressLocality(text string, found moscowAddress) bool {
+	for _, at := range mytishchiMapTown.FindAllStringSubmatchIndex(text, -1) {
+		prefix := strings.TrimRight(text[:at[2]], " ,(")
+		prefix = mytishchiMapInTown.ReplaceAllString(prefix, "")
+		a, moscow, ok := unifiedMoscowRecordAddress(prefix)
+		if ok && !moscow && a == found {
+			return true
+		}
+	}
+	return false
+}
+
 // mytishchiMapResults rewrites the results in the form the Moscow rules read.
-// It refuses a page that does not say it is in Mytishchi, in its title or in the
-// text Yandex shows for it, or that names another town.
+// The exact city must occur at the same building address in one of the results
+// for the same canonical page. Any competing named locality rejects the page.
 func mytishchiMapResults(d webSearchResult, results []webSearchResult) (webSearchResult, []webSearchResult, bool) {
 	if !mytishchiMapTitle.MatchString(d.Title) {
 		return d, nil, false
 	}
+	page, ok := mytishchiMapURL(d.URL)
+	title := moscowMapTitle.FindStringSubmatch(safeSnippetText(plainMytishchiMapText(d.Title), 300))
+	if !ok || title == nil {
+		return d, nil, false
+	}
+	found, moscow, ok := unifiedMoscowRecordAddress(title[1])
+	if !ok || moscow {
+		return d, nil, false
+	}
 	town := false
 	for _, r := range append([]webSearchResult{d}, results...) {
-		if r.URL != d.URL {
+		u, ok := mytishchiMapURL(r.URL)
+		if !ok || u != page {
 			continue
 		}
-		for _, text := range moscowMapParts(r) {
-			if otherMapTown.MatchString(mytishchiMapLabel.ReplaceAllString(text, "")) {
+		// A second title of the same page may explicitly name Moscow
+		// without a city abbreviation, or a different house.
+		if t := moscowMapTitle.FindStringSubmatch(safeSnippetText(plainMytishchiMapText(r.Title), 300)); t != nil {
+			if a, moscow, ok := unifiedMoscowRecordAddress(t[1]); ok && (moscow || a != found) {
 				return d, nil, false
 			}
-			town = town || mytishchiMapTown.MatchString(text)
+		}
+		for _, text := range moscowMapParts(r) {
+			if otherMapTown.MatchString(mapYearAbbreviation.ReplaceAllString(mytishchiMapTown.ReplaceAllString(text, " "), " ")) {
+				return d, nil, false
+			}
+			town = town || mytishchiMapAddressLocality(text, found)
 		}
 	}
 	if !town {
 		return d, nil, false
 	}
-	plain := func(text string) string {
-		return mytishchiMapTitle.ReplaceAllString(mytishchiMapLabel.ReplaceAllString(text, ""), "${1}")
-	}
 	local := func(r webSearchResult) webSearchResult {
-		r.Title = plain(r.Title)
+		if u, ok := mytishchiMapURL(r.URL); ok && u == page {
+			r.URL = page
+		}
+		r.Title = plainMytishchiMapText(r.Title)
 		for i := range r.About {
-			r.About[i] = plain(r.About[i])
+			r.About[i] = plainMytishchiMapText(r.About[i])
 		}
 		for i := range r.Passages {
-			r.Passages[i] = plain(r.Passages[i])
+			r.Passages[i] = plainMytishchiMapText(r.Passages[i])
 		}
 		return r
 	}
