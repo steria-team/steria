@@ -27,6 +27,8 @@ TAT [robots](https://www.tourismthailand.org/robots.txt) указывает `sea
 
 Решение владельца: год постройки из заголовка результата moscowmap.ru в Yandex Search API можно взять для Москвы, если адрес в заголовке точно совпал с адресом дома. Такой год не считается проверенным (`precision: search_title`), 1917 отбрасывается как условный. Когда года нет, третий из трёх запросов ищет по `site:moscowmap.ru`; число запросов и резерв прежние. Страницы сайта не открываются: там проверка «вы не робот». [Условия Дзена](https://dzen.ru/legal/ru/termsofuse/index.html) (п. 5.1) и [соглашение 2ГИС](https://law.2gis.ru/rules) (п. 2.13, 3.4) запрещают копирование, поэтому в карточке есть только ссылки на них. Живым платным запросом не проверено.
 
+Когда года нет, слова «год постройки» (`year built`, `ปีที่สร้าง`) есть в каждом запросе всех городов (владелец, 01.01.2027). Если год известен, запросы прежние.
+
 ## Цена и журнал
 
 [Search API](https://aistudio.yandex.ru/ru/docs/search-api/pricing), [AI Studio](https://aistudio.yandex.ru/ru/docs/ai-studio/pricing), цены с НДС проверены 31.12.2026. Дневной plain web 0,488 RUB (ночной 0,366), Alice AI LLM Flash input 0,1/1000 tokens, output 0,2/1000. Два/три web + один Flash с консервативным input bound 10000 (промпт ≤8000 UTF-8 bytes с запасом формата) и completion cap 1500: 2,276–2,764 RUB; резерв 3 RUB. Ни встроенных web_search tools, ни Smart Snippets, ни generative search, ни изображений. Не утверждать фактическую цену или гарантию качества до провайдерского отчёта.
