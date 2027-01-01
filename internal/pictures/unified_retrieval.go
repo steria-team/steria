@@ -375,6 +375,30 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			hostDiagnostic := diagnostics.AddCandidateURL(d.URL)
 			entry.Results = append(entry.Results, citymap.TraceRetrievalResult{URL: d.URL, Title: d.Title, Decision: "rejected", Reason: "unsafe_url"})
 			seen := &entry.Results[len(entry.Results)-1]
+			// The owner allowed the year printed in a moscowmap result title.
+			// The page itself is never opened: it is behind a robot check.
+			if moscowMapHost(d.URL) {
+				claims, reason := moscowMapTitleClaims(req, d)
+				seen.Reason = reason
+				if seenPage[d.URL] {
+					hostDiagnostic.Record("duplicate")
+					seen.Reason = "duplicate_source"
+					continue
+				}
+				seenPage[d.URL] = true
+				if len(claims) == 0 {
+					hostDiagnostic.Record("no_exact_evidence")
+					continue
+				}
+				seen.Decision = "selected"
+				hostDiagnostic.Record("accepted_evidence")
+				traceUnifiedClaims(req, seen, claims, []string{d.Title})
+				for field, facts := range claims {
+					out.Claims[field] = append(out.Claims[field], facts...)
+					diagnostics.StructuredClaims += len(facts)
+				}
+				continue
+			}
 			if hostDiagnostic != nil && !r.sourceHosts[hostDiagnostic.Host] {
 				hostDiagnostic.Record("not_approved")
 				seen.Decision, seen.Reason = "discovery_only", "source_not_approved"
@@ -629,5 +653,5 @@ func targetUnifiedQueries(req citymap.ResearchRequest, q []retrievalQuery, hosts
 			q[i].Text = joined
 		}
 	}
-	return q
+	return targetMoscowMapQuery(req, q)
 }
