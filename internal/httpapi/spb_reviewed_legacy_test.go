@@ -31,10 +31,10 @@ func TestReviewedSingerMapCardMatchesLegacyCard(t *testing.T) {
 	app := New(index, fake, nil, nil, "", nil, m)
 	r := request(app, "GET", "/v1/feature/spb-osm-way-102305449?city=spb", "")
 	var detail struct {
-		ID string `json:"id"`
-		City string `json:"city"`
-		Status string `json:"status"`
-		House houses.House `json:"house"`
+		ID            string                         `json:"id"`
+		City          string                         `json:"city"`
+		Status        string                         `json:"status"`
+		House         houses.House                   `json:"house"`
 		BuildingFacts map[string]houses.BuildingFact `json:"building_facts"`
 	}
 	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &detail) != nil ||
