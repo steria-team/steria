@@ -361,16 +361,23 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			search = p.SearchWebGeneral
 		}
 		sc, done := context.WithTimeout(ctx, 12*time.Second)
+		started := time.Now()
 		docs, e := search(sc, q.Text)
 		done()
+		entry := citymap.TraceRetrieval{Language: q.Language, Query: q.Text, DurationMS: time.Since(started).Milliseconds(), Status: "completed"}
 		if e != nil {
+			searchFailure(e, &entry)
+			req.Trace.Retrieval(entry)
 			return out, e
 		}
 		for _, d := range docs[:min(5, len(docs))] {
 			diagnostics.CandidateResults++
 			hostDiagnostic := diagnostics.AddCandidateURL(d.URL)
+			entry.Results = append(entry.Results, citymap.TraceRetrievalResult{URL: d.URL, Title: d.Title, Decision: "rejected", Reason: "unsafe_url"})
+			seen := &entry.Results[len(entry.Results)-1]
 			if hostDiagnostic != nil && !r.sourceHosts[hostDiagnostic.Host] {
 				hostDiagnostic.Record("not_approved")
+				seen.Decision, seen.Reason = "discovery_only", "source_not_approved"
 				continue
 			}
 			// Explicitly count reviewed-host PDFs as unsupported candidates.
@@ -378,6 +385,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			if p, e := url.Parse(d.URL); e == nil && p.Scheme == "https" && p.User == nil && p.Port() == "" && r.sourceHosts[strings.ToLower(p.Hostname())] && strings.HasSuffix(strings.ToLower(p.Path), ".pdf") {
 				diagnostics.PDFCandidates++
 				hostDiagnostic.Record("pdf")
+				seen.Reason = "pdf_not_supported"
 				continue
 			}
 			u, ok := safeRetrievalURL(d.URL)
@@ -387,18 +395,22 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			}
 			if !r.sourceHosts[strings.ToLower(u.Hostname())] {
 				hostDiagnostic.Record("not_approved")
+				seen.Decision, seen.Reason = "discovery_only", "source_not_approved"
 				continue
 			}
 			if seenPage[d.URL] {
 				hostDiagnostic.Record("duplicate")
+				seen.Reason = "duplicate_source"
 				continue
 			}
 			if reads >= 5 {
 				hostDiagnostic.Record("read_limit")
+				seen.Reason = "source_limit"
 				continue
 			}
 			if generalTitleConflict(req, d.Title) {
 				hostDiagnostic.Record("title_conflict")
+				seen.Reason = "title_conflict"
 				continue
 			}
 			seenPage[d.URL] = true
@@ -406,9 +418,12 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			diagnostics.PageReads++
 			stage("reading_sources")
 			rc, done := context.WithTimeout(ctx, 10*time.Second)
+			readStarted := time.Now()
 			page, e := r.read(rc, d.URL)
 			done()
+			seen.DurationMS = time.Since(readStarted).Milliseconds()
 			if e != nil {
+				seen.Reason = tracedReadReason(e)
 				diagnostics.RecordReadReason(hostDiagnostic, sourceReadReason(e))
 				if !errors.Is(e, errRetrievalPolicy) && !errors.Is(e, errRetrievalNotAllowed) {
 					readFailed = true
@@ -429,6 +444,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			}
 			if !policyOK {
 				diagnostics.RecordReadReason(hostDiagnostic, "page_content")
+				seen.Reason = "page_content"
 				diagnostics.PolicyDenied++
 				hostDiagnostic.Record("policy_denied")
 				continue
@@ -459,14 +475,19 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			if len(structured) == 0 && len(windows) == 0 {
 				diagnostics.NoExactEvidence++
 				hostDiagnostic.Record("no_exact_evidence")
+				seen.Reason = "no_exact_evidence"
 			} else {
+				seen.Decision, seen.Reason = "selected", "source_evidence_selected"
+				traceUnifiedClaims(req, seen, structured, nil)
 				hostDiagnostic.Record("accepted_evidence")
 			}
 			if automatic {
 				// Automatic card entry has a contractually fixed Search API
 				// tariff only. Never invoke token-priced Flash. The exact
 				// literal record parser can produce source-backed claims.
-				for field, values := range deterministicWindows(req, d.URL, windows) {
+				literal := deterministicWindows(req, d.URL, windows)
+				traceUnifiedClaims(req, seen, literal, windows)
+				for field, values := range literal {
 					out.Claims[field] = append(out.Claims[field], values...)
 					diagnostics.ExtractedClaims += len(values)
 				}
@@ -474,6 +495,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				sources = append(sources, generalEvidence{URL: d.URL, Kind: "direct_page", Passages: windows})
 			}
 		}
+		req.Trace.Retrieval(entry)
 		if reads >= 5 || len(sources) >= 3 || len(out.Claims) == len(req.UnifiedFields) || automatic && len(out.Claims["years"]) > 0 {
 			break
 		}
@@ -494,13 +516,16 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 		return out, errInvalidPrompt
 	}
 	stage("extracting")
+	req.Trace.ExtractionStarted()
 	diagnostics.ExtractAttempts++
 	ec, done := context.WithTimeout(ctx, 25*time.Second)
 	answer, e := r.search.ExtractBuilding(ec, prompt)
 	done()
 	if e != nil {
+		traceExtractionError(req.Trace, e)
 		return out, e
 	}
+	req.Trace.RawAnswer(answer)
 	stage("checking_sources")
 	extracted, e := verifyUnifiedFacts(req, answer, sources)
 	for field, facts := range extracted.Claims {
@@ -531,8 +556,12 @@ func verifyUnifiedFacts(req citymap.ResearchRequest, answer string, sources []ge
 		if !unifiedFieldRequested(req, f.Field) {
 			continue
 		}
+		reject := func(reason string) {
+			req.Trace.Facts([]citymap.TraceFact{{Field: f.Field, Value: f.Value, SourceURL: f.URL, Excerpt: f.Excerpt, Decision: "rejected", Reason: reason}})
+		}
 		source, ok := byURL[f.URL]
 		if !ok {
+			reject("uncited_source")
 			continue
 		}
 		literal := false
@@ -543,14 +572,17 @@ func verifyUnifiedFacts(req citymap.ResearchRequest, answer string, sources []ge
 			}
 		}
 		if !literal {
+			reject("literal_excerpt_mismatch")
 			continue
 		}
 		value, ok := unifiedBoundValue(req, f)
 		if !ok {
+			reject("evidence_value_missing")
 			continue
 		}
 		fact := citymap.Fact{Value: value, Source: citymap.Source{URL: f.URL, Title: source.Title, Match: "exact_public_building"}, CheckedAt: time.Now().UTC().Format(time.RFC3339), Precision: "literal_public_page"}.WithProvenance(false)
 		out.Claims[f.Field] = append(out.Claims[f.Field], fact)
+		req.Trace.Facts([]citymap.TraceFact{unifiedTraceFact(f.Field, fact, f.Excerpt)})
 	}
 	return out, nil
 }

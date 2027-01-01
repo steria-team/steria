@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.26.1
+  version: 0.27.0
   description: |
     Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2424,13 +2424,15 @@ components:
       type: object
       required: [run_id, feature_id, city, status, stage, algorithm_version, started_at]
       properties:
-        research_algorithm: {type: string, enum: [classic, managed]}
+        research_algorithm: {type: string, enum: [classic, managed, unified]}
+        unified_mode: {type: string, enum: [free, auto, manual], description: Чем начат общий поиск}
+        reconstructed: {type: boolean, description: Собрано из журнала заданий; шаги, время и ссылки не записаны}
         research_accuracy: {type: string, enum: [strict, balanced, expanded]}
         research_scope: {type: string, enum: [site, building]}
         run_id: {type: string}
         feature_id: {type: string}
         city: {type: string}
-        status: {type: string, enum: [queued, researching, partial, not_found, failed]}
+        status: {type: string, enum: [queued, researching, known, partial, not_found, failed]}
         stage: {type: string}
         algorithm_version: {type: integer}
         started_at: {type: string, format: date-time}
@@ -2453,12 +2455,23 @@ components:
                   at: {type: string, format: date-time}
                   elapsed_ms: {type: integer}
             extraction_model: {type: string, enum: [aliceai-llm-flash]}
+            job_id: {type: string}
+            target_name: {type: string}
+            target_address: {type: string}
+            requested_fields:
+              type: array
+              items: {type: string, enum: [years, style, purpose, original_purpose, architect]}
+            calls:
+              type: array
+              items: {$ref: '#/components/schemas/UnifiedCall'}
+            diagnostics: {type: object, description: Счётчики задания по сайтам}
             retrieval:
               type: array
-              maxItems: 3
+              maxItems: 4
               items:
                 type: object
                 properties:
+                  kind: {type: string, enum: [known_sources], description: Чтение уже указанных источников без поиска}
                   language: {type: string, enum: [en, th, ru]}
                   query: {type: string}
                   duration_ms: {type: integer}
@@ -2469,11 +2482,13 @@ components:
                   search_xml_code: {type: integer, description: Numeric search XML error code on failed HTTP 200 search}
                   results:
                     type: array
-                    maxItems: 5
+                    maxItems: 12
                     items:
                       type: object
                       properties:
                         url: {type: string}
+                        title: {type: string}
+                        fields: {type: array, items: {type: string}, description: Какие сведения дала страница}
                         source_origin: {type: string, description: Только безопасный HTTPS origin если путь ссылки скрыт; не восстанавливать путь.}
                         url_redacted: {type: boolean}
                         decision: {type: string, enum: [selected, discovery_only, rejected]}
@@ -2493,6 +2508,9 @@ components:
                   decision: {type: string, enum: [verified, ai_found, rejected]}
                   reason: {type: string}
                   strict_reason: {type: string}
+                  precision: {type: string, description: Как прочитано значение}
+                  excerpt: {type: string, description: Короткая дословная запись со страницы}
+                  source_title: {type: string}
                   confidence: {type: string, enum: [verified, ai_found]}
             photos:
               type: array

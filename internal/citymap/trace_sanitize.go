@@ -161,6 +161,24 @@ func sanitizeTraceError(d TraceError) TraceError {
 	return d
 }
 
+func safeUnifiedMode(mode string) string {
+	switch mode {
+	case "free", "auto", "manual":
+		return mode
+	}
+	return ""
+}
+
+func safeTraceFields(fields []string) []string {
+	var out []string
+	for _, f := range unifiedFields {
+		if fieldIn(fields, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 func traceField(field string) string {
 	switch field {
 	case "name", "architect", "years", "style", "purpose", "original_purpose", "description":
@@ -170,7 +188,8 @@ func traceField(field string) string {
 }
 func safeTraceReason(reason string) string {
 	switch reason {
-	case "expanded_source_normalization", "duplicate_source", "source_not_approved", "source_policy_denied", "source_evidence_selected", "site_scope", "accepted_verified", "accepted_ai_found", "normalized_lodging_name", "normalized_lodging_purpose", "unsupported_field", "invalid_value", "uncited_source", "invalid_source_url", "identity_mismatch", "identity_or_temporal_evidence_mismatch", "declared_identity_mismatch", "unsupported_purpose", "source_unavailable", "source_limit", "restricted_source", "literal_excerpt_mismatch", "city_mismatch", "construction_evidence_missing", "evidence_value_missing", "restricted_listing_not_allowed", "source_identity_mismatch", "missing_city_evidence", "address_unidentifiable", "opening_not_construction", "architectural_evidence_missing", "conflicting_verified_facts", "conflicting_ai_found_facts", "verified_fact_preferred", "corroborates_same_fact", "no_reliable_evidence",
+	case "pdf_not_supported", "unsafe_url", "title_conflict", "host_or_route", "robots_fetch", "robots_invalid", "robots_disallow", "robots_content", "page_fetch", "page_status", "page_mime", "page_header", "page_content", "no_exact_evidence", "not_opened",
+		"expanded_source_normalization", "duplicate_source", "source_not_approved", "source_policy_denied", "source_evidence_selected", "site_scope", "accepted_verified", "accepted_ai_found", "normalized_lodging_name", "normalized_lodging_purpose", "unsupported_field", "invalid_value", "uncited_source", "invalid_source_url", "identity_mismatch", "identity_or_temporal_evidence_mismatch", "declared_identity_mismatch", "unsupported_purpose", "source_unavailable", "source_limit", "restricted_source", "literal_excerpt_mismatch", "city_mismatch", "construction_evidence_missing", "evidence_value_missing", "restricted_listing_not_allowed", "source_identity_mismatch", "missing_city_evidence", "address_unidentifiable", "opening_not_construction", "architectural_evidence_missing", "conflicting_verified_facts", "conflicting_ai_found_facts", "verified_fact_preferred", "corroborates_same_fact", "no_reliable_evidence",
 		"not_a_single_file", "unsupported_media", "invalid_photo_url", "license_not_permissive", "missing_author", "restricted_photo", "photo_identity_mismatch", "missing_coordinates", "photo_too_far", "closer_candidate_selected", "nearest_licensed_match", "display_only_match", "derivative_candidate_preferred", "reviewed_exact_subject", "no_candidates", "photo_lookup_failed", "commons_maxlag", "commons_rate_limited", "commons_unavailable", "commons_auth", "commons_api_error", "commons_http_error", "commons_invalid_response", "commons_redirect_denied", "commons_backoff", "commons_request_invalid", "photo_timeout", "photo_cancelled", "photo_network", "photo_search_other",
 		"provider_empty_answer", "provider_truncated_answer", "provider_unexpected_finish", "invalid_schema", "invalid_prompt", "refused", "invalid_response", "network", "timeout", "cancelled", "provider_auth", "rate_limited", "provider_unavailable", "provider_request", "invalid_image_input", "storage", "interrupted_unknown", "research_failed", "research_timeout", "photo_search_failed", "research_refresh_failed", "storage_failed", "other":
 		return reason
@@ -191,6 +210,13 @@ func sanitizeTraceFact(f TraceFact) TraceFact {
 		f.Decision = "rejected"
 	}
 	f.Reason = safeTraceReason(f.Reason)
+	f.Excerpt = safeTraceText(f.Excerpt, 300)
+	f.SourceTitle = safeTraceText(f.SourceTitle, 120)
+	switch f.Precision {
+	case "", "source_structured_record", "source_qualified_period", "source_expanded_literal", "free_source_literal", "literal_public_page":
+	default:
+		f.Precision = ""
+	}
 	if f.StrictReason != "" {
 		f.StrictReason = safeTraceReason(f.StrictReason)
 	}

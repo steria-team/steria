@@ -103,6 +103,7 @@ type unifiedJournal struct {
 }
 type UnifiedResearch struct {
 	freeProvider            UnifiedProvider
+	traces                  *traceStore // owner-only history, nil if it is off
 	autoGuard               *aiauto.Guard
 	freeSlots               chan struct{}
 	lock                    *os.File
@@ -168,6 +169,7 @@ func (m *Map) EnableUnifiedResearch(dir string, perUser, global, budgetMilliRub 
 	u := &UnifiedResearch{lock: lock, ctx: life, cancel: cancel, filename: filepath.Join(dir, "unified-research-v1.json"), db: unifiedJournal{Version: 1, Jobs: map[string]unifiedJob{}, Free: map[string]unifiedFreeJob{}}, provider: provider, freeProvider: m.unifiedFreeProvider, autoGuard: m.unifiedAutoGuard, freeSlots: make(chan struct{}, 2), paidReady: m.unifiedPaidReady, now: time.Now, perUser: perUser, global: global, budget: budgetMilliRub, enabled: paid, slots: make(chan struct{}, 2)}
 	if m.research != nil {
 		u.slots = m.research.slots
+		u.traces = m.research.traces
 	}
 	f, err := os.Open(u.filename)
 	var raw []byte
@@ -707,6 +709,16 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		}
 	}()
 
+	mode := "manual"
+	if automatic {
+		mode = "auto"
+	}
+	trace := u.beginTrace(t, mode, id)
+	t.req.Trace = trace
+	traceStatus, traceClaims, traceErr := "failed", map[string][]Fact(nil), error(nil)
+	// Registered after the slot release above, so it runs before it; the
+	// journal lock is already free then.
+	defer func() { finishUnifiedTrace(trace, traceStatus, traceClaims, traceErr) }()
 	if u.stage(t.key, id, "free_sources") != nil {
 		return
 	}
@@ -733,6 +745,7 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		t.req.UnifiedFields = needed
 		if len(needed) > 0 {
 			result, err = u.provider(ctx, t.req, func(stage string) {
+				trace.Stage(stage)
 				if u.stage(t.key, id, stage) != nil {
 					cancel()
 				}
@@ -752,6 +765,10 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 			}
 		}
 		claims = houses.MergeBuildingClaims(claims)
+	}
+	traceErr = err
+	if err == nil {
+		trace.Stage("saving") // a failed search keeps the step it failed at
 	}
 	if u.stage(t.key, id, "saving") != nil {
 		return
@@ -801,6 +818,7 @@ func (u *UnifiedResearch) run(t unifiedTarget, id string, refresh func() (unifie
 		u.db.Jobs[t.key] = j
 		return
 	}
+	traceStatus, traceClaims = j.Status, j.Claims
 	if j.Status == "unknown" {
 		autoOutcome = "unknown"
 	} else if j.Status == "failed" {
