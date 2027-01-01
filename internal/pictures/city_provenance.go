@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/steria-team/steria/internal/citymap"
 )
 
 // Normalize differences in transliteration markers, punctuation and ordinary
@@ -186,6 +188,10 @@ func cityMention(city, text string) bool {
 	if city == "nyc" {
 		norm := normalizeEvidence(text)
 		return (phraseContains(norm, "new york") || phraseContains(norm, "nyc")) && !phraseContains(norm, "new york state")
+	}
+	if city == citymap.MytishchiLocality {
+		text = normalizeEvidence(text)
+		return phraseContains(text, "мытищи") || phraseContains(text, "мытищах") || phraseContains(text, "mytishchi")
 	}
 	if city == "msk" {
 		text = normalizeEvidence(text)

@@ -25,9 +25,9 @@ const prawdomPermission = "могут быть без ограничений и�
 var (
 	prawdomTarget   = regexp.MustCompile(`^https://prawdom\.ru(?::443)?/dom\.php\?hm=([^&#]{3,300})$`)
 	prawdomHouse    = regexp.MustCompile(`^[a-z0-9-]{1,60}_[0-9][0-9а-яёА-ЯЁ/ ,.-]{0,30}$`)
-	prawdomLostK    = regexp.MustCompile(`([ ,])\x{FFFD}\.`)
+	prawdomLostK    = regexp.MustCompile(`([ ,0-9])\x{FFFD}\.`)
 	prawdomSpaces   = regexp.MustCompile(` {2,}`)
-	prawdomName     = regexp.MustCompile(`(?i)^(.+?)(?:\s+москва)*\s+паспорт (?:здания|дома)`)
+	prawdomName     = regexp.MustCompile(`(?i)^(.+?)(?:\s+(?:москва|мытищи московская|мытищи))*\s+паспорт (?:многоквартирного )?(?:здания|дома)`)
 	prawdomHeading  = regexp.MustCompile(`(?i)<h1\b[^>]*>([^<]*)</h1>`)
 	prawdomDistrict = regexp.MustCompile(`\s*\([^()]*\)\s*$`)
 	prawdomPassport = regexp.MustCompile(`(?is)<h2\b[^>]*>\s*паспорт (?:здания|дома)[^<]*</h2>\s*<ul\b[^>]*>(.*?)</ul>`)
@@ -121,7 +121,7 @@ func prawdomSearchTitle(title string) string {
 // prawdomTitleConflict saves a page read when the title names another house.
 func prawdomTitleConflict(req citymap.ResearchRequest, title string) bool {
 	target, _, ok := unifiedMoscowRecordAddress(req.Address)
-	found, _, parsed := unifiedMoscowRecordAddress(prawdomSearchTitle(title))
+	found, _, parsed := townRecordAddress(req.City, prawdomSearchTitle(title))
 	return ok && parsed && found != target && !cornerNumber(target, found)
 }
 
@@ -132,14 +132,14 @@ func prawdomPageAllowed(page string) bool {
 
 func prawdomClaims(req citymap.ResearchRequest, target, page string) map[string][]citymap.Fact {
 	none := map[string][]citymap.Fact{}
-	if req.City != "msk" || req.Scope != "building" || !unifiedFieldRequested(req, "years") || !houses.PrawdomPage(target) || !prawdomPageAllowed(page) {
+	if moscowCatalogueTown(req.City) == "" || req.Scope != "building" || !unifiedFieldRequested(req, "years") || !houses.PrawdomPage(target) || !prawdomPageAllowed(page) {
 		return none
 	}
 	headings, passports := prawdomHeading.FindAllStringSubmatch(page, -1), prawdomPassport.FindAllStringSubmatch(page, -1)
 	if len(headings) != 1 || len(passports) != 1 {
 		return none
 	}
-	found, city, ok := unifiedMoscowRecordAddress(prawdomDistrict.ReplaceAllString(headings[0][1], ""))
+	found, city, ok := townRecordAddress(req.City, prawdomDistrict.ReplaceAllString(headings[0][1], ""))
 	if !ok || !city {
 		return none
 	}

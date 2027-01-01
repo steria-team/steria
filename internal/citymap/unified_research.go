@@ -465,12 +465,15 @@ func (m *Map) unifiedTarget(city, id string, legacy *houses.Index, purpose func(
 		t.id = id
 		t.facts = d.BuildingFacts
 		req, reason := m.photoIdentity(d)
+		if reason == "unsupported_locality" {
+			req, reason = m.mytishchiIdentity(d)
+		}
 		t.reason = reason
 		t.req = req
 		// The approved Moscow catalogue may corroborate a physical point
 		// only where the full address itself (not merely a name/POI alias)
 		// uniquely selects this exact immutable footprint.
-		if city == "msk" && reason == "" && m.metro[city] != nil {
+		if city == "msk" && reason == "" && req.Locality == "" && m.metro[city] != nil {
 			if f, ok := m.metro[city].lookup(req.Address); ok && f.ID == id {
 				t.req.UnifiedContainsPoint = unifiedPhysicalPointMatcher(f)
 				t.req.UnifiedAddressKnown = func(address string) bool {

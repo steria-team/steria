@@ -91,7 +91,7 @@ func generalRetrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 	}
 	if name == "" && !numberedPhotoAddress(addr) {
 		_, structured := parseResearchRussianAddress(addr)
-		if (req.City != "msk" && req.City != "spb") || !structured {
+		if (moscowCatalogueTown(req.City) == "" && req.City != "spb") || !structured {
 			return nil
 		}
 	}
@@ -119,8 +119,8 @@ func generalRetrievalQueries(req citymap.ResearchRequest) []retrievalQuery {
 		}
 		return retrievalQuery{lang, strings.Join(parts, " ")}
 	}
-	if req.City == "msk" || req.City == "spb" {
-		city := "Москва"
+	if town := moscowCatalogueTown(req.City); town != "" || req.City == "spb" {
+		city := town
 		if req.City == "spb" {
 			city = "Санкт-Петербург"
 		}
@@ -177,7 +177,7 @@ type generalEvidence struct {
 
 func generalAddressMatch(req citymap.ResearchRequest, quote string) bool {
 	switch req.City {
-	case "msk", "spb":
+	case "msk", "spb", citymap.MytishchiLocality:
 		return moscowAddressMatch(req.Address, quote)
 	default:
 		return exactNumberedPhotoAddress(req.Address, quote)
@@ -392,7 +392,7 @@ func generalQuoteIdentity(req citymap.ResearchRequest, quote string) (string, bo
 }
 
 func generalTitleConflict(req citymap.ResearchRequest, title string) bool {
-	if (req.City == "msk" || req.City == "spb") && researchRussianTitleAddressConflict(req.Address, title) {
+	if (moscowCatalogueTown(req.City) != "" || req.City == "spb") && researchRussianTitleAddressConflict(req.Address, title) {
 		return true
 	}
 	if req.Address == "" || title == "" || generalAddressMatch(req, title) || generalPartialAddressMatch(req, title) {

@@ -59,7 +59,7 @@ func (m *Map) EnableMetropolises(dir string) error {
 				extension.slots = slots
 				c.BuildingCount += extension.manifest.Count
 				c.Coverage += "; город Мытищи (OSM relation 376977)"
-				c.CoverageNote += " Мытищи: отдельный снимок " + extension.manifest.Snapshot + ", контуры и адреса без платного поиска и рисунков."
+				c.CoverageNote += " Мытищи: отдельный снимок " + extension.manifest.Snapshot + ", поиск сведений как в Москве, без поиска фото и рисунков."
 			} else if !os.IsNotExist(err) {
 				failures = append(failures, fmt.Errorf("Mytishchi pack: %w", err))
 			}

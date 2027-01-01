@@ -6,12 +6,45 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/steria-team/steria/internal/houses"
 )
 
 // Mytishchi is a separate, optional disk pack within the Moscow catalogue.
 // Keep the base manifest and footprint fingerprint byte-identical so the
 // existing Moscow registry, monument and photo sidecars remain pinned.
 const mytishchiCoverage = "Город Мытищи (OSM relation 376977), Московская область"
+
+// MytishchiLocality is the district of these houses and the town of a search.
+const MytishchiLocality = "mytishchi"
+
+const mytishchiPrefix = "Мытищи, "
+
+// mytishchiIdentity allows the search for facts, which checks the town itself.
+// The address goes without the town, as Moscow addresses do.
+func (m *Map) mytishchiIdentity(d Detail) (ResearchRequest, string) {
+	h, ok := d.House.(houses.House)
+	f, found := m.Feature(d.City, d.ID)
+	if !ok || !found || d.City != "msk" || f.Properties.DistrictID != MytishchiLocality || m.metro["msk"] == nil {
+		return ResearchRequest{}, "unsupported_locality"
+	}
+	req, reason := m.buildingIdentity(d, h, f)
+	if reason != "" {
+		return req, reason
+	}
+	// Only the full address names the house: names repeat in Moscow.
+	hit, ok := m.metro["msk"].lookup(req.Address)
+	address, qualified := strings.CutPrefix(req.Address, mytishchiPrefix)
+	if !qualified || !ok || hit.ID != d.ID {
+		return ResearchRequest{}, "ambiguous_building"
+	}
+	req.Address, req.Locality = address, MytishchiLocality
+	req.UnifiedAddressKnown = func(address string) bool {
+		_, known := m.metro["msk"].lookup(mytishchiPrefix + address)
+		return known
+	}
+	return req, ""
+}
 
 func openMytishchiExtension(dir string, base *diskCity) (*diskCity, Bounds, error) {
 	ext, err := openDiskCity(filepath.Join(dir, "mytishchi"), "msk", mytishchiCoverage)

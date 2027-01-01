@@ -12,6 +12,10 @@ func TestPrawdomLinkKeepsTheHouse(t *testing.T) {
 	if got := safeTraceURL(page); got != page {
 		t.Fatal(got)
 	}
+	const mapPage = "https://www.moscowmap.ru/adress_all.asp?dom=98655"
+	if got := safeTraceURL(mapPage); got != mapPage || houses.MoscowMapPage(mapPage+"&a=1") || houses.MoscowMapPage("https://www.moscowmap.ru/a.asp?dom=1") {
+		t.Fatal(got)
+	}
 	for _, raw := range []string{page + "&token=1", "https://prawdom.ru/bld_pupl.php?hm=1_1", "https://example.org/dom.php?hm=1_1"} {
 		if houses.PrawdomPage(raw) || safeTraceURL(raw) == raw {
 			t.Error(raw)

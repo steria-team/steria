@@ -68,6 +68,17 @@ func TestMytishchiExtendsMoscowWithoutChangingBase(t *testing.T) {
 	if _, reason := m.photoIdentity(card); reason != "unsupported_locality" {
 		t.Fatal(reason)
 	}
+	// The search for facts is open; the town goes apart from the address.
+	target, ok := m.unifiedTarget("msk", card.ID, nil, nil)
+	if !ok || target.reason != "" || target.req.City != "msk" || target.req.Locality != MytishchiLocality || target.req.Address != "улица Мира, 10" {
+		t.Fatalf("%+v", target)
+	}
+	if !target.req.UnifiedAddressKnown("улица Мира, 10") || target.req.UnifiedAddressKnown("улица Мира, 11") {
+		t.Fatal("address lookup")
+	}
+	if target, ok = m.unifiedTarget("msk", "msk-osm-way-1", nil, nil); !ok || target.reason != "" || target.req.Locality != "" {
+		t.Fatalf("%+v", target)
+	}
 	if a, status := m.AutomaticApproximateCandidate("msk", card.ID); status != "unavailable" || a.AutoApproximateEligible {
 		t.Fatal(status)
 	}
@@ -187,11 +198,11 @@ func checkMytishchiRealPack(t *testing.T, m *Map, index *houses.Index) {
 			t.Fatal(field, got)
 		}
 	}
-	if target, ok := m.unifiedTarget("msk", d.ID, index, nil); !ok || target.reason != "unsupported_locality" {
-		t.Fatal("paid target not blocked", target.reason, ok)
+	if target, ok := m.unifiedTarget("msk", d.ID, index, nil); !ok || target.reason != "" || target.req.Locality != MytishchiLocality || mytishchiQualified(target.req.Address) {
+		t.Fatal("search for facts is closed", target.reason, target.req.Address, ok)
 	}
-	if u, ok := m.UnifiedRead("msk", d.ID, "", true, index, nil); !ok || u.SearchAvailable {
-		t.Fatal("paid scope leaked", u, ok)
+	if _, reason := m.photoIdentity(d); reason != "unsupported_locality" {
+		t.Fatal("photo scope leaked", reason)
 	}
 	if r := m.Features("msk", example.box, 17); len(r.Features) == 0 {
 		t.Fatal("real footprint missing")

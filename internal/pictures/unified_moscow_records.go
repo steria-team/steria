@@ -165,7 +165,7 @@ func unifiedMoscowRecordValue(field, raw string) (value, precision string, ok bo
 // complete labelled record. A single publisher is still unverified (AI-found);
 // no model-generated paraphrase or second URL counts as independent review.
 func unifiedMoscowRecordClaims(req citymap.ResearchRequest, sourceURL, page string) map[string][]citymap.Fact {
-	if req.City != "msk" || req.Scope != "building" || !unifiedPageAllowed(page) {
+	if moscowCatalogueTown(req.City) == "" || req.Scope != "building" || !unifiedPageAllowed(page) {
 		return nil
 	}
 	target, _, targetOK := unifiedMoscowRecordAddress(req.Address)
@@ -175,7 +175,7 @@ func unifiedMoscowRecordClaims(req citymap.ResearchRequest, sourceURL, page stri
 	}
 	host := strings.ToLower(u.Hostname())
 	wiki := host == "ru.wikipedia.org" && strings.HasPrefix(u.Path, "/wiki/") && !strings.Contains(strings.TrimPrefix(u.Path, "/wiki/"), ":")
-	official := host == "www.mos.ru"
+	official := host == "www.mos.ru" && req.City == "msk"
 	if !wiki && !official {
 		return nil
 	}
@@ -225,19 +225,19 @@ func unifiedMoscowRecordClaims(req citymap.ResearchRequest, sourceURL, page stri
 		addressCount := 0
 		for _, k := range []string{"город", "населенный пункт", "населённый пункт"} {
 			for _, v := range rows[k] {
-				if !unifiedRecordCity(v) {
+				if !townRecordCity(req.City, v) {
 					invalid = true
 				}
-				cityOK = cityOK || unifiedRecordCity(v)
+				cityOK = cityOK || townRecordCity(req.City, v)
 			}
 		}
 		for _, k := range []string{"адрес", "адрес здания", "местоположение", "расположение"} {
 			for _, v := range rows[k] {
-				if unifiedRecordCity(v) {
+				if townRecordCity(req.City, v) {
 					cityOK = true
 					continue
 				}
-				a, containsCity, yes := unifiedMoscowRecordAddress(v)
+				a, containsCity, yes := townRecordAddress(req.City, v)
 				if !yes || a != target {
 					invalid = true
 					continue

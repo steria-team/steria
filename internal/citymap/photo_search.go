@@ -24,9 +24,15 @@ func (m *Map) photoIdentity(d Detail) (ResearchRequest, string) {
 	if !ok {
 		return ResearchRequest{}, "unidentified_building"
 	}
-	if d.City == "msk" && f.Properties.DistrictID == "mytishchi" {
+	if d.City == "msk" && f.Properties.DistrictID == MytishchiLocality {
 		return ResearchRequest{}, "unsupported_locality"
 	}
+	return m.buildingIdentity(d, h, f)
+}
+
+// buildingIdentity has no locality check: photos and drawings go through
+// photoIdentity, only the search for facts knows other towns.
+func (m *Map) buildingIdentity(d Detail, h houses.House, f *Feature) (ResearchRequest, string) {
 	name, address := strings.TrimSpace(d.Name), strings.TrimSpace(d.Address)
 	if MetroCity(d.City) {
 		name, address = strings.TrimSpace(h.Name), strings.TrimSpace(h.Address)

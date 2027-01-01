@@ -151,8 +151,8 @@ type scriptedSearch struct {
 
 func (s *scriptedSearch) SearchWeb(_ context.Context, q string) ([]webSearchResult, error) {
 	s.queries = append(s.queries, q)
-	if strings.HasSuffix(q, moscowMapSite) {
-		return s.answers[moscowMapSite], nil
+	if at := strings.LastIndex(q, " site:"); at >= 0 && (s.answers[q[at:]] != nil || q[at:] == moscowMapSite) {
+		return s.answers[q[at:]], nil
 	}
 	return s.answers[""], nil
 }

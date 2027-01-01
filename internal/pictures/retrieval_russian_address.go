@@ -69,8 +69,14 @@ func researchStreet(words []string) string {
 			}
 		}
 	}
+	// Registers write "Парковая 3-я", maps "3-я Парковая": one street.
+	if n := len(parts); n > 1 && researchStreetOrdinal.MatchString(parts[n-1]) && !researchStreetOrdinal.MatchString(parts[0]) {
+		parts = append([]string{parts[n-1]}, parts[:n-1]...)
+	}
 	return typ + ":" + strings.Join(parts, " ")
 }
+
+var researchStreetOrdinal = regexp.MustCompile(`^[0-9]{1,2}-(?:я|й|ая|ый|ой|ий)$`)
 
 func researchStreetLiteral(words []string) string {
 	if len(words) == 0 {

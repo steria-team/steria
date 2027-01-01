@@ -280,7 +280,7 @@ var scopedClausePattern = map[string]*regexp.Regexp{
 }
 
 func scopedMoscowClaims(req citymap.ResearchRequest, sourceURL, page string, root *html5.Node, structured map[string][]citymap.Fact) map[string][]citymap.Fact {
-	if req.City != "msk" || req.Scope != "building" || root == nil || structured == nil {
+	if moscowCatalogueTown(req.City) == "" || req.Scope != "building" || root == nil || structured == nil {
 		return nil
 	}
 	u, ok := safeRetrievalURL(sourceURL)
