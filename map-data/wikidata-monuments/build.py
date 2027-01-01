@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import struct
 import tarfile
+from urllib.parse import unquote
 
 from shapely import STRtree
 from shapely.geometry import Point, box, shape
@@ -68,6 +69,8 @@ PURPOSES = [(value, re.compile("^(?:здани[ея] |бывш\\S+ )?(?:" + rule
     ("Фабричный корпус", r"фабричн\S+ (?:корпус|строени|здани)|производственн\S+ корпус|фабрик"),
     ("Административное здание", r"административн\S+ (?:здание|корпус)"),
 ]]
+# The same names as the server accepts.
+PHOTO_FILE = re.compile(r"[^/\\\\%:;|#?\[\]{}<>\x00-\x1f]{1,120}\.(?:jpe?g|png)", re.I)
 ROMAN = {15: "XV", 16: "XVI", 17: "XVII", 18: "XVIII", 19: "XIX", 20: "XX", 21: "XXI"}
 
 
@@ -154,6 +157,10 @@ def build():
     points = [Point(*items[k]["point"][0][:2]) for k in keys]
     manifest, found = buildings(points)
     owners = collections.Counter(j for _, inside in found for j in inside)
+    # These houses already have a candidate from the lists of monuments.
+    queued = json.loads((MAP / "msk-wlm-photo-review-v1.json").read_text())["records"]
+    used = {r["file_title"].removeprefix("File:").replace("_", " ").lower() for r in queued.values()}
+    photos = {}
     holdout = set((HERE / "holdout.txt").read_text().split())
     records, count = {}, collections.Counter()
     for feature, inside in found:
@@ -163,6 +170,14 @@ def build():
             continue
         key = keys[inside[0]]
         item, known = items[key], feature["properties"].get("reported") or {}
+        address = feature["properties"].get("address") or ""
+        files = [f for f in (unquote(x).replace("_", " ") for x in item.get("image", []))
+                 if PHOTO_FILE.fullmatch(f) and f.lower() not in used]
+        if files and address and feature["id"] not in queued:
+            photos[feature["id"]] = {"qid": key, "address": address, "point": item["point"][0][:2],
+                                     "file": files[0]}
+            used.add(files[0].lower())
+            count["photo candidates"] += 1
         row = {"qid": key, "rev": item["rev"], "geometry_sha256": house_digest(feature["geometry"])}
         for field, value in (("years", years(item)), ("architect", labels(item, "P84")),
                              ("style", labels(item, "P149")), ("original_purpose", purpose(item))):
@@ -175,7 +190,8 @@ def build():
             count["buildings without facts before"] += not any(
                 f in known for f in ("years", "architect", "style", "purpose", "original_purpose"))
     return {"version": 1, "snapshot": snapshot["snapshot"], "source_sha256": hashlib.sha256(source).hexdigest(),
-            "footprints_sha256": manifest["footprints_sha256"], "records": dict(sorted(records.items()))}, count
+            "footprints_sha256": manifest["footprints_sha256"], "records": dict(sorted(records.items())),
+            "photos": dict(sorted(photos.items()))}, count
 
 
 if __name__ == "__main__":

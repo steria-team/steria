@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.27.0
+  version: 0.28.0
   description: |
     Личное приложение владельца. По умолчанию все данные и медиа доступны только действующей сессии владельца; публичны только вход, проверка версии и готовности, CORS. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2072,9 +2072,9 @@ paths:
   /v1/admin/msk-photo-review:
     get:
       summary: Очередь кандидатов московских фотографий (только владелец)
-      description: Не публикует фотографии, не загружает внешние медиа. Стабильный порядок; права конкретного файла не подтверждены.
+      description: Кандидаты из списков Wikivoyage и из Wikidata, по одному на дом. Стабильный порядок; сама очередь фотографии не загружает.
       parameters:
-        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 1214, default: 0}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
       responses:
         '200':
@@ -2100,17 +2100,25 @@ paths:
         '503': {description: Очередь недоступна}
   /v1/admin/msk-photo-review/{id}/preview:
     get:
-      summary: Предпросмотр подтверждённых лицензированных файлов
-      description: В первой версии индивидуальные права не проверены, предпросмотр недоступен, внешняя загрузка не выполняется.
+      summary: Снимок кандидата
+      description: Сервер загружает снимок с Wikimedia Commons, сначала уменьшенный, и отдаёт его только владельцу.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
       responses:
+        '200':
+          description: Снимок
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
         '403': {description: Только владелец}
-        '404': {description: Проверенный предпросмотр отсутствует}
+        '404': {description: Кандидат не найден}
+        '502': {description: Wikimedia сейчас не отдаёт снимок}
+        '503': {description: Очередь недоступна}
   /v1/admin/msk-photo-review/{id}/decision:
     post:
       summary: Явное решение владельца по кандидату
-      description: Отказ или отложенная неизвестная проверка сохраняется в отдельный журнал; принятие запрещено до проверки лицензии и изображения. Не публикует фото.
+      description: Решение сохраняется в отдельный журнал. Принятый снимок (нужен visual_confirmed) сразу показывается в карточке этого дома, если у неё ещё нет фото. Отложенное можно решить позже, принятое можно отклонить, отказ окончательный. rights_confirmed необязателен.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
         - {name: X-Steria-Intent, in: header, required: true, schema: {type: string, enum: [explicit-review]}}
@@ -2146,7 +2154,7 @@ paths:
         '400': {description: Некорректное решение}
         '403': {description: Только владелец}
         '404': {description: Кандидат не найден}
-        '409': {description: Принятие недоступно или решение окончательное}
+        '409': {description: Отказ окончательный}
         '428': {description: Требуется явное действие владельца}
         '503': {description: Очередь или журнал недоступны}
 components:
@@ -2201,11 +2209,12 @@ components:
         source_revision_url: {type: string, format: uri}
         source_attribution_license: {type: string}
         identity_state: {type: string, enum: [exact_unique]}
-        priority: {type: string, enum: [exact_filename_address, exact_wlm_address_point]}
+        priority: {type: string, enum: [exact_filename_address, exact_wlm_address_point, wikidata_monument_point]}
         geometry_verified: {type: boolean}
         license_state: {type: string, enum: [unverified]}
-        preview_allowed: {type: boolean, enum: [false]}
-        decision: {type: string, enum: [pending, rejected, unknown]}
+        preview_allowed: {type: boolean}
+        preview_url: {type: string, description: Путь на этом же сервере}
+        decision: {type: string, enum: [pending, accepted, rejected, unknown]}
         reason: {type: string}
         reviewed_at: {type: string, format: date-time}
     MskPhotoExperimentStatus:
