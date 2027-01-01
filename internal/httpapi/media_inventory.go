@@ -43,6 +43,7 @@ type inventoryBinding struct {
 	License          string `json:"license,omitempty"`
 	LicenseURL       string `json:"license_url,omitempty"`
 	LicenseURLOrigin string `json:"license_url_origin,omitempty"`
+	LicenseFormState string `json:"license_form_state,omitempty"`
 	ExpectedSHA256   string `json:"expected_sha256,omitempty"`
 	OriginalSHA1     string `json:"original_sha1,omitempty"`
 	CheckedDate      string `json:"checked_date,omitempty"`
@@ -171,6 +172,21 @@ func inventoryLicenseLink(label, stored string) (string, string) {
 	}
 	return "", ""
 }
+
+// A syntactically equivalent trailing slash is an audit finding, not a
+// modification to the reviewed public rights gate or an approval.
+func inventoryLicenseForm(label, stored string) string {
+	if stored == "" {
+		return "stored_url_missing"
+	}
+	if publicPhotoLicense(label, stored) {
+		return "canonical_supported"
+	}
+	if !strings.HasSuffix(stored, "/") && publicPhotoLicense(label, stored+"/") {
+		return "canonical_equivalent_unaccepted"
+	}
+	return "unsupported_or_unconfirmed"
+}
 func inventoryHash(raw string, n int) string {
 	if len(raw) != n {
 		return ""
@@ -197,6 +213,7 @@ func inventoryBindingOf(h houses.House, provenance, association, variant, id str
 		out.Author = publicText(p.Author, 200)
 		out.License = publicText(p.License, 80)
 		out.LicenseURL, out.LicenseURLOrigin = inventoryLicenseLink(p.License, p.LicenseURL)
+		out.LicenseFormState = inventoryLicenseForm(p.License, p.LicenseURL)
 		out.ExpectedSHA256 = inventoryHash(p.SourceSHA256, 64)
 		out.OriginalSHA1 = inventoryHash(p.SourceSHA1, 40)
 		out.CheckedDate = publicDay(p.CheckedAt)
@@ -443,16 +460,23 @@ func (inv mediaInventory) generated(out *inventoryResponse, manifest inventoryMa
 				h, exact = inv.maps.InventoryKnownHouse(id)
 			}
 		}
-		if !exact || h.ID() != id || legacyShareID.MatchString(id) && *meta.Address != h.Address {
+		legacy := legacyShareID.MatchString(id)
+		if !exact || h.ID() != id || legacy && *meta.Address != h.Address || !legacy && !declared && h.Address != "" && *meta.Address != "" && *meta.Address != h.Address {
 			inventorySkip(out, "generated_binding_unresolved")
 			continue
+		}
+		association := "exact_catalog_id"
+		if !legacy && !declared {
+			// Old map records lack the declared feature ID; the filename and
+			// stored index are a reference, not a current exact visual proof.
+			association = "stored_binding_current_unresolved"
 		}
 		b := mediaaudit.File(root, name)
 		if b.State == "present" && b.ContentType != "image/jpeg" {
 			b.State = "invalid_type"
 			b.SHA256 = ""
 		}
-		item := inventoryItem{MediaID: id, Variant: variant, Storage: "generated_disk", Bytes: b, MetadataState: metaState, Bindings: []inventoryBinding{inventoryBindingOf(h, "generated_existing_file", "exact_catalog_id", variant, id, b, manifest)}}
+		item := inventoryItem{MediaID: id, Variant: variant, Storage: "generated_disk", Bytes: b, MetadataState: metaState, Bindings: []inventoryBinding{inventoryBindingOf(h, "generated_existing_file", association, variant, id, b, manifest)}}
 		if meta.Facts.Photos != nil && *meta.Facts.Photos >= 0 && *meta.Facts.Photos <= 100 {
 			item.PhotoInputs = meta.Facts.Photos
 		}

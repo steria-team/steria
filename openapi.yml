@@ -2713,6 +2713,7 @@ components:
                     license: {type: string}
                     license_url: {type: string, format: uri}
                     license_url_origin: {type: string, enum: [stored, derived_from_label, manifest_record]}
+                    license_form_state: {type: string, enum: [stored_url_missing, canonical_supported, canonical_equivalent_unaccepted, unsupported_or_unconfirmed]}
                     expected_sha256: {type: string}
                     original_sha1: {type: string}
                     checked_date: {type: string}

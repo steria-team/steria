@@ -90,3 +90,28 @@ func TestDirectoryBound(t *testing.T) {
 		t.Fatal(len(rows), state)
 	}
 }
+
+func TestReadOnlyByteFingerprintOpenChild(t *testing.T) {
+	if _, e := OpenChild(nil, "x"); e == nil {
+		t.Fatal("nil root")
+	}
+	d := t.TempDir()
+	r, e := os.OpenRoot(d)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer r.Close()
+	if _, e = OpenChild(r, "../outside"); e == nil {
+		t.Fatal("traversal")
+	}
+	if e = os.WriteFile(filepath.Join(d, "target"), []byte("fixture"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e = os.Symlink("target", filepath.Join(d, "link")); e != nil {
+		t.Fatal(e)
+	}
+	if f, e := OpenChild(r, "link"); e == nil {
+		f.Close()
+		t.Fatal("symlink followed")
+	}
+}

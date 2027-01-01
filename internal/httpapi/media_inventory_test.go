@@ -363,6 +363,83 @@ func TestMediaInventoryCuratedActualMetadataNoFetch(t *testing.T) {
 	if missing != 14 || mismatch != 1 {
 		t.Fatal(missing, mismatch)
 	}
+	// Existing map cache body, exact known stored key, wrong synthetic hash.
+	selected := m.InventoryPhotoBindings(ids[0])[0]
+	for _, ref := range m.InventoryPhotoBindings(ids[0]) {
+		if ref.Provenance == "curated_reviewed_reference" {
+			selected = ref
+			break
+		}
+	}
+	key := photoCacheKey(selected.House.Photo)
+	proxy.files[key] = proxy.recent.PushFront(&photoFile{id: key, contentType: "image/jpeg", body: fixturePublicJPEG(t)})
+	v := inventoryRead(t, app, owner, "memory", "")
+	if len(v.Items) != 1 || v.Items[0].Bytes.State != "reviewed_hash_mismatch" {
+		t.Fatal(v)
+	}
+	cacheless, authToken, _ := inventoryApp(t, mediaInventory{maps: m})
+	v = inventoryRead(t, cacheless, authToken, "curated", "&limit=1")
+	if v.ScanState != "cache_unavailable" || len(v.Items) != 1 || v.Items[0].Bytes.State != "unavailable" {
+		t.Fatal(v)
+	}
+	// Exact map manifest binding from existing reviewed metadata and deliberately
+	// synthetic wrong bytes. Metadata/rights alone must never approve these bytes.
+	manifestDir := t.TempDir()
+	// Only exact canonical stored license URL forms accepted by current public
+	// policy. Other references remain inventory candidates, not approvals.
+	for _, id := range ids {
+		for _, ref := range m.InventoryPhotoBindings(id) {
+			if ref.Provenance == "curated_reviewed_reference" && publicPhotoLicense(ref.House.Photo.License, ref.House.Photo.LicenseURL) {
+				selected = ref
+				break
+			}
+		}
+		if publicPhotoLicense(selected.House.Photo.License, selected.House.Photo.LicenseURL) {
+			break
+		}
+	}
+	p := selected.House.Photo
+	rec := fixtureMediaRecord(t, fixturePublicJPEG(t), "photo")
+	rec.ID = selected.House.ID()
+	rec.HouseID = rec.ID
+	rec.City = selected.House.CityID
+	rec.FeatureID = selected.House.FeatureID
+	rec.SourcePage = p.Page
+	rec.Author = p.Author
+	rec.License = p.License
+	rec.LicenseURL = p.LicenseURL
+	if !validPublicMediaRecord(rec) {
+		t.Fatal("review fixture license form")
+	}
+	writePublicManifest(t, manifestDir, []publicMediaRecord{rec})
+	t.Setenv("PUBLIC_READ_ONLY_MEDIA_DIR", manifestDir)
+	v = inventoryRead(t, app, owner, "manifest", "")
+	if len(v.Items) != 1 || v.Items[0].Bindings[0].ManifestMatch != "bytes_unavailable" {
+		t.Fatal(v)
+	}
+	// Stored map classic drawing recognized by already indexed exact identity;
+	// deliberately no underlying real photo or drawing bytes are used.
+	draw := t.TempDir()
+	writeFixture(t, draw, rec.ID+".v2.jpg", string(fixturePublicJPEG(t)))
+	writeFixture(t, draw, rec.ID+".v2.json", `{"address":`+jsonAddress(t, selected.House.Address)+`,"facts":{}}`)
+	drawApp, drawOwner, _ := inventoryApp(t, mediaInventory{maps: m, drawingDir: draw})
+	v = inventoryRead(t, drawApp, drawOwner, "generated", "")
+	if len(v.Items) != 1 || v.Items[0].Bindings[0].HouseID != rec.ID || v.Items[0].Bindings[0].Association != "stored_binding_current_unresolved" {
+		t.Fatal(v)
+	}
+	writeFixture(t, draw, rec.ID+".approx.v1.jpg", string(fixturePublicJPEG(t)))
+	writeFixture(t, draw, rec.ID+".approx.v1.json", `{"address":"adjacent","approximate":true,"approximate_city":"`+rec.City+`","approximate_feature":"`+rec.FeatureID+`-neighbor","facts":{}}`)
+	v = inventoryRead(t, drawApp, drawOwner, "generated", "")
+	if len(v.Items) != 1 || v.SkippedReasons["generated_binding_unresolved"] != 1 {
+		t.Fatal(v)
+	}
+	if selected.House.Address != "" {
+		writeFixture(t, draw, rec.ID+".v2.json", `{"address":"wrong neighboring address","facts":{}}`)
+		v = inventoryRead(t, drawApp, drawOwner, "generated", "")
+		if len(v.Items) != 0 || v.SkippedReasons["generated_binding_unresolved"] != 2 {
+			t.Fatal(v)
+		}
+	}
 }
 
 func TestMediaInventoryUnavailableBoundariesAndLicenseMetadata(t *testing.T) {
@@ -412,6 +489,13 @@ func TestMediaInventoryUnavailableBoundariesAndLicenseMetadata(t *testing.T) {
 	} {
 		if u, o := inventoryLicenseLink(x.label, x.stored); u != x.url || o != x.origin {
 			t.Fatal(x, u, o)
+		}
+	}
+	for _, x := range []struct{ label, url, state string }{
+		{"CC BY 4.0", "", "stored_url_missing"}, {"CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", "canonical_supported"}, {"CC BY 4.0", "https://creativecommons.org/licenses/by/4.0", "canonical_equivalent_unaccepted"}, {"FAL", "https://example.org/", "unsupported_or_unconfirmed"},
+	} {
+		if got := inventoryLicenseForm(x.label, x.url); got != x.state {
+			t.Fatal(x, got)
 		}
 	}
 	if inventoryHash(strings.Repeat("Z", 64), 64) != "" {
@@ -487,4 +571,42 @@ func jsonAddress(t *testing.T, a string) string {
 		t.Fatal(e)
 	}
 	return string(b)
+}
+
+func TestMediaInventoryManifestRejectLimitsAndConflictingRoute(t *testing.T) {
+	d := t.TempDir()
+	raw := fixturePublicJPEG(t)
+	p := fixtureMediaRecord(t, raw, "photo")
+	tooMany := make([]publicMediaRecord, mediaaudit.MaxScan+1)
+	writePublicManifest(t, d, tooMany)
+	m := readInventoryManifest(d)
+	defer m.root.Close()
+	if m.state != "scan_limit" {
+		t.Fatal(m.state)
+	}
+	p.ID = "1111111111111111"
+	p.HouseID = "2222222222222222"
+	p.City = "spb"
+	p.FeatureID = ""
+	q := p
+	q.HouseID = "3333333333333333"
+	q.SHA256 = strings.Repeat("0", 64)
+	writePublicManifest(t, d, []publicMediaRecord{p, q})
+	m = readInventoryManifest(d)
+	defer m.root.Close()
+	if m.state != "invalid_manifest" {
+		t.Fatal(m.state)
+	}
+	// Symlinked manifest must not be read even when target is in the root.
+	if e := os.Rename(filepath.Join(d, "manifest.json"), filepath.Join(d, "outside.json")); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.Symlink("outside.json", filepath.Join(d, "manifest.json")); e != nil {
+		t.Fatal(e)
+	}
+	m = readInventoryManifest(d)
+	defer m.root.Close()
+	if m.state != "invalid_manifest" {
+		t.Fatal(m.state)
+	}
 }

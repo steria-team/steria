@@ -41,6 +41,13 @@ func TestMediaInventoryStoredIdentityNoLazyReview(t *testing.T) {
 		t.Fatal("night experiment leaked", refs)
 	}
 	// A not-yet-ready owner review journal must not be initialized during the audit.
+	// Wrong subject is not the stored exact building even if the reverse ID matches.
+	wrong := *p
+	wrong.SubjectID = "msk-osm-way-456"
+	m.research.db.Records[photoKey("msk", feature)] = record{Status: "known", Photo: &wrong, PhotoAttemptOrigin: "manual"}
+	if refs := m.InventoryPhotoBindings(id); len(refs) != 0 {
+		t.Fatal("neighbor", refs)
+	}
 	m.research = nil
 	q := &mskPhotoReview{houses: map[string]string{id: feature}, building: map[string]int{feature: 0}, rows: []PhotoReviewCandidate{{CandidateID: "fixture"}}, current: map[string]reviewAudit{"fixture": {Decision: "accepted", Photo: p}}, file: t.TempDir() + "/missing.json"}
 	m.mskPhotoReview = q
@@ -58,6 +65,21 @@ func TestMediaInventoryStoredIdentityNoLazyReview(t *testing.T) {
 	q.lock = lock
 	if refs := m.InventoryPhotoBindings(id); len(refs) != 1 || refs[0].Provenance != "owner_review_reference" {
 		t.Fatal(refs)
+	}
+	// Same known identity in multiple already-existing indexes, not ambiguity.
+	m.research = &Research{photoIDs: map[string]string{id: "msk/" + feature}, db: journal{Records: map[string]record{}}}
+	if h, ok := m.InventoryKnownHouse(id); !ok || h.FeatureID != feature {
+		t.Fatal(h, ok)
+	}
+	samFeature := "samui-osm-way-12"
+	samID := houses.House{CityID: "samui", FeatureID: samFeature}.ID()
+	m.indexes["samui"] = &cityIndex{features: map[string]*Feature{samFeature: {ID: samFeature, Properties: Properties{Address: "Fixture"}}}}
+	m.samuiHouses = map[string]string{samID: samFeature}
+	if h, ok := m.InventoryKnownHouse(samID); !ok || h.ID() != samID {
+		t.Fatal(h, ok)
+	}
+	if (*Map)(nil).InventoryCuratedIDs() != nil {
+		t.Fatal("nil curated")
 	}
 	f.Properties.DistrictID = MytishchiLocality
 	if _, ok := m.InventoryKnownHouse(id); ok {
@@ -86,6 +108,9 @@ func TestMediaInventoryActualImmutablePins(t *testing.T) {
 		t.Fatal(len(ids))
 	}
 	for _, id := range ids {
+		if h, ok := m.InventoryKnownHouse(id); !ok || h.ID() != id {
+			t.Fatal("known curated identity", id)
+		}
 		found := false
 		for _, r := range m.InventoryPhotoBindings(id) {
 			if r.Provenance == "curated_reviewed_reference" {
@@ -101,6 +126,9 @@ func TestMediaInventoryActualImmutablePins(t *testing.T) {
 	}
 	for _, p := range mskDatedPhotoPins {
 		h := houses.House{CityID: "msk", FeatureID: p.ID}
+		if known, ok := m.InventoryKnownHouse(h.ID()); !ok || known.ID() != h.ID() {
+			t.Fatal("known dated ID", h.ID())
+		}
 		refs := m.InventoryPhotoBindings(h.ID())
 		if len(refs) == 0 {
 			t.Fatal("dated pin missing", p.ID)
