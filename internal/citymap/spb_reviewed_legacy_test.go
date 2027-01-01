@@ -29,7 +29,7 @@ func TestReviewedSingerBindingFailsClosed(t *testing.T) {
 		t.Fatal("reviewed legacy identity missing or broad")
 	}
 	for _, tc := range []struct {
-		name string
+		name   string
 		change func(*freeInputFeature)
 	}{
 		{"different way", func(r *freeInputFeature) { r.ID = "spb-osm-way-102305450" }},
@@ -42,8 +42,13 @@ func TestReviewedSingerBindingFailsClosed(t *testing.T) {
 		{"wrong version", func(r *freeInputFeature) { r.Properties.SourceVersion = json.RawMessage(`13`) }},
 		{"wrong Wikidata", func(r *freeInputFeature) { r.Properties.Tags = json.RawMessage(`{"wikidata":"Q1"}`) }},
 		{"malformed binding", func(r *freeInputFeature) { r.Properties.SourceVersion = json.RawMessage(`"12"`) }},
-		{"point", func(r *freeInputFeature) { r.Geometry.Type = "Point"; r.Geometry.Coordinates = json.RawMessage(`[30.32587,59.935859]`) }},
-		{"changed contour", func(r *freeInputFeature) { r.Geometry.Coordinates = json.RawMessage(`[[[30.3257,59.9357],[30.326,59.9357],[30.326,59.936],[30.3257,59.936],[30.3257,59.9357]]]`) }},
+		{"point", func(r *freeInputFeature) {
+			r.Geometry.Type = "Point"
+			r.Geometry.Coordinates = json.RawMessage(`[30.32587,59.935859]`)
+		}},
+		{"changed contour", func(r *freeInputFeature) {
+			r.Geometry.Coordinates = json.RawMessage(`[[[30.3257,59.9357],[30.326,59.9357],[30.326,59.936],[30.3257,59.936],[30.3257,59.9357]]]`)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := singerFixture(t)
