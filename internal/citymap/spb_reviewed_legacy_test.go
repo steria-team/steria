@@ -58,9 +58,8 @@ func TestReviewedSingerBindingFailsClosed(t *testing.T) {
 			}
 			f := raw.Feature
 			f.Properties = raw.Properties.Properties
-			f.reviewedLegacyID = raw.reviewedSingerLegacyID()
 			c := cityList[0]
-			if err := acceptFeature(&f, &c, newIndex(), index); err != nil {
+			if err := acceptFeature(&f, &c, newIndex(), index, raw.reviewedSingerLegacyID()); err != nil {
 				t.Fatal(err)
 			}
 			if f.house != nil || f.Properties.HasInfo || f.Properties.LegacyID != "" {
