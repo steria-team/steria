@@ -88,6 +88,7 @@ type ResearchRequest struct {
 	UnifiedContainsPoint    func(lon, lat float64) bool `json:"-"`
 	UnifiedSourceURLs       []string                    `json:"-"`
 	UnifiedFields           []string                    `json:"-"`
+	UnifiedMode             string                      `json:"-"` // only for the trace
 	NightExperiment         bool                        `json:"-"`
 	AcceptedClaims          *map[string][]Fact          `json:"-"`
 	City, ID, Name, Address string

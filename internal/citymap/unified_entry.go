@@ -331,12 +331,19 @@ func (u *UnifiedResearch) runFree(t unifiedTarget, f unifiedFreeJob) string {
 	result := ResearchResult{UnifiedFreeUnsupported: len(t.req.UnifiedSourceURLs) == 0}
 	var err error
 	t.req.UnifiedFields = append([]string{}, f.Missing...)
+	var trace *TraceRecorder
+	traceStatus, traceClaims := "failed", map[string][]Fact(nil)
+	defer func() { finishUnifiedTrace(trace, traceStatus, traceClaims, err) }()
 	if len(t.req.UnifiedSourceURLs) > 0 && u.freeProvider != nil {
+		// A building without known sources has nothing to read, so nothing to log.
+		trace = u.beginTrace(t, "free", "")
+		t.req.Trace = trace
 		ctx, cancel := context.WithTimeout(u.ctx, 45*time.Second)
 		result, err = u.freeProvider(ctx, t.req, func(stage string) {
 			if stage != "free_sources" && stage != "reading_sources" && stage != "checking_sources" {
 				return
 			}
+			trace.Stage(stage)
 			u.mu.Lock()
 			defer u.mu.Unlock()
 			j := u.db.Free[t.key]
@@ -409,5 +416,6 @@ func (u *UnifiedResearch) runFree(t unifiedTarget, f unifiedFreeJob) string {
 	if u.persist() != nil {
 		return "unknown"
 	}
+	traceStatus, traceClaims = j.Status, j.Claims
 	return j.Status
 }

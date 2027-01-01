@@ -27,6 +27,12 @@ func (r *managedRetrieval) unifiedFree(ctx context.Context, req citymap.Research
 	if req.Scope != "building" || len(req.UnifiedFields) == 0 {
 		return out, nil
 	}
+	entry := citymap.TraceRetrieval{Kind: "known_sources", Language: "ru", Status: "completed"}
+	entryStarted := time.Now()
+	defer func() {
+		entry.DurationMS = time.Since(entryStarted).Milliseconds()
+		req.Trace.Retrieval(entry)
+	}()
 	seen := map[string]bool{}
 	reads, readable := 0, 0
 	failed := false
@@ -35,19 +41,26 @@ func (r *managedRetrieval) unifiedFree(ctx context.Context, req citymap.Research
 			continue
 		}
 		seen[target] = true
+		entry.Results = append(entry.Results, citymap.TraceRetrievalResult{URL: target, Decision: "discovery_only", Reason: "source_not_approved"})
+		row := &entry.Results[len(entry.Results)-1]
 		u, ok := safeRetrievalURL(target)
 		if !ok || !r.sourceHosts[strings.ToLower(u.Hostname())] || !generalSnippetEligible(req, target) || !unifiedSourcePathAllowed(u) || strings.HasSuffix(strings.ToLower(u.Path), ".pdf") {
 			continue
 		}
 		if reads >= 3 {
+			row.Decision, row.Reason = "rejected", "source_limit"
 			break
 		}
 		reads++
 		stage("reading_sources")
 		rc, cancel := context.WithTimeout(ctx, 10*time.Second)
+		readStarted := time.Now()
 		page, e := r.read(rc, target)
 		cancel()
+		row.DurationMS = time.Since(readStarted).Milliseconds()
+		row.Decision = "rejected"
 		if e != nil {
+			row.Reason = tracedReadReason(e)
 			if !errors.Is(e, errRetrievalPolicy) && !errors.Is(e, errRetrievalNotAllowed) {
 				failed = true
 			}
@@ -55,8 +68,14 @@ func (r *managedRetrieval) unifiedFree(ctx context.Context, req citymap.Research
 		}
 		stage("checking_sources")
 		claims, allowed := freePageClaims(req, target, u, page)
+		row.Reason = "page_content"
 		if allowed {
 			readable++
+			row.Reason = "no_exact_evidence"
+		}
+		if len(claims) > 0 {
+			row.Decision, row.Reason = "selected", "source_evidence_selected"
+			traceUnifiedClaims(req, row, claims, unifiedPageWindows(req, page))
 		}
 		for field, values := range claims {
 			out.Claims[field] = append(out.Claims[field], values...)
