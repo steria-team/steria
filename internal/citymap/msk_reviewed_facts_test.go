@@ -48,7 +48,7 @@ func openReviewedFixture(t *testing.T) *Map {
 	return m
 }
 func TestMskReviewedClaimsCanonicalProjection(t *testing.T) {
-	if !mskReviewedOK || len(mskReviewed.Records) != 3 {
+	if !mskReviewedOK || len(mskReviewed.Records) != 4 {
 		t.Fatal("invalid embedded reviewed data")
 	}
 	m := openReviewedFixture(t)
@@ -67,7 +67,7 @@ func TestMskReviewedClaimsCanonicalProjection(t *testing.T) {
 			old++
 		}
 		if s.Value == "1895–1897" && s.IsVerified() && s.Evidence == "reviewed_public_facts" && s.Precision == "construction_year_range" &&
-			s.Source.License == "" && s.Source.Title != "" && strings.HasPrefix(s.Source.SourceID, mskReviewedVersion+"/") {
+			s.CheckedAt == "2026-12-30" && s.Source.License == "" && s.Source.Title != "" && strings.HasPrefix(s.Source.SourceID, mskReviewedVersion+"/") {
 			new++
 		}
 	}
