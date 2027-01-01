@@ -104,9 +104,12 @@ func moscowSourceEvidence(req citymap.ResearchRequest, raw string) string {
 	var windows []string
 	seen := map[string]bool{}
 	scanned := 0
+	// ё and е take the same number of bytes, so positions stay valid.
+	folded := strings.ReplaceAll(text, "ё", "е")
 	for _, anchor := range anchors {
+		anchor = strings.ReplaceAll(anchor, "ё", "е")
 		for from := 0; from < len(text) && len(windows) < 3 && scanned < 30; {
-			at := strings.Index(text[from:], anchor)
+			at := strings.Index(folded[from:], anchor)
 			if at < 0 {
 				break
 			}

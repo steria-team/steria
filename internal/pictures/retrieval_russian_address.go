@@ -35,7 +35,44 @@ var researchStreetTypes = map[string]string{
 	"аллея": "alley", "линия": "line", "тракт": "tract", "дорога": "road",
 }
 
+// The owner asked on 1 January 2027 to read "Б. Ордынка" as "Большая Ордынка"
+// and "Королева" as "Королёва". Only these unambiguous short forms are equated:
+// "в" is also a preposition, "н" is both Нижняя and Новая, so neither is here.
+var researchStreetSizes = map[string]string{
+	"б": "большая", "бол": "большая", "большой": "большая", "большое": "большая", "большие": "большая",
+	"м": "малая", "мал": "малая", "малый": "малая", "малое": "малая", "малые": "малая",
+}
+
+// A word that makes the street after it a different one: "Большая Бронная
+// улица" is not "Бронная улица".
+var researchStreetQualifier = regexp.MustCompile(`^(?:нов|стар|верхн|нижн|средн)(?:ая|яя|ый|ий|ой|ое|ее|ые|ие)$|^[0-9]{1,2}-(?:я|й|ая|ый|ой|ий)$`)
+
+func researchStreetContinues(words []string, start int) bool {
+	if start == 0 || researchStreetTypes[words[start]] != "" {
+		return false
+	}
+	before := words[start-1]
+	return researchStreetSizes[before] != "" || before == "большая" || before == "малая" || researchStreetQualifier.MatchString(before)
+}
+
+// The comparison key of a street. It is never shown or searched for.
 func researchStreet(words []string) string {
+	typ, name, ok := strings.Cut(researchStreetLiteral(words), ":")
+	if !ok {
+		return ""
+	}
+	parts := strings.Fields(strings.ReplaceAll(name, "ё", "е"))
+	if len(parts) > 1 {
+		for i, p := range parts {
+			if full := researchStreetSizes[p]; full != "" {
+				parts[i] = full
+			}
+		}
+	}
+	return typ + ":" + strings.Join(parts, " ")
+}
+
+func researchStreetLiteral(words []string) string {
 	if len(words) == 0 {
 		return ""
 	}
@@ -77,9 +114,13 @@ func researchStreet(words []string) string {
 }
 
 func parseResearchRussianAddress(raw string) (moscowAddress, bool) {
+	return parseResearchRussianAddressBy(raw, researchStreet)
+}
+
+func parseResearchRussianAddressBy(raw string, streetOf func([]string) string) (moscowAddress, bool) {
 	words := researchAddressWords(raw)
 	for i := 1; i < len(words); i++ {
-		street := researchStreet(words[:i])
+		street := streetOf(words[:i])
 		if street == "" {
 			continue
 		}
@@ -120,7 +161,7 @@ func researchRussianAddressMatch(target, raw string) bool {
 			}
 			street := researchStreet(words[start:i])
 			_, candidateName, typed := strings.Cut(street, ":")
-			if !typed || candidateName != name {
+			if !typed || candidateName != name || researchStreetContinues(words, start) {
 				continue
 			}
 			house, kind, part, n := mskHouseAt(words[i:])
@@ -178,7 +219,7 @@ var researchStreetFormat = map[string][2]string{
 // representation of the whole OSM address. Every number and typed suffix
 // is retained in both searches. No added provider calls.
 func researchRussianQueryAddress(raw string) (first, second string, ok bool) {
-	addr, ok := parseResearchRussianAddress(raw)
+	addr, ok := parseResearchRussianAddressBy(raw, researchStreetLiteral)
 	if !ok {
 		return "", "", false
 	}
