@@ -1,0 +1,536 @@
+{
+  "schema": 1,
+  "base": "6cebcc651f577ed91077a2bb90fca42d99d6eeb7",
+  "original_fixture_sha256": "c6ba76eafd3f6388c4159612a15867168f43ceb15d0b2597afeb6e80a8594604",
+  "original_artifact_id": 18406247725,
+  "cities": {
+    "spb": {
+      "known_id": "spb-osm-way-102305449",
+      "empty_id": "spb-osm-relation-1029961",
+      "viewport_bbox": "30.331100,59.932300,30.339100,59.936300",
+      "viewport_counts": [
+        107,
+        129
+      ],
+      "catalog_requests": 3,
+      "search_requests": 5,
+      "map_requests": 5
+    },
+    "msk": {
+      "known_id": "msk-osm-relation-5969167",
+      "empty_id": "msk-osm-relation-1359372",
+      "viewport_bbox": "37.613500,55.753800,37.621500,55.757800",
+      "viewport_counts": [
+        58,
+        77
+      ],
+      "catalog_requests": 5,
+      "search_requests": 5,
+      "map_requests": 5
+    },
+    "bangkok": {
+      "known_id": "bangkok-osm-way-231293478",
+      "empty_id": "bangkok-osm-way-1103566222",
+      "viewport_bbox": "100.512900,13.724100,100.520900,13.728100",
+      "viewport_counts": [
+        500,
+        500
+      ],
+      "catalog_requests": 4,
+      "search_requests": 5,
+      "map_requests": 5
+    },
+    "nyc": {
+      "known_id": "nyc-oti-778052",
+      "empty_id": "nyc-oti-100137",
+      "viewport_bbox": "-73.989700,40.746400,-73.981700,40.750400",
+      "viewport_counts": [
+        306,
+        317
+      ],
+      "catalog_requests": 5,
+      "search_requests": 5,
+      "map_requests": 5
+    },
+    "samui": {
+      "known_id": "samui-osm-way-179791388",
+      "empty_id": "samui-osm-way-1015253690",
+      "viewport_bbox": "100.061000,9.527000,100.069000,9.531000",
+      "viewport_counts": [
+        18,
+        33
+      ],
+      "catalog_requests": 4,
+      "search_requests": 5,
+      "map_requests": 5
+    }
+  },
+  "scenarios": {
+    "spb": {
+      "catalog": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "house",
+          "path": "/v1/house/id/7fd8c1b7e10cc830",
+          "city": "spb",
+          "signature": "5c8e87cc83b49c847f8b7db3dbc7f9a9fb029e7a329184a73cf45bc6b87c31fa"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "spb",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "search": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=spb&q=%D0%9D%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B9",
+          "city": "spb",
+          "signature": "a67954e8a0ba24c06116a899796f37e0e05627a22268dd499c261de5235e6f73"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=spb&q=%D0%9D%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B9+%D0%BF%D1%80%D0%BE%D1%81%D0%BF%D0%B5%D0%BA%D1%82%2C+28",
+          "city": "spb",
+          "signature": "6c5970b33e3438a3f49ad239d35965a7d88103d9c5cd19b8454de1528723d38a"
+        },
+        {
+          "family": "house",
+          "path": "/v1/house?city=spb&address=%D0%B3.%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3%2C+%D0%9D%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B9+%D0%BF%D1%80%D0%BE%D1%81%D0%BF%D0%B5%D0%BA%D1%82%2C+%D0%B4%D0%BE%D0%BC+28%2C+%D0%BB%D0%B8%D1%82%D0%B5%D1%80%D0%B0+%D0%90",
+          "city": "spb",
+          "signature": "5c8e87cc83b49c847f8b7db3dbc7f9a9fb029e7a329184a73cf45bc6b87c31fa"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "spb",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "map": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=spb&bbox=30.331100%2C59.932300%2C30.339100%2C59.936300&zoom=17",
+          "city": "spb",
+          "signature": "f59cdf6a34deeb494ebac42ef80828afda8c1905b66cbd47577d8b71417f40ac"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=spb&bbox=30.332600%2C59.933000%2C30.340600%2C59.937000&zoom=17",
+          "city": "spb",
+          "signature": "cfaa9a66337a844bd054db2c02bb80a5f83aa974a85b507ba5d27ccc28f9880e"
+        },
+        {
+          "family": "detail_empty",
+          "path": "/v1/feature/spb-osm-relation-1029961?city=spb",
+          "city": "spb",
+          "signature": "7aa4a94aa609a61c3c65811b87fbb1678805d6c8f914b810083088fdceda50dd"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/spb-osm-way-102305449?city=spb",
+          "city": "spb",
+          "signature": "fe72f2191bd32225affeae6059964dde09d45da4683a7db4173e9e9516bb9a3d"
+        }
+      ]
+    },
+    "msk": {
+      "catalog": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "catalog",
+          "path": "/v1/city/houses?city=msk&offset=0&limit=20",
+          "city": "msk",
+          "signature": "b19e64bbbfffb583e4f34491404628801ac79326a58eba8fde4f9b74b4128271"
+        },
+        {
+          "family": "catalog_next",
+          "path": "/v1/city/houses?city=msk&offset=20&limit=20",
+          "city": "msk",
+          "signature": "bc1b4735e9155a0974b99d27fa8fae5a1dac5b806c555eded1606819d466248d"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/msk-osm-relation-5969167?city=msk",
+          "city": "msk",
+          "signature": "666f7b97109f90247996df91e920ead44027ac170ce6b7e2f72273b243b3b9e1"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "msk",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "search": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=msk&q=%D0%A2%D0%B2%D0%B5%D1%80%D1%81%D0%BA%D0%B0%D1%8F",
+          "city": "msk",
+          "signature": "e3475d7aaaf2ea250f2537e2cdf663cddd4e9e0117e444577771bc2d82d86444"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=msk&q=%D0%A2%D0%B2%D0%B5%D1%80%D1%81%D0%BA%D0%B0%D1%8F+%D1%83%D0%BB%D0%B8%D1%86%D0%B0",
+          "city": "msk",
+          "signature": "ac987ace968978570a1c16548fe548eda48390917945dfaeb1ebc2612bacd4cc"
+        },
+        {
+          "family": "house",
+          "path": "/v1/house?city=msk&address=%D1%82%D0%B2%D0%B5%D1%80%D1%81%D0%BA%D0%B0%D1%8F+%D1%83%D0%BB%D0%B8%D1%86%D0%B0%2C+11",
+          "city": "msk",
+          "signature": "98bffb20cb9956af29bc9a9b2c2ea4c2352f6133d64f974791ae060a3c1d3e66"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "msk",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "map": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=msk&bbox=37.613500%2C55.753800%2C37.621500%2C55.757800&zoom=17",
+          "city": "msk",
+          "signature": "dcf533c512aab729abee244df8d375a2f244887cdfa18a5aa06936a2920cdd21"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=msk&bbox=37.615000%2C55.754500%2C37.623000%2C55.758500&zoom=17",
+          "city": "msk",
+          "signature": "7e98d8aeef35d6da2fa8db2d580f284fda5cb2d8ae2e8aae92b0af450440fef8"
+        },
+        {
+          "family": "detail_empty",
+          "path": "/v1/feature/msk-osm-relation-1359372?city=msk",
+          "city": "msk",
+          "signature": "7640a1b6603d52f6335158dd8b2b68068af76bcf61a4970c8cb4afc08733a4f0"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/msk-osm-relation-5969167?city=msk",
+          "city": "msk",
+          "signature": "666f7b97109f90247996df91e920ead44027ac170ce6b7e2f72273b243b3b9e1"
+        }
+      ]
+    },
+    "bangkok": {
+      "catalog": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "catalog",
+          "path": "/v1/city/houses?city=bangkok&offset=0&limit=20",
+          "city": "bangkok",
+          "signature": "e13017f3c0a2916b738a1e1640da04a330c07f11c8b9c27bb31bfa788326e42f"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/bangkok-osm-way-231293478?city=bangkok",
+          "city": "bangkok",
+          "signature": "a79da2edc3f52ca97f2b85dc8c9464c616e4ad62c8dd0b118dc7e35812bf2f60"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "bangkok",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "search": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=bangkok&q=Grand+Postal",
+          "city": "bangkok",
+          "signature": "a3cb1d0e4f93b5f47010d25d764f7999e45f4957215f430525149542e2e9b3a9"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=bangkok&q=Grand+Postal+Building",
+          "city": "bangkok",
+          "signature": "a3cb1d0e4f93b5f47010d25d764f7999e45f4957215f430525149542e2e9b3a9"
+        },
+        {
+          "family": "house",
+          "path": "/v1/house?city=bangkok&address=grand+postal+building",
+          "city": "bangkok",
+          "signature": "fd7daeb0ea2c3067a59862d2e5ed2c9fe381b6161c97ee94e61c33c4bc0670f8"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "bangkok",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "map": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=bangkok&bbox=100.512900%2C13.724100%2C100.520900%2C13.728100&zoom=17",
+          "city": "bangkok",
+          "signature": "9e1845dd9b754d3fdbfc7606eca8243f02ce7cf5c40f227e59d4975c57f238e6"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=bangkok&bbox=100.514400%2C13.724800%2C100.522400%2C13.728800&zoom=17",
+          "city": "bangkok",
+          "signature": "0069e4d68b1284dad57f1cc113c6d7f4b19780bb2f087f4b847f87a47f159d28"
+        },
+        {
+          "family": "detail_empty",
+          "path": "/v1/feature/bangkok-osm-way-1103566222?city=bangkok",
+          "city": "bangkok",
+          "signature": "0a116fd51547c7dabccc8bec6e87923ae1530c5dd8363ed6d1024dcabe1c9c4c"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/bangkok-osm-way-231293478?city=bangkok",
+          "city": "bangkok",
+          "signature": "a79da2edc3f52ca97f2b85dc8c9464c616e4ad62c8dd0b118dc7e35812bf2f60"
+        }
+      ]
+    },
+    "nyc": {
+      "catalog": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "catalog",
+          "path": "/v1/city/houses?city=nyc&offset=0&limit=20",
+          "city": "nyc",
+          "signature": "20fdc731ee1eea637f360d6cee6c3afd655cf7c897a4a4b300062c226567cdbf"
+        },
+        {
+          "family": "catalog_next",
+          "path": "/v1/city/houses?city=nyc&offset=20&limit=20",
+          "city": "nyc",
+          "signature": "92a8ff11b2f379805d40961d98fbb6bbdd7e210b84d27ca35be625d707ac5ccf"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/nyc-oti-778052?city=nyc",
+          "city": "nyc",
+          "signature": "2a332cb30327f89e6b249ee6de8838997d953907fdf362d86177c51234c23eb5"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "nyc",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "search": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=nyc&q=Broadway",
+          "city": "nyc",
+          "signature": "bd24734797ce1b846ef4c182faf54618ed06241a67df7db3fe2ffdd2fd1b67cc"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=nyc&q=350+Fifth",
+          "city": "nyc",
+          "signature": "da0e50514669aa15ea8e63a17753791e11f3c68869fe98f254a22b2daf2997f6"
+        },
+        {
+          "family": "house",
+          "path": "/v1/house?city=nyc&address=350+5+ave",
+          "city": "nyc",
+          "signature": "e458f41cfda55368cd5128cc0dbf53ccfba0c9bda0d4e69320b1708573f784c2"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "nyc",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "map": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=nyc&bbox=-73.989700%2C40.746400%2C-73.981700%2C40.750400&zoom=17",
+          "city": "nyc",
+          "signature": "1aad7a96b605f0bce8036ffc7e662584b30732c7965b6ed91bfb556092d2fd55"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=nyc&bbox=-73.988200%2C40.747100%2C-73.980200%2C40.751100&zoom=17",
+          "city": "nyc",
+          "signature": "2da864f24a29bae6b1f291db3ff08a1bea1ea932f471f3265b3fd47c13fed3bf"
+        },
+        {
+          "family": "detail_empty",
+          "path": "/v1/feature/nyc-oti-100137?city=nyc",
+          "city": "nyc",
+          "signature": "1c67e3deeab306040cfbf0561a6391931cb76c3d3dd63289f453d6340350f915"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/nyc-oti-778052?city=nyc",
+          "city": "nyc",
+          "signature": "2a332cb30327f89e6b249ee6de8838997d953907fdf362d86177c51234c23eb5"
+        }
+      ]
+    },
+    "samui": {
+      "catalog": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "catalog",
+          "path": "/v1/city/houses?city=samui&offset=0&limit=20",
+          "city": "samui",
+          "signature": "f3af711b0396a5485bc47e93a2273be42531654d68b1d2797ea70e57311d193c"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/samui-osm-way-179791388?city=samui",
+          "city": "samui",
+          "signature": "e8bc6cae0d6fe6c9207d07321ebea8f38ef2f85ec000e70e3c70833156b0ab99"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "samui",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "search": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=samui&q=Chaweng",
+          "city": "samui",
+          "signature": "6ef9ea52ef58f1dcb09d06be670d703d9000b9eaa7ef0bfbb7fda52cb01b1cd3"
+        },
+        {
+          "family": "suggest",
+          "path": "/v1/suggest?city=samui&q=Wat",
+          "city": "samui",
+          "signature": "dd752eebac0893cb040a95ec74f3c7699ec8364ce8fe23c8a8fa2a6aa5336c65"
+        },
+        {
+          "family": "house",
+          "path": "/v1/house?city=samui&address=Wat+Laem+Suwannaram+%E2%80%94+84320",
+          "city": "samui",
+          "signature": "7de976f523db2b316a1a4e3b8a6f9fa61d2a02eac240d84ca5c9d2649893e31a"
+        },
+        {
+          "family": "fixture_photo",
+          "path": "/fixture-photo.png",
+          "city": "samui",
+          "signature": "b0cdc942650efbf2044ded5412d18a7f2817f096a2448193561630213c058ede"
+        }
+      ],
+      "map": [
+        {
+          "family": "cities",
+          "path": "/v1/cities",
+          "city": "all",
+          "signature": "7a1fe147127f5d1e5d19fd1e3021859821e6aa5ff60d8a7aa7dc7a51f6e97e3f"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=samui&bbox=100.061000%2C9.527000%2C100.069000%2C9.531000&zoom=17",
+          "city": "samui",
+          "signature": "75ecdecb998aa51d8b07b0681c0b9b7bc6bd6fdb411a1cd62faee47ea228baf0"
+        },
+        {
+          "family": "map",
+          "path": "/v1/map/features?city=samui&bbox=100.062500%2C9.527700%2C100.070500%2C9.531700&zoom=17",
+          "city": "samui",
+          "signature": "80d16c191c1473c26cc82d8e122a0d005482a6e3a0ff6037b5184e3b66a28260"
+        },
+        {
+          "family": "detail_empty",
+          "path": "/v1/feature/samui-osm-way-1015253690?city=samui",
+          "city": "samui",
+          "signature": "76475150a5e1270a82bdb8da5f4d469fcfe117645108d52f520f7e77617b46e8"
+        },
+        {
+          "family": "detail_known",
+          "path": "/v1/feature/samui-osm-way-179791388?city=samui",
+          "city": "samui",
+          "signature": "e8bc6cae0d6fe6c9207d07321ebea8f38ef2f85ec000e70e3c70833156b0ab99"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,110 @@
+name: draft-backend-guest-profile
+on:
+  pull_request:
+    paths:
+      - 'tool/backend-guest-profile/**'
+      - '.github/workflows/draft-backend-guest-profile.yml'
+permissions:
+  contents: read
+jobs:
+  profile:
+    if: github.event.pull_request.head.ref == 'draft/backend-guest-profile-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 8
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: ./.github/actions/map-data
+      - uses: actions/checkout@v7
+        with:
+          ref: 95f181b0c46267a75a6fcb4bc8c13a0242d88dbe
+          path: guest-b-src
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/map-data/*.part*
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - name: Verify unchanged B code and exact original data; build diagnostic only
+        shell: bash
+        run: |
+          set -euo pipefail
+          A=6cebcc651f577ed91077a2bb90fca42d99d6eeb7
+          B=95f181b0c46267a75a6fcb4bc8c13a0242d88dbe
+          git diff --exit-code "$A" -- main.go internal go.mod go.sum map-data Dockerfile AGENTS.md openapi.yml
+          test "$(git -C guest-b-src rev-parse HEAD)" = "$B"
+          WORK="$RUNNER_TEMP/steria-guest-profile"
+          mkdir -p "$WORK/evidence/profiles"
+          git ls-tree -r "$A" map-data internal/houses/dataset > "$WORK/evidence/A-data-tree.txt"
+          git -C guest-b-src ls-tree -r "$B" map-data internal/houses/dataset > "$WORK/evidence/B-data-tree.txt"
+          cmp "$WORK/evidence/A-data-tree.txt" "$WORK/evidence/B-data-tree.txt"
+          cp -a map-data "$WORK/map-data"
+          (
+            cd "$WORK/map-data"
+            cat spb.geojson.gz.part* > spb.geojson.gz
+            sha256sum -c SHA256SUMS
+            for city in msk bangkok nyc; do
+              cat "$city.pack.tar.gz".part* > "$city.pack.tar.gz"
+              sha256sum -c "$city.pack.tar.gz.sha256"
+              tar -xzf "$city.pack.tar.gz"
+            done
+            cd mytishchi
+            cat msk.pack.tar.gz.part* > msk.pack.tar.gz
+            sha256sum -c msk.pack.tar.gz.sha256
+            tar -xzf msk.pack.tar.gz
+          ) > "$WORK/evidence/data-validation.txt" 2>&1
+          (
+            cd "$WORK/map-data"
+            sha256sum spb.geojson.gz samui.geojson.gz samui-osm-enrichment.json msk.pack.tar.gz bangkok.pack.tar.gz nyc.pack.tar.gz mytishchi/msk.pack.tar.gz
+          ) > "$WORK/evidence/data-pack-sha256.txt"
+          {
+            echo "B_source_sha=$B"
+            echo "harness_sha=$(git rev-parse HEAD)"
+            go version; uname -a; lscpu; free -m
+          } > "$WORK/evidence/runner.txt"
+          cp tool/backend-guest-profile/guest_profile_test.go.txt guest-b-src/internal/httpapi/paired_guest_profile_test.go
+          ( cd guest-b-src; CGO_ENABLED=0 go test -c -o "$WORK/guest-profile.test" ./internal/httpapi )
+          rm guest-b-src/internal/httpapi/paired_guest_profile_test.go
+      - name: Warm real-pack guest handler CPU/alloc profile, loopback only
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/steria-guest-profile"
+          CPUS=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          echo "fixed_cpu_affinity=$CPUS" >> "$WORK/evidence/runner.txt"
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set dev lo up
+            ip -brief link > "$3/evidence/network-namespace.txt"
+            ip route >> "$3/evidence/network-namespace.txt"
+            exec runuser -u "$1" -- taskset -c "$2" bash "$4/tool/backend-guest-profile/isolated_profile.sh" "$3" "$4"
+          ' _ "$USER" "$CPUS" "$WORK" "$GITHUB_WORKSPACE"
+      - name: Guest profile top (not HTTP latency)
+        if: always()
+        shell: bash
+        run: |
+          WORK="$RUNNER_TEMP/steria-guest-profile"
+          if test -f "$WORK/evidence/profiles/cpu.pprof"; then
+            go tool pprof -top -nodecount=40 "$WORK/guest-profile.test" "$WORK/evidence/profiles/cpu.pprof" > "$WORK/evidence/guest-cpu-top.txt"
+            go tool pprof -top -alloc_space -base "$WORK/evidence/profiles/alloc-before.pprof" -nodecount=40 "$WORK/guest-profile.test" "$WORK/evidence/profiles/alloc-after.pprof" > "$WORK/evidence/guest-alloc-top.txt"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-guest-profile-evidence
+          path: |
+            ${{ runner.temp }}/steria-guest-profile/evidence/*.txt
+            ${{ runner.temp }}/steria-guest-profile/evidence/profiles/*.pprof
+          if-no-files-found: error
