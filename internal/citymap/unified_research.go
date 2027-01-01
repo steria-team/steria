@@ -26,8 +26,9 @@ import (
 const UnifiedJobReserveMilliRub = 3000
 const unifiedTariffVersion = "2026-12-31-RUB-VAT"
 
+// YEAR SEARCH, PROTECTED: see "Protected year search" in AGENTS.md.
 // Raised when the search learns to find the year where it could not before.
-const unifiedSearchRevision = 3
+const unifiedSearchRevision = 4
 
 const unifiedMaxRecords = 20000
 const unifiedMaxJournalBytes = 64 << 20

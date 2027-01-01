@@ -401,13 +401,18 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 	var readFailed, pagesDone bool
 	diagnostics := &citymap.UnifiedDiagnostics{}
 	out.UnifiedDiagnostics = diagnostics
-	for _, q := range queries[:min(3, len(queries))] {
+	for i, q := range queries[:min(3, len(queries))] {
+		// The last of the five pages is kept for the passport of the house.
+		prawdomAhead := false
+		for _, later := range queries[i:min(3, len(queries))] {
+			prawdomAhead = prawdomAhead || strings.HasSuffix(later.Text, prawdomSite)
+		}
 		if q.Text == "" || seenQ[q.Text] || utf8.RuneCountInString(q.Text) > 400 || len(strings.Fields(q.Text)) > 35 {
 			continue
 		}
 		// MoscowMap is asked even when the page limit is used up: its
-		// results are never opened.
-		if pagesDone && !strings.HasSuffix(q.Text, moscowMapSite) {
+		// results are never opened. Правдом keeps one of the five pages.
+		if pagesDone && !strings.HasSuffix(q.Text, moscowMapSite) && !(reads < 5 && strings.HasSuffix(q.Text, prawdomSite)) {
 			continue
 		}
 		seenQ[q.Text] = true
@@ -501,7 +506,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 					seen.Decision, seen.Reason = "discovery_only", "source_not_approved"
 					continue
 				}
-				if u, ok := prawdomURL(d.URL); ok {
+				if u, ok := prawdomURL(d.URL, prawdomLetters(req)...); ok {
 					d.URL = u.String()
 					seen.URL = d.URL
 				}
@@ -521,7 +526,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 			}
 			u, ok := safeRetrievalURL(d.URL)
 			if prawdom {
-				u, ok = prawdomURL(d.URL)
+				u, ok = prawdomURL(d.URL, prawdomLetters(req)...)
 			}
 			if !ok || !prawdom && !generalSnippetEligible(req, d.URL) || !unifiedSourcePathAllowed(u) {
 				hostDiagnostic.Record("unsafe_url")
@@ -537,7 +542,7 @@ func (r *managedRetrieval) unifiedBuilding(ctx context.Context, req citymap.Rese
 				seen.Reason = "duplicate_source"
 				continue
 			}
-			if reads >= 5 {
+			if reads >= 5 || reads == 4 && !prawdom && prawdomAhead {
 				hostDiagnostic.Record("read_limit")
 				seen.Reason = "source_limit"
 				continue
@@ -796,6 +801,7 @@ func unifiedRobotsContentDenied(raw string) bool {
 	return false
 }
 
+// YEAR SEARCH, PROTECTED: see "Protected year search" in AGENTS.md.
 // The first query remains broad; subsequent queries target approved city
 // publishers when possible. Ranking never authorizes fetching another host.
 func targetUnifiedQueries(req citymap.ResearchRequest, q []retrievalQuery, hosts map[string]bool) []retrievalQuery {
@@ -821,5 +827,5 @@ func targetUnifiedQueries(req citymap.ResearchRequest, q []retrievalQuery, hosts
 	if req.City == citymap.MytishchiLocality {
 		q = mytishchiSiteQueries(req, q, hosts)
 	}
-	return targetMoscowMapQuery(req, q)
+	return targetMoscowMapQuery(req, moscowPrawdomQuery(req, q, hosts))
 }

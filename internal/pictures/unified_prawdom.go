@@ -65,8 +65,9 @@ func isPrawdom(raw string) bool {
 // prawdomURL gives the site's own address of a house page. The address is in
 // windows-1251, and search engines return it broken: "стр" comes as three
 // replacement characters and "к" as one. A wrong guess is harmless, because
-// the heading of the opened page must have the exact address.
-func prawdomURL(raw string) (*url.URL, bool) {
+// the heading of the opened page must have the exact address. The letters of the
+// wanted house ("19А", "корпус В") are lost too, so they are given here.
+func prawdomURL(raw string, letters ...string) (*url.URL, bool) {
 	m := prawdomTarget.FindStringSubmatch(raw)
 	if m == nil {
 		return nil, false
@@ -80,6 +81,11 @@ func prawdomURL(raw string) (*url.URL, bool) {
 	}
 	id = strings.ReplaceAll(id, "\uFFFD\uFFFD\uFFFD", "стр")
 	id = prawdomLostK.ReplaceAllString(id, "${1}к.")
+	if strings.Count(id, "\uFFFD") == len(letters) {
+		for _, letter := range letters {
+			id = strings.Replace(id, "\uFFFD", letter, 1)
+		}
+	}
 	if !prawdomHouse.MatchString(id) {
 		return nil, false
 	}
@@ -107,6 +113,21 @@ func prawdomURL(raw string) (*url.URL, bool) {
 	}
 	u, e := url.Parse(target)
 	return u, e == nil
+}
+
+// prawdomLetters are the letters of the wanted house number in their order.
+func prawdomLetters(req citymap.ResearchRequest) []string {
+	a, _, ok := townRecordAddress(req.City, req.Address)
+	if !ok || strings.HasPrefix(a.house, "вл") {
+		return nil
+	}
+	var out []string
+	for _, r := range strings.ToUpper(a.house + a.part) {
+		if r >= 'А' && r <= 'Я' {
+			out = append(out, string(r))
+		}
+	}
+	return out
 }
 
 // prawdomSearchTitle is the title without "Паспорт здания", which the journal
@@ -147,7 +168,7 @@ func prawdomClaims(req citymap.ResearchRequest, target, page string) map[string]
 	var others []moscowAddress
 	if list := prawdomNumbers.FindStringSubmatch(page); list != nil {
 		for _, a := range prawdomNumber.FindAllStringSubmatch(list[1], -1) {
-			if house, kind, part, n := mskHouseAt(researchAddressWords(prawdomTags.ReplaceAllString(a[1], " "))); n > 0 {
+			if house, kind, part, n := researchHouseAt(researchAddressWords(prawdomTags.ReplaceAllString(a[1], " "))); n > 0 {
 				others = append(others, moscowAddress{found.street, house, kind, part})
 			}
 		}

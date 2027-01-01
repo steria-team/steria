@@ -28,6 +28,7 @@ var (
 var moscowMapRow = regexp.MustCompile(`(?:^|\. )Год постройки\s*[.:]\s*([0-9]{4})(?:$|[\s,.;…])`)
 
 const moscowMapSite = " site:moscowmap.ru"
+const prawdomSite = " site:" + prawdomHost
 
 func moscowMapHost(raw string) bool {
 	u, e := url.Parse(raw)
@@ -228,6 +229,19 @@ func moscowMapTitleClaims(req citymap.ResearchRequest, d webSearchResult, result
 	}
 	fact := citymap.Fact{Value: value, Source: citymap.Source{URL: source, Title: "MoscowMap, результат в поиске Яндекса", Match: "exact_public_building"}, CheckedAt: time.Now().UTC().Format(time.RFC3339), Precision: "search_title"}.WithProvenance(false)
 	return map[string][]citymap.Fact{"years": {fact}}, "source_evidence_selected"
+}
+
+// While the year is missing, the second of the three queries asks Правдом for the
+// passport of the house, as it does in Mytishchi: the broad query of 1 January
+// 2027 for Космодамианская набережная, 4/22 кВ did not show its page with 1962.
+func moscowPrawdomQuery(req citymap.ResearchRequest, q []retrievalQuery, hosts map[string]bool) []retrievalQuery {
+	if req.City != "msk" || !unifiedFieldRequested(req, "years") || !hosts[prawdomHost] || len(q) < 3 {
+		return q
+	}
+	if first, _, ok := researchRussianQueryAddress(req.Address); ok {
+		q[1].Text = first + " Москва паспорт дома год постройки" + prawdomSite
+	}
+	return q
 }
 
 // The last of the three queries asks MoscowMap when the year is missing, so

@@ -258,7 +258,7 @@ func scopedOtherAddress(target moscowAddress, text string) bool {
 			if street == "" {
 				continue
 			}
-			house, kind, part, n := mskHouseAt(words[i:])
+			house, kind, part, n := researchHouseAt(words[i:])
 			if n == 0 {
 				continue
 			}
