@@ -128,8 +128,22 @@ func TestReviewedOperatorSiteGuestHTTP(t *testing.T) {
 			}
 		}
 		after := get("GET", detail)
-		if after.Code != 200 || !bytes.Equal(before.Body.Bytes(), after.Body.Bytes()) || strings.Contains(after.Body.String(), "reviewed_operator_site") || (tc.address != "" && strings.Contains(after.Body.String(), tc.address)) {
+		if after.Code != 200 || !bytes.Equal(before.Body.Bytes(), after.Body.Bytes()) || strings.Contains(after.Body.String(), `"reviewed_operator_site"`) || (tc.address != "" && strings.Contains(after.Body.String(), tc.address)) {
 			t.Fatal("building detail changed", before.Body, after.Body)
+		}
+		if tc.id == "samui-osm-way-528060872" {
+			// The separately approved site_info.address is not the
+			// earlier curated operator relationship and must coexist
+			// without changing bytes on reading /osm.
+			var card citymap.Detail
+			if json.Unmarshal(after.Body.Bytes(), &card) != nil ||
+				card.SiteInfo["address"].Value != "Crystal Bay Beach Resort · 205 Moo 4, Had Thongtakian, Lamai, Amphoe Ko Samui, 84310" ||
+				card.SiteInfo["address"].Evidence != "reviewed_operator_site_address" ||
+				card.SiteInfo["address"].Source.URL != "https://crystalbaysamui.com/beachresort/about.php" ||
+				card.SiteInfo["address"].IsVerified() || card.Address != "" ||
+				card.BuildingFacts["address"].Value != "" || card.BuildingFacts["years"].Value != "" {
+				t.Fatal("incorrect separately reviewed site projection", after.Body)
+			}
 		}
 		if r := get("POST", base+"/osm?city=samui"); r.Code != 405 {
 			t.Fatal(r.Code)

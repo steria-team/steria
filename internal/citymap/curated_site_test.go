@@ -3,12 +3,15 @@ package citymap
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/steria-team/steria/internal/houses"
 )
 
 func TestCuratedSamuiActualSnapshot(t *testing.T) {
@@ -170,6 +173,69 @@ func TestReviewedOperatorSitesActualSnapshot(t *testing.T) {
 				}
 				for j := range matches {
 					matches[j].Identity.SiteEvidence = nil
+				}
+				// Crystal Bay now has one separately approved operator
+				// address observation. Both immutable overlays correctly
+				// fail closed on the same changed pack digest. Assert the
+				// one intentional site projection separately before comparing
+				// every remaining legacy projection, including actual search
+				// and illustration arguments above.
+				if tc.id == "samui-osm-way-528060872" {
+					normalize := func(projected Detail, overlay bool) Detail {
+						base, ok := m.detailWithSite("samui", tc.id, overlay)
+						if !ok {
+							t.Fatal("missing base detail")
+						}
+						base = m.canonicalDetail(m.attachPurpose(m.attachPhoto(base)))
+						h, bh := projected.House.(houses.House), base.House.(houses.House)
+						fact := projected.SiteInfo["address"]
+						if m.osm.footprintsSHA256 == reviewedOperatorFootprintsSHA256 {
+							if fact.Value != "Crystal Bay Beach Resort · 205 Moo 4, Had Thongtakian, Lamai, Amphoe Ko Samui, 84310" ||
+								fact.Source.URL != "https://crystalbaysamui.com/beachresort/about.php" ||
+								fact.Evidence != "reviewed_operator_site_address" || fact.Precision != "associated_site_address" ||
+								fact.Confidence != "source_reported" || fact.IsVerified() {
+								t.Fatal("new separately reviewed site address lost", fact)
+							}
+							want := func(original map[string]Fact) map[string]Fact {
+								out := maps.Clone(original)
+								if out == nil {
+									out = map[string]Fact{}
+								}
+								out["address"] = fact
+								return out
+							}
+							scope := func(original string) string {
+								if original == "" {
+									return "site"
+								}
+								return original
+							}
+							if !reflect.DeepEqual(projected.SiteInfo, want(base.SiteInfo)) || !reflect.DeepEqual(h.SiteInfo, want(bh.SiteInfo)) ||
+								projected.SiteScope != scope(base.SiteScope) || h.SiteScope != scope(bh.SiteScope) {
+								t.Fatal("operator address changed other site evidence")
+							}
+						} else if fact.Value != "" || h.SiteInfo["address"].Value != "" || !reflect.DeepEqual(projected.SiteInfo, base.SiteInfo) ||
+							!reflect.DeepEqual(h.SiteInfo, bh.SiteInfo) || projected.SiteScope != base.SiteScope || h.SiteScope != bh.SiteScope {
+							t.Fatal("changed digest admitted new site address or altered legacy site evidence")
+						}
+						// Remove only the explicitly asserted optional site
+						// address/scope delta; never discard other details.
+						projected.SiteInfo, projected.SiteScope = base.SiteInfo, base.SiteScope
+						h.SiteInfo, h.SiteScope = bh.SiteInfo, bh.SiteScope
+						projected.House = h
+						return projected
+					}
+					// ApproximateCandidate returns a copy of House for the
+					// caller; only the same display-only site metadata may
+					// differ in that copy, never the physical identity,
+					// shape or capabilities (compared below).
+					originalHouse := detail.House.(houses.House)
+					if !reflect.DeepEqual(approx.SiteInfo, originalHouse.SiteInfo) || approx.SiteScope != originalHouse.SiteScope {
+						t.Fatal("approximate candidate changed unrelated site fields")
+					}
+					detail, enriched = normalize(detail, false), normalize(enriched, true)
+					normalizedHouse := detail.House.(houses.House)
+					approx.SiteInfo, approx.SiteScope = normalizedHouse.SiteInfo, normalizedHouse.SiteScope
 				}
 				return []any{fb, i, a, aok, detail, enriched, pr, reason, approx, approxOK, matches}
 			}
