@@ -134,3 +134,43 @@ func TestOSMMilestoneIsLiteralContextOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewedMytishchiAddressCandidateAdmission(t *testing.T) {
+	no, yes := false, true
+	records := []ResearchFact{
+		{Value: "Мытищи, 1-й проезд Матросова, 3", Source: ResearchSource{URL: "https://tochno.st/datasets/gisgkh", SourceID: "082f14eb-ebab-40cc-a581-5ac7085c8344"}},
+		{Value: "Мытищи, улица Колонцова, строение 4/95", Source: ResearchSource{URL: "https://mosreg.ru/download/document/1133269", SourceID: "34РВ-163/2021/pp.1,3,4"}},
+		{Value: "Мытищи, улица Колонцова, 15", Source: ResearchSource{URL: "https://mitishy--mo.sudrf.ru/modules.php?name=info_court&rid=1", SourceID: "court-postal-address"}},
+	}
+	for _, r := range records {
+		r.Confidence = "source_reported"
+		r.Verified = &no
+		r.Evidence = "mytishchi_supplemental_review"
+		r.Precision = "source_building_address_candidate"
+		r.Source.Match = "reviewed_exact_subject"
+		if f, ok := cleanClaim("address_candidate", r); !ok || f.Value != r.Value || f.Source.URL != r.Source.URL {
+			t.Fatal("good address not retained", f)
+		}
+		for _, mutate := range []func(*ResearchFact){
+			func(x *ResearchFact) { x.Confidence = "verified" }, func(x *ResearchFact) { x.Verified = nil }, func(x *ResearchFact) { x.Verified = &yes },
+			func(x *ResearchFact) { x.Evidence = "bad" }, func(x *ResearchFact) { x.Precision = "bad" }, func(x *ResearchFact) { x.Source.Match = "bad" },
+			func(x *ResearchFact) { x.Source.SourceID = "bad" }, func(x *ResearchFact) { x.Value = "other" },
+			func(x *ResearchFact) { x.Source.URL = "https://evil.example.org/path?query=1" },
+		} {
+			x := r
+			mutate(&x)
+			if _, ok := cleanClaim("address_candidate", x); ok {
+				t.Fatal("unreviewed address admitted", x)
+			}
+		}
+	}
+	r := records[2]
+	r.Confidence = "source_reported"
+	r.Verified = &no
+	r.Evidence = "mytishchi_supplemental_review"
+	r.Precision = "source_building_address_candidate"
+	r.Source.Match = "reviewed_exact_subject"
+	if _, ok := cleanClaim("address", r); ok {
+		t.Fatal("court query promoted to canonical address")
+	}
+}

@@ -32,8 +32,9 @@ var BuildingFieldNames = []string{"name", "address", "purpose", "original_purpos
 // year_candidate is an explicitly unconfirmed year or a set of conflicting
 // alternatives. It does not fill years and is never a search target.
 // osm_start_date_milestone preserves the raw date from the exact frozen map;
-// it is contextual only and never fills years.
-var RegisterFieldNames = []string{"floors", "series", "opened", "heritage_status", "condominium_registered", "year_candidate", "osm_start_date_milestone"}
+// it is contextual only and never fills years. address_candidate is a
+// separately reviewed source address, never canonical identity or a target.
+var RegisterFieldNames = []string{"floors", "series", "opened", "heritage_status", "condominium_registered", "year_candidate", "osm_start_date_milestone", "address_candidate"}
 
 var allFieldNames = append(append([]string{}, BuildingFieldNames...), RegisterFieldNames...)
 
@@ -163,7 +164,30 @@ func GenericBuildingLabel(raw string) bool {
 	}
 	return false
 }
+
+// Only these exact separately reviewed Mytishchi address claims are
+// contextual candidates. No generic provider admission or query-URL bypass.
+func validMytishchiAddressCandidate(f ResearchFact) bool {
+	if f.Confidence != "source_reported" || f.Verified == nil || *f.Verified ||
+		f.Evidence != "mytishchi_supplemental_review" || f.Precision != "source_building_address_candidate" ||
+		f.Source.Match != "reviewed_exact_subject" {
+		return false
+	}
+	switch f.Source.SourceID {
+	case "082f14eb-ebab-40cc-a581-5ac7085c8344":
+		return f.Value == "Мытищи, 1-й проезд Матросова, 3" && f.Source.URL == "https://tochno.st/datasets/gisgkh"
+	case "34РВ-163/2021/pp.1,3,4":
+		return f.Value == "Мытищи, улица Колонцова, строение 4/95" && f.Source.URL == "https://mosreg.ru/download/document/1133269"
+	case "court-postal-address":
+		return f.Value == "Мытищи, улица Колонцова, 15" && f.Source.URL == "https://mitishy--mo.sudrf.ru/modules.php?name=info_court&rid=1"
+	}
+	return false
+}
 func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
+	if field == "address_candidate" && !validMytishchiAddressCandidate(f) {
+		return ResearchFact{}, false
+	}
+
 	// Contextual literal from the frozen Mytishchi OSM snapshot only. Never
 	// reinterpret it as a construction/completion date or promote a model.
 	if field == "osm_start_date_milestone" && (len(f.Value) != 10 || !validFactDate(f.Value) ||
@@ -174,7 +198,7 @@ func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
 		return ResearchFact{}, false
 	}
 
-	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || (!safeFactURL(f.Source.URL) && !safeReviewedPackFactURL(f) && !QueryPage(f.Source.URL)) || field == "name" && GenericBuildingLabel(f.Value) {
+	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || (!safeFactURL(f.Source.URL) && !safeReviewedPackFactURL(f) && !QueryPage(f.Source.URL) && !(field == "address_candidate" && validMytishchiAddressCandidate(f))) || field == "name" && GenericBuildingLabel(f.Value) {
 		return ResearchFact{}, false
 	}
 	f.Value = strings.TrimSpace(f.Value)
