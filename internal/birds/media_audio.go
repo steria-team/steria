@@ -79,13 +79,22 @@ func (m *MediaService) voices(ctx context.Context, sci string, r *MediaResult) e
 		}
 		slices.SortStableFunc(response.Recordings, func(a, b voice) int { return a.rank() - b.rank() })
 		seen := map[string]bool{}
+		// Check metadata before selecting the first five usable files.
+		// A known withdrawn/invalid recording is never retained on error.
+		for _, rec := range response.Recordings {
+			if _, ok := parseVoice(sci, rec); !ok {
+				if id, err := strconv.ParseUint(rec.ID, 10, 64); err == nil && id > 0 {
+					r.exclude("https://xeno-canto.org/" + rec.ID)
+				}
+			}
+		}
 		var failure error
 		for _, rec := range response.Recordings {
 			if seen[rec.ID] {
 				continue
 			}
 			v, ok := parseVoice(sci, rec)
-			if !ok {
+			if !ok || r.excluded[v.SourceURL] {
 				continue
 			}
 			seen[rec.ID] = true
@@ -103,8 +112,10 @@ func (m *MediaService) voices(ctx context.Context, sci string, r *MediaResult) e
 			}
 		}
 		if len(r.Recordings) > 0 || failure != nil {
+			r.markChecked("xeno-canto")
 			return failure
 		}
 	}
+	r.markChecked("xeno-canto")
 	return nil
 }

@@ -390,9 +390,7 @@ func mergeAsset(old asset, scientific string, m MediaResult, err error, now time
 		return a
 	}
 	if !m.PhotosChecked {
-		if len(old.Data.Photos) > 0 {
-			a.Data.Photos = old.Data.Photos
-		}
+		a.Data.Photos = preserveUnverified(m.Photos, old.Data.Photos, m)
 		if m.Russian == "" {
 			a.Data.Russian = old.Data.Russian
 		}
@@ -403,8 +401,32 @@ func mergeAsset(old asset, scientific string, m MediaResult, err error, now time
 			a.Data.TaxonID = old.Data.TaxonID
 		}
 	}
-	if !m.RecordingsChecked && len(old.Data.Recordings) > 0 {
-		a.Data.Recordings = old.Data.Recordings
+	if !m.RecordingsChecked {
+		a.Data.Recordings = preserveUnverified(m.Recordings, old.Data.Recordings, m)
 	}
+	// Transient metadata bookkeeping must not enter persisted state.
+	a.Data.checkedSources, a.Data.excluded = nil, nil
 	return a
+}
+
+// Cached media may survive a metadata outage, not a successful source
+// selection or an explicit disqualification for that source object.
+// Retain at most five, keeping current verified metadata ahead of stale items.
+func preserveUnverified(fresh, previous []Media, m MediaResult) []Media {
+	out := slices.Clone(fresh)
+	for _, v := range previous {
+		if len(out) == 5 {
+			break
+		}
+		if m.checkedSources[v.Source] || m.excluded[v.SourceURL] {
+			continue
+		}
+		if slices.ContainsFunc(out, func(item Media) bool {
+			return item.SourceURL == v.SourceURL && item.Source == v.Source
+		}) {
+			continue
+		}
+		out = append(out, v)
+	}
+	return out
 }

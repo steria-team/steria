@@ -30,13 +30,32 @@ type Media struct {
 	ThumbnailKey string `json:"thumbnail_key,omitempty"`
 }
 type MediaResult struct {
-	reused                           map[string]bool
+	reused map[string]bool
+	// A metadata pass and a file download may fail independently. Never
+	// keep an old file whose source has responded with a new selection,
+	// or whose exact identity was explicitly rejected by current metadata.
+	checkedSources, excluded         map[string]bool
 	PhotosChecked, RecordingsChecked bool `json:"-"`
 	Family                           string
 	Russian                          string
 	TaxonID                          int
 	Photos, Recordings               []Media
 }
+
+func (r *MediaResult) markChecked(source string) {
+	if r.checkedSources == nil {
+		r.checkedSources = map[string]bool{}
+	}
+	r.checkedSources[source] = true
+}
+
+func (r *MediaResult) exclude(sourceURL string) {
+	if r.excluded == nil {
+		r.excluded = map[string]bool{}
+	}
+	r.excluded[sourceURL] = true
+}
+
 type MediaService struct {
 	bucket        *birdBucket
 	token         string

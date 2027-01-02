@@ -85,6 +85,7 @@ func (m *MediaService) photos(ctx context.Context, sci string, r *MediaResult) e
 		break
 	}
 	if r.TaxonID == 0 {
+		r.markChecked("iNaturalist")
 		return nil
 	}
 	var obs struct {
@@ -98,6 +99,9 @@ func (m *MediaService) photos(ctx context.Context, sci string, r *MediaResult) e
 	if obs.Results == nil {
 		result = errMedia
 	}
+	if result == nil {
+		r.markChecked("iNaturalist")
+	}
 	for _, o := range obs.Results {
 		if o.Taxon.ID == r.TaxonID {
 			photos = append(photos, o.Photos...)
@@ -105,11 +109,16 @@ func (m *MediaService) photos(ctx context.Context, sci string, r *MediaResult) e
 	}
 	seen := map[int]bool{}
 	for _, photo := range photos {
+		if _, ok := inatPhoto(photo); !ok && photo.ID > 0 {
+			r.exclude("https://www.inaturalist.org/photos/" + strconv.Itoa(photo.ID))
+		}
+	}
+	for _, photo := range photos {
 		if seen[photo.ID] {
 			continue
 		}
 		v, ok := inatPhoto(photo)
-		if !ok {
+		if !ok || r.excluded[v.SourceURL] {
 			continue
 		}
 		seen[photo.ID] = true
@@ -163,6 +172,7 @@ func (m *MediaService) commons(ctx context.Context, sci string, r *MediaResult) 
 	if answer.Error != nil || answer.Query.Pages == nil && answer.BatchComplete == nil {
 		return errMedia
 	}
+	r.markChecked("Wikimedia Commons")
 	for _, page := range answer.Query.Pages {
 		for _, v := range page.ImageInfo {
 			author := strings.TrimSpace(html.UnescapeString(tags.ReplaceAllString(v.ExtMetadata["Artist"].Value, "")))
