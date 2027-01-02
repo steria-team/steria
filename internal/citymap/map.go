@@ -352,7 +352,7 @@ func readFeatures(reader io.Reader, c *City, idx *cityIndex, legacy *houses.Inde
 					if f.ID == samuiReviewedPagodaID {
 						idx.reviewedSamuiSource = raw.reviewedSource()
 					}
-					if _, reviewed := samuiSiteAddresses[f.ID]; reviewed {
+					if _, reviewed := reviewedSamuiSiteAddress(f.ID); reviewed {
 						if idx.samuiSiteAddressBindings == nil {
 							idx.samuiSiteAddressBindings = make(map[string]*samuiReviewedSourceBinding)
 						}

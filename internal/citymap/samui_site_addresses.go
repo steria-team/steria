@@ -11,11 +11,22 @@ const samuiPlacesSourceURL = "https://docs.overturemaps.org/blog/2026/12/16/rele
 const samuiPlacesLicenseURL = "https://cdla.dev/permissive-2-0/"
 
 type samuiSiteAddress struct {
-	way, geometry, footprintName string
-	version                      int
-	anchorID, anchorName         string
-	anchorVersion                int
-	place, address, gers, match  string
+	way, geometry, footprintName                               string
+	version                                                    int
+	anchorID, anchorName                                       string
+	anchorVersion                                              int
+	place, address, gers, match                                string
+	anchorReason, operatorURL, operatorTitle, operatorSourceID string
+}
+
+// Prefer the unchanged previous wave if two static maps ever overlap.
+// New sources cannot replace an existing Overture observation.
+func reviewedSamuiSiteAddress(id string) (samuiSiteAddress, bool) {
+	if entry, ok := samuiSiteAddresses[id]; ok {
+		return entry, true
+	}
+	entry, ok := samuiOperatorSiteAddresses[id]
+	return entry, ok
 }
 
 // attachSamuiSiteAddress is a read-only card projection, after building facts
@@ -27,7 +38,7 @@ func (m *Map) attachSamuiSiteAddress(d Detail) Detail {
 		m.osm.snapshot != curatedOSMSnapshot || m.osm.footprintsSHA256 != reviewedOperatorFootprintsSHA256 {
 		return d
 	}
-	entry, ok := samuiSiteAddresses[d.ID]
+	entry, ok := reviewedSamuiSiteAddress(d.ID)
 	idx := m.indexes["samui"]
 	if !ok || idx == nil {
 		return d
@@ -51,7 +62,8 @@ func (m *Map) attachSamuiSiteAddress(d Detail) Detail {
 	}
 	if entry.anchorID != "" {
 		if anchor.Decision != "accepted" || anchor.Scope != "site" || anchor.SourceID != entry.anchorID ||
-			anchor.SourceVersion != entry.anchorVersion || anchor.Name != entry.anchorName || anchor.Address != "" {
+			anchor.SourceVersion != entry.anchorVersion || anchor.Name != entry.anchorName || anchor.Address != "" ||
+			entry.anchorReason != "" && anchor.Reason != entry.anchorReason {
 			return d
 		}
 	} else if anchor.Decision != "rejected" || anchor.Reason != "no_unique_public_poi" || strings.TrimSpace(entry.footprintName) == "" {
@@ -73,6 +85,15 @@ func (m *Map) attachSamuiSiteAddress(d Detail) Detail {
 		CheckedAt: "2027-01-01", Evidence: "source_dataset", Precision: "associated_site_address",
 		Source: Source{URL: samuiPlacesSourceURL, Title: "Overture Maps Places", SourceID: entry.gers, Match: entry.match,
 			License: "CDLA-Permissive-2.0", LicenseURL: samuiPlacesLicenseURL, Snapshot: "2026-12-16"},
+	}
+	if entry.operatorURL != "" {
+		// Only the three separately pinned operator rows reach this branch.
+		// Their address is an ordinary published fact, not a TAT/Overture
+		// licensed dataset claim; no invented license or GERS source ID.
+		fact.CheckedAt = "2027-01-02"
+		fact.Evidence = "reviewed_operator_site_address"
+		fact.Source = Source{URL: entry.operatorURL, Title: entry.operatorTitle, SourceID: entry.operatorSourceID,
+			Match: entry.match, Snapshot: "2027-01-02"}
 	}
 	d.SiteInfo = maps.Clone(d.SiteInfo)
 	if d.SiteInfo == nil {
