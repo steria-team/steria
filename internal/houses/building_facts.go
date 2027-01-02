@@ -31,7 +31,9 @@ var BuildingFieldNames = []string{"name", "address", "purpose", "original_purpos
 // of construction and never fills "years".
 // year_candidate is an explicitly unconfirmed year or a set of conflicting
 // alternatives. It does not fill years and is never a search target.
-var RegisterFieldNames = []string{"floors", "series", "opened", "heritage_status", "condominium_registered", "year_candidate"}
+// osm_start_date_milestone preserves the raw date from the exact frozen map;
+// it is contextual only and never fills years.
+var RegisterFieldNames = []string{"floors", "series", "opened", "heritage_status", "condominium_registered", "year_candidate", "osm_start_date_milestone"}
 
 var allFieldNames = append(append([]string{}, BuildingFieldNames...), RegisterFieldNames...)
 
@@ -162,6 +164,16 @@ func GenericBuildingLabel(raw string) bool {
 	return false
 }
 func cleanClaim(field string, f ResearchFact) (ResearchFact, bool) {
+	// Contextual literal from the frozen Mytishchi OSM snapshot only. Never
+	// reinterpret it as a construction/completion date or promote a model.
+	if field == "osm_start_date_milestone" && (len(f.Value) != 10 || !validFactDate(f.Value) ||
+		f.Confidence != "source_reported" || f.Verified == nil || *f.Verified ||
+		f.Evidence != "mytishchi_city_year_review" || f.Precision != "source_osm_start_date_literal" ||
+		f.Source.Title != "OpenStreetMap: дата start_date, не год постройки" || f.Source.Snapshot != "2027-01-01T00:04:00Z" ||
+		!strings.HasPrefix(f.Source.URL, "https://www.openstreetmap.org/way/") && !strings.HasPrefix(f.Source.URL, "https://www.openstreetmap.org/relation/")) {
+		return ResearchFact{}, false
+	}
+
 	if !BuildingField(field) || !safeFactText(strings.TrimSpace(f.Value), 300) || (!safeFactURL(f.Source.URL) && !safeReviewedPackFactURL(f) && !QueryPage(f.Source.URL)) || field == "name" && GenericBuildingLabel(f.Value) {
 		return ResearchFact{}, false
 	}

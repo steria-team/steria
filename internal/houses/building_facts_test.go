@@ -112,3 +112,25 @@ func TestReviewedFreeMunicipalCitationKeepsExactPageOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestOSMMilestoneIsLiteralContextOnly(t *testing.T) {
+	no := false
+	f := ResearchFact{Value: "2020-01-15", Confidence: "source_reported", Verified: &no, CheckedAt: "2027-01-02", Evidence: "mytishchi_city_year_review", Precision: "source_osm_start_date_literal", Source: ResearchSource{URL: "https://www.openstreetmap.org/relation/1", Title: "OpenStreetMap: дата start_date, не год постройки", SourceID: "relation-1", Snapshot: "2027-01-01T00:04:00Z"}}
+	field := "osm_start_date_milestone"
+	v := BuildBuildingFacts(map[string][]ResearchFact{field: {f}})
+	if v[field].Value != f.Value || v["years"].Value != "" || v[field].Sources[0].IsVerified() {
+		t.Fatal(v)
+	}
+	for _, mutate := range []func(*ResearchFact){
+		func(f *ResearchFact) { f.Value = "2020" }, func(f *ResearchFact) { f.Value = "2020-99-99" },
+		func(f *ResearchFact) { f.Confidence = "ai_found" }, func(f *ResearchFact) { f.Verified = nil }, func(f *ResearchFact) { yes := true; f.Verified = &yes },
+		func(f *ResearchFact) { f.Evidence = "bad" }, func(f *ResearchFact) { f.Precision = "source_building_year" },
+		func(f *ResearchFact) { f.Source.Title = "date" }, func(f *ResearchFact) { f.Source.Snapshot = "bad" }, func(f *ResearchFact) { f.Source.URL = "https://example.org" },
+	} {
+		v := f
+		mutate(&v)
+		if BuildBuildingFacts(map[string][]ResearchFact{field: {v}})[field].Value != "" {
+			t.Fatal("unreviewed literal accepted", v)
+		}
+	}
+}

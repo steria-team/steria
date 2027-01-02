@@ -124,6 +124,59 @@ func TestMytishchiReviewedPhotoHTTP(t *testing.T) {
 		}
 	}
 
+	// Citywide wave: known year, near and unaddressed candidates, corroboration
+	// and a differing source-reported construction year with retained OSM year.
+	for _, tc := range []struct{ id, year, candidate, milestone, guid string }{
+		{"msk-osm-relation-12511483", "2020", "", "2020-01-15", "25021a37-8eb7-44be-af91-86959e5f2506"},
+		{"msk-osm-relation-17368964", "", "2022", "2023-01-10", "1e6cb674-d677-4a9b-8a9e-fd1d52b1237b"},
+		{"msk-osm-way-111477881", "", "1974", "", "69864260-a77f-49ff-b07d-2204cfe1781a"},
+		{"msk-osm-relation-12731125", "2016", "", "", "28cc2d5f-b501-4d26-9997-131ac1803645"},
+		{"msk-osm-relation-7374378", "2018", "2017", "", "4f04a193-a6a1-42d6-a72c-16401d566149"},
+	} {
+		for _, mode := range []string{"expanded", "balanced", "strict", "expanded"} {
+			path := "/v1/building-research/" + tc.id + "?city=msk&accuracy=" + mode
+			a := readAPIResponse[citymap.UnifiedDetail](t, sessionRequest(app, "GET", path, owner), 200)
+			g := readAPIResponse[publicUnifiedDTO](t, sessionRequest(app, "GET", path, guest), 200)
+			if g.SearchAvailable || g.FreeSearchAvailable || g.EntryAvailable || g.Reason != "public_read_only" {
+				t.Fatal("guest search opened", tc.id)
+			}
+			year, candidate, milestone := tc.year, tc.candidate, tc.milestone
+			if mode == "strict" {
+				year = ""
+			}
+			if mode != "expanded" {
+				candidate = ""
+				milestone = ""
+			}
+			for key, want := range map[string]string{"years": year, "year_candidate": candidate, "osm_start_date_milestone": milestone} {
+				if a.BuildingFacts[key].Value != want || g.BuildingFacts[key].Value != want {
+					t.Fatal("citywide HTTP projection", tc.id, mode, key, want, a.BuildingFacts[key], g.BuildingFacts[key])
+				}
+			}
+			if mode == "expanded" {
+				field := "years"
+				if tc.candidate != "" {
+					field = "year_candidate"
+				}
+				found := false
+				for _, src := range g.BuildingFacts[field].Sources {
+					if src.Source.SourceID == tc.guid && src.Confidence == "source_reported" && src.Verified != nil && !*src.Verified {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatal("registry provenance missing", tc.id, g.BuildingFacts[field])
+				}
+				if tc.milestone != "" && (len(g.BuildingFacts["osm_start_date_milestone"].Sources) != 1 || !strings.Contains(g.BuildingFacts["osm_start_date_milestone"].Sources[0].Source.Title, "не год постройки")) {
+					t.Fatal("OSM date semantics lost", tc.id)
+				}
+			}
+			if containsPublicKey(a.MissingFields, "years") != (year == "") || containsPublicKey(a.MissingFields, "year_candidate") || containsPublicKey(a.MissingFields, "osm_start_date_milestone") {
+				t.Fatal("search semantics changed", tc.id, mode, a.MissingFields)
+			}
+		}
+	}
+
 	for _, id := range []string{"msk-osm-way-137207963", "msk-osm-way-371905930", "msk-osm-way-49696071", "msk-osm-way-643163581"} {
 		var baseline []byte
 		for _, token := range []string{owner, guest} {
