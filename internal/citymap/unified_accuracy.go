@@ -242,7 +242,7 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 		if k == "name" || k == "address" {
 			continue
 		} // exact map identity is never mode-dependent
-		if k == "year_candidate" || k == "osm_start_date_milestone" {
+		if k == "year_candidate" || k == "osm_start_date_milestone" || k == "address_candidate" {
 			// Candidates are contextual observations, never a confirmed year.
 			// Even malformed confidence cannot expose them in nonexpanded mode.
 			visible[k] = houses.BuildingFact{Confidence: "unknown"}
@@ -288,7 +288,7 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 			}
 		}
 	}
-	visibilityFields := append(append([]string{}, unifiedFields...), "heritage_status", "year_candidate", "osm_start_date_milestone")
+	visibilityFields := append(append([]string{}, unifiedFields...), "heritage_status", "year_candidate", "osm_start_date_milestone", "address_candidate")
 	if accuracy == "strict" {
 		visibilityFields = append(append([]string{}, unifiedFields...), houses.RegisterFieldNames...)
 	}

@@ -9,8 +9,8 @@ import (
 	"github.com/steria-team/steria/internal/houses"
 )
 
-// Four separately reviewed, licensed, dated images on Vera Voloshinoy
-// Street. The archived preview is immutable, not a claim of present-day
+// Independently reviewed, licensed, dated images in Mytishchi.
+// Four street pins and 63 later citywide pins remain separately immutable. The archived preview is immutable, not a claim of present-day
 // appearance; an offline copy cannot become a different source image.
 // The original file/author/license remain explicit. No API discovery,
 // third-party request, persistent write, or paid search on a card read.
@@ -29,9 +29,10 @@ type mytishchiPhotoPin struct {
 	captureDate, visualScope, originalSHA1, previewSHA256 string
 	previewBytes                                          int
 	asset                                                 string
+	provider, checkedAt, sourceDate                       string
 }
 
-var mytishchiPhotoPins = []mytishchiPhotoPin{
+var mytishchiPhotoPins = append([]mytishchiPhotoPin{
 	{
 		id: "msk-osm-way-137207963", address: "Мытищи, улица Веры Волошиной, 56", rawName: "",
 		sourceURL: "https://www.openstreetmap.org/way/137207963", geometrySHA256: "9d66a6a995119a0634691145dd349f9a4887f8f4f00183338824c80fbccc30da",
@@ -64,7 +65,7 @@ var mytishchiPhotoPins = []mytishchiPhotoPin{
 		captureDate: "2016-10-12", visualScope: "Историческое фото: здание в процессе строительства в 2016 году. Это не современный фасад. Уменьшенная копия без кадрирования.",
 		originalSHA1: "1ddb00197deed783fab34b642b311984c8c20fdc", previewSHA256: "19d5a4a2c5a0e0d4565dc03499b9d9a9211952c15d1ed76ddfd6e733890470ce", previewBytes: 173833, asset: "37-preview.jpg",
 	},
-}
+}, mytishchiCityPhotoPins...)
 
 func findMytishchiPhotoPin(id string) (mytishchiPhotoPin, bool) {
 	for _, p := range mytishchiPhotoPins {
@@ -112,17 +113,25 @@ func (m *Map) attachMytishchiReviewedPhoto(d Detail, h houses.House) (Detail, bo
 		return d, false
 	}
 	no := false
+	checkedAt, provider := p.checkedAt, p.provider
+	if provider == "" {
+		checkedAt, provider = mytishchiPhotoCheckedAt, "Wikimedia Commons"
+	}
 	h.Photo = &houses.Photo{
 		ID: h.ID(), URL: houses.PhotoPath + h.ID(), Source: p.originalURL,
 		Page: p.page, OriginalURL: p.originalURL, Author: p.author, License: p.license,
 		LicenseURL: p.licenseURL, CaptureDate: p.captureDate, VisualScope: p.visualScope,
-		CurrentAppearanceVerified: &no, CheckedAt: mytishchiPhotoCheckedAt,
+		CurrentAppearanceVerified: &no, CheckedAt: checkedAt,
 		CoordinateKind: "building_subject", IdentityBasis: "reviewed_exact_subject", SubjectID: p.id,
 		SourceSHA1: p.originalSHA1, SourceSHA256: p.previewSHA256, SourceBytes: p.previewBytes,
 		LocalAsset: p.asset, Usage: houses.PhotoDisplayOnly,
 	}
 	d.PhotoStatus = "ready"
-	d.Sources = append(d.Sources, Source{URL: p.page, Title: "Wikimedia Commons · " + p.license + " · " + p.visualScope, License: p.license, LicenseURL: p.licenseURL, Snapshot: p.captureDate})
+	sourceDate := p.captureDate
+	if p.sourceDate != "" {
+		sourceDate = p.sourceDate
+	}
+	d.Sources = append(d.Sources, Source{URL: p.page, Title: provider + " · " + p.license + " · " + p.visualScope, License: p.license, LicenseURL: p.licenseURL, Snapshot: sourceDate})
 	h.ResearchSources = d.Sources
 	d.House = h
 	return d, true
@@ -157,7 +166,7 @@ func checkedMytishchiPhotoBytes(p mytishchiPhotoPin) ([]byte, error) {
 	return raw, nil
 }
 
-// MytishchiReviewedPhotoVisualScope exposes only the four public, literal
+// MytishchiReviewedPhotoVisualScope exposes only the reviewed public, literal
 // scope strings, even when a card passes through the guest JSON projection
 // (where the internal local asset marker is not serialized).
 func MytishchiReviewedPhotoVisualScope(h houses.House) string {

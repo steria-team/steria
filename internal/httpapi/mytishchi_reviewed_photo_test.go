@@ -177,7 +177,124 @@ func TestMytishchiReviewedPhotoHTTP(t *testing.T) {
 		}
 	}
 
-	for _, id := range []string{"msk-osm-way-137207963", "msk-osm-way-371905930", "msk-osm-way-49696071", "msk-osm-way-643163581"} {
+	// Four supplemental dated/qualified source facts and one court without a year.
+	for _, tc := range []struct{ id, year, precision, candidate, rawAddress, sourceURL string }{
+		{"msk-osm-way-143812937", "конец XIX – начало XX вв.", "source_construction_period_current_building", "", "Мытищи, Ульяновская улица, 79", "https://mosreg.ru/download/document/1361144"},
+		{"msk-osm-way-995878022", "1910-е годы", "source_construction_period_current_building", "", "Мытищи, Железнодорожная улица, 55", "https://mosreg.ru/download/document/1361771"},
+		{"msk-osm-way-1555328948", "1949", "source_building_year", "Мытищи, 1-й проезд Матросова, 3", "", "https://tochno.st/datasets/gisgkh"},
+		{"msk-osm-way-395004956", "1896–1898", "construction_year_range", "Мытищи, улица Колонцова, строение 4/95", "", "https://mosreg.ru/download/document/1133269"},
+		{"msk-osm-way-127293015", "", "", "Мытищи, улица Колонцова, 15", "Мытищи, улица Абрамова, 1/15", "https://mitishy--mo.sudrf.ru/modules.php?name=info_court&rid=1"},
+	} {
+		for _, role := range []string{owner, guest} {
+			r := sessionRequest(app, "GET", "/v1/feature/"+tc.id+"?city=msk", role)
+			var detail struct{ House houses.House }
+			if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &detail) != nil || detail.House.Address != tc.rawAddress || detail.House.Photo == nil {
+				t.Fatal(tc.id, r.Code, detail.House.Address)
+			}
+			if tc.candidate != "" && strings.Contains(detail.House.Photo.VisualScope, strings.TrimPrefix(tc.candidate, "Мытищи, ")) {
+				t.Fatal("alternate address leaked in photo scope", tc.id)
+			}
+
+		}
+		for _, mode := range []string{"expanded", "balanced", "strict", "expanded"} {
+			path := "/v1/building-research/" + tc.id + "?city=msk&accuracy=" + mode
+			a := readAPIResponse[citymap.UnifiedDetail](t, sessionRequest(app, "GET", path, owner), 200)
+			g := readAPIResponse[publicUnifiedDTO](t, sessionRequest(app, "GET", path, guest), 200)
+			year, candidate := tc.year, tc.candidate
+			if mode == "strict" {
+				year = ""
+			}
+			if mode != "expanded" {
+				candidate = ""
+			}
+			for key, want := range map[string]string{"years": year, "address_candidate": candidate} {
+				own, pub := a.BuildingFacts[key], g.BuildingFacts[key]
+				if own.Value != want || pub.Value != want {
+					t.Fatal(tc.id, mode, key, own, pub)
+				}
+				if want != "" {
+					precision := tc.precision
+					if key == "address_candidate" {
+						precision = "source_building_address_candidate"
+					}
+					if len(pub.Sources) != 1 || pub.Confidence != "source_reported" || pub.Sources[0].Precision != precision || pub.Sources[0].Evidence != "mytishchi_supplemental_review" || pub.Sources[0].Source.URL != tc.sourceURL || pub.Sources[0].Verified == nil || *pub.Sources[0].Verified {
+						t.Fatal(tc.id, mode, key, pub)
+					}
+				} else if key == "address_candidate" && tc.candidate != "" && !containsPublicKey(g.FilteredFields, key) {
+					t.Fatal("missing candidate visibility guard", tc.id, mode)
+				}
+			}
+			if g.SearchAvailable || g.FreeSearchAvailable || g.EntryAvailable || g.Reason != "public_read_only" || containsPublicKey(a.FoundFields, "address_candidate") || containsPublicKey(a.MissingFields, "address_candidate") || containsPublicKey(a.MissingFields, "years") != (year == "") {
+				t.Fatal(tc.id, mode, "search semantics changed", a.MissingFields)
+			}
+		}
+	}
+
+	for _, id := range []string{"msk-osm-way-137207963", "msk-osm-way-371905930", "msk-osm-way-49696071", "msk-osm-way-643163581",
+		"msk-osm-relation-12511483",
+		"msk-osm-relation-12511705",
+		"msk-osm-relation-17547554",
+		"msk-osm-relation-17779173",
+		"msk-osm-relation-17870032",
+		"msk-osm-relation-3277226",
+		"msk-osm-way-127161468",
+		"msk-osm-way-127293015",
+		"msk-osm-way-127601982",
+		"msk-osm-way-1297193097",
+		"msk-osm-way-1424757398",
+		"msk-osm-way-143812937",
+		"msk-osm-way-143812949",
+		"msk-osm-way-1555328948",
+		"msk-osm-way-219532152",
+		"msk-osm-way-321773382",
+		"msk-osm-way-332170705",
+		"msk-osm-way-35603781",
+		"msk-osm-way-35603786",
+		"msk-osm-way-35603905",
+		"msk-osm-way-356269872",
+		"msk-osm-way-37516938",
+		"msk-osm-way-395004956",
+		"msk-osm-way-41749464",
+		"msk-osm-way-442785977",
+		"msk-osm-way-492677356",
+		"msk-osm-way-49776109",
+		"msk-osm-way-49776163",
+		"msk-osm-way-50291680",
+		"msk-osm-way-50293776",
+		"msk-osm-way-50312436",
+		"msk-osm-way-50323109",
+		"msk-osm-way-50345093",
+		"msk-osm-way-50554096",
+		"msk-osm-way-50554180",
+		"msk-osm-way-50554217",
+		"msk-osm-way-50726928",
+		"msk-osm-way-50906038",
+		"msk-osm-way-51272904",
+		"msk-osm-way-51273008",
+		"msk-osm-way-51273010",
+		"msk-osm-way-51274056",
+		"msk-osm-way-51274057",
+		"msk-osm-way-52060275",
+		"msk-osm-way-56751812",
+		"msk-osm-way-56751814",
+		"msk-osm-way-61599498",
+		"msk-osm-way-690164321",
+		"msk-osm-way-72488302",
+		"msk-osm-way-72488306",
+		"msk-osm-way-767953349",
+		"msk-osm-way-83270814",
+		"msk-osm-way-86094090",
+		"msk-osm-way-86094092",
+		"msk-osm-way-91500312",
+		"msk-osm-way-91742483",
+		"msk-osm-way-91742617",
+		"msk-osm-way-91742664",
+		"msk-osm-way-91742803",
+		"msk-osm-way-91742849",
+		"msk-osm-way-91745233",
+		"msk-osm-way-925878655",
+		"msk-osm-way-995878022",
+	} {
 		var baseline []byte
 		for _, token := range []string{owner, guest} {
 			r := sessionRequest(app, "GET", "/v1/feature/"+id+"?city=msk", token)
@@ -188,10 +305,24 @@ func TestMytishchiReviewedPhotoHTTP(t *testing.T) {
 				t.Fatal(id, r.Code, r.Body)
 			}
 			photo := d.House.Photo
-			if photo.VisualScope == "" || photo.CaptureDate == "" || photo.CurrentAppearanceVerified == nil || *photo.CurrentAppearanceVerified || photo.LicenseURL == "" || photo.Author == "" || !strings.HasPrefix(photo.Page, "https://commons.wikimedia.org/wiki/File:") {
+			if strings.HasPrefix(photo.Page, "https://domophoto.ru/photo/") || strings.HasPrefix(photo.Page, "https://xn--d1aqfbaa1ao.xn--p1ai/photo/") {
+				if photo.License != "CC BY-SA 4.0" || photo.LicenseURL != "https://creativecommons.org/licenses/by-sa/4.0/" {
+					t.Fatal("UI photo contract license", id, photo.License, photo.LicenseURL)
+				}
+			}
+			// Exact actual HTTP JSON for UI contract review (visible only
+			// with go test -v); no live request or fixture substitution.
+			if id == "msk-osm-way-1424757398" || id == "msk-osm-way-1555328948" || id == "msk-osm-way-127293015" || id == "msk-osm-way-395004956" || id == "msk-osm-way-37516938" || id == "msk-osm-way-41749464" {
+				role := "owner"
+				if token == guest {
+					role = "guest"
+				}
+				t.Logf("PHOTO_CONTRACT %s %s %s", id, role, r.Body.String())
+			}
+			if photo.VisualScope == "" || (photo.CaptureDate == "" && !strings.Contains(photo.VisualScope, "дата съёмки неизвестна")) || photo.CurrentAppearanceVerified == nil || *photo.CurrentAppearanceVerified || photo.LicenseURL == "" || photo.Author == "" || !(strings.HasPrefix(photo.Page, "https://commons.wikimedia.org/wiki/File:") || strings.HasPrefix(photo.Page, "https://domophoto.ru/photo/") || strings.HasPrefix(photo.Page, "https://xn--d1aqfbaa1ao.xn--p1ai/photo/")) {
 				t.Fatal(photo)
 			}
-			if id == "msk-osm-way-643163581" && !strings.Contains(photo.VisualScope, "строительства") {
+			if (id == "msk-osm-way-643163581" || id == "msk-osm-way-1424757398") && !strings.Contains(photo.VisualScope, "строительства") {
 				t.Fatal("historical context omitted")
 			}
 			if strings.Contains(r.Body.String(), "local_asset") {

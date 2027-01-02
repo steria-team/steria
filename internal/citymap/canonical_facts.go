@@ -197,6 +197,9 @@ func (m *Map) canonicalDetail(d Detail) Detail {
 	if r, ok := m.cityYearRecord(d.City, d.ID); ok {
 		h.BuildingFacts = mergeCityYearRecord(h.BuildingFacts, r)
 	}
+	if extra := m.mytishchiSupplementalClaims(d.City, d.ID); len(extra) > 0 {
+		h.BuildingFacts = mergeMytishchiSupplementalClaims(h.BuildingFacts, extra)
+	}
 	// Thai registry facts are contextual/qualified read-only claims.
 	// Apply after existing immutable and saved claims: no overwrite.
 	if extra := m.bangkokRegisterClaims(d.City, d.ID); len(extra) > 0 {
