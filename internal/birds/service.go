@@ -87,6 +87,7 @@ func Open(getenv func(string) string) *Service {
 		s.stats.record("ebird", kind, status, elapsed, hit, n)
 	}
 	s.media = NewMediaService(getenv, s.stats.record)
+	s.media.loadQuota(s.dir)
 	s.reloadMediaState()
 	return s
 }
@@ -136,11 +137,13 @@ func (s *Service) set(enabled bool) error {
 
 // Run starts only after the listener has successfully opened. The media
 // worker is independent: collecting photos cannot delay map data or startup.
-func (s *Service) Run(ctx context.Context) {
+func (s *Service) Run(ctx context.Context) { s.run(ctx, time.Minute) }
+
+func (s *Service) run(ctx context.Context, interval time.Duration) {
 	if s.api == nil {
 		return
 	}
-	ticker := time.NewTicker(time.Minute)
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	var cancel context.CancelFunc
 	var lock *os.File
@@ -173,6 +176,7 @@ func (s *Service) Run(ctx context.Context) {
 				// process was waiting during a rolling deploy. Reload only
 				// after acquiring its advisory lock, before any writes.
 				s.reloadMediaState()
+				s.media.loadQuota(s.dir)
 				log.Print("birds sync acquired exclusive persistent directory")
 			}
 		}

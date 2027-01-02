@@ -57,14 +57,16 @@ func (r *MediaResult) exclude(sourceURL string) {
 }
 
 type MediaService struct {
-	bucket        *birdBucket
-	token         string
-	client        *http.Client
-	report        func(string, string, int, time.Duration, bool, int)
-	mu            sync.Mutex
-	next, blocked map[string]time.Time
-	interval      time.Duration
-	costs         []mediaCost
+	bucket          *birdBucket
+	token           string
+	client          *http.Client
+	report          func(string, string, int, time.Duration, bool, int)
+	mu              sync.Mutex
+	next, blocked   map[string]time.Time
+	interval        time.Duration
+	costs           []mediaCost
+	quotaDir        string
+	quotaUnreadable bool
 }
 type mediaCost struct {
 	at    time.Time
@@ -131,32 +133,6 @@ func (m *MediaService) admit(ctx context.Context, source string) error {
 		return errMedia
 	}
 	return nil
-}
-
-// Reserve before reading a byte. The windows roll rather than reset at midnight.
-func (m *MediaService) budget(n int64) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	now := time.Now()
-	day, hour := n, n
-	live := m.costs[:0]
-	for _, item := range m.costs {
-		age := now.Sub(item.at)
-		if age >= 24*time.Hour {
-			continue
-		}
-		live = append(live, item)
-		day += item.bytes
-		if age < time.Hour {
-			hour += item.bytes
-		}
-	}
-	m.costs = live
-	if day > 24_000_000_000 || hour > 5_000_000_000 {
-		return false
-	}
-	m.costs = append(live, mediaCost{now, n})
-	return true
 }
 
 // Only fixed labels and counts enter the log. Never use the query,
