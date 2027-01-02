@@ -1333,6 +1333,11 @@ func (m *Map) HouseByID(id string) (houses.House, bool) {
 		}
 	}
 	if !ok {
+		if pinned, exists := mytishchiPhotoFeatureByHouseID(id); exists {
+			city, feature, ok = "msk", pinned, true
+		}
+	}
+	if !ok {
 		return houses.House{}, false
 	}
 	d, ok := m.Detail(city, feature)
