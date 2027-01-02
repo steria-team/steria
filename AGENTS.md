@@ -264,3 +264,16 @@ The owner: «главное чтобы гость авторизовался в 
 The owner: «старый каталог петербурга считаем проверенным и достоверным». `LegacyBuildingFacts` marks its name, address, years, style and architect as `verified`, for the owner and for guests. A purpose guessed from the name or found by an AI is not from the catalogue and keeps its own confidence. The same source imported for other cities stays `source_reported`.
 
 Strict accuracy shows only facts with a verified source, in every city. It is a way to display: it never changes stored facts, search targets, jobs or costs. A hidden field must not come back through the unfiltered base card. Balanced and expanded are unchanged.
+
+## Commissioning-year estimates (owner, 2 January 2027)
+
+If an established construction year is absent, an independently reviewed
+commissioning year may be presented as an estimated construction year
+(`source_reported`, unverified, approximate) on the same physical building,
+with its commissioning meaning explicit in the extended source/reliability
+details. It never replaces a known actual year or resolves a conflict; do not
+promote a probable physical match into the primary field. Such probable
+observations remain separate expanded-only candidates. A legal permit date,
+actual commissioning, opening and completion are distinct events. Do not
+fabricate a precise day of construction or retroactively migrate existing
+other-city/provider records. Strict continues to show only verified sources.
