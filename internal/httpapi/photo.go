@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 )
 
@@ -175,6 +176,13 @@ func (proxy *photoProxy) run(load *photoLoad, photo *houses.Photo) {
 
 // fetch loads the photo and, when asked to come back in a moment, does so once.
 func (proxy *photoProxy) fetch(ctx context.Context, photo *houses.Photo) (*photoFile, error) {
+	if photo.LocalAsset != "" {
+		raw, err := citymap.MytishchiReviewedPhotoBytes(photo)
+		if err != nil {
+			return nil, err
+		}
+		return &photoFile{photoCacheKey(photo), "image/jpeg", raw}, nil
+	}
 	select {
 	case proxy.slots <- struct{}{}:
 		defer func() { <-proxy.slots }()

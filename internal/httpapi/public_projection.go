@@ -63,6 +63,7 @@ type publicPhotoDTO struct {
 	License                   string `json:"license"`
 	LicenseURL                string `json:"license_url"`
 	CaptureDate               string `json:"capture_date,omitempty"`
+	VisualScope               string `json:"visual_scope,omitempty"`
 	CurrentAppearanceVerified *bool  `json:"current_appearance_verified,omitempty"`
 }
 type publicPurposeDTO struct {
@@ -461,7 +462,8 @@ func publicPhotoOf(h houses.House) *publicPhotoDTO {
 		return nil
 	}
 	return &publicPhotoDTO{URL: p.URL, Page: publicCitation(p.Page), Author: publicText(p.Author, 200), License: publicText(p.License, 80),
-		LicenseURL: publicCitation(p.LicenseURL), CaptureDate: publicText(p.CaptureDate, 100), CurrentAppearanceVerified: p.CurrentAppearanceVerified}
+		LicenseURL: publicCitation(p.LicenseURL), CaptureDate: publicText(p.CaptureDate, 100), CurrentAppearanceVerified: p.CurrentAppearanceVerified,
+		VisualScope: citymap.MytishchiReviewedPhotoVisualScope(h)}
 }
 
 // Legacy scalar fields may contain baseline display values as well as
