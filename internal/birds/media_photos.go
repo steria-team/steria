@@ -138,7 +138,13 @@ func (m *MediaService) photos(ctx context.Context, sci string, r *MediaResult) e
 var ccPattern = regexp.MustCompile(`^https?://(?:www\.)?creativecommons\.org/licenses/(by(?:-nc)?(?:-nd|-sa)?)/([1-4]\.0|2\.5)/?$`)
 
 func creativeCommons(s string) (string, string) {
-	parts := ccPattern.FindStringSubmatch(strings.ToLower(strings.TrimSpace(s)))
+	s = strings.ToLower(strings.TrimSpace(s))
+	// A scheme-relative license is a URL reference, not a new license.
+	// Apply the same exact host/path allowlist after resolving to HTTPS.
+	if strings.HasPrefix(s, "//") {
+		s = "https:" + s
+	}
+	parts := ccPattern.FindStringSubmatch(s)
 	if len(parts) == 0 {
 		return "", ""
 	}

@@ -49,7 +49,11 @@ func parseVoice(sci string, v voice) (Media, bool) {
 		file = "https:" + file
 	}
 	u, err := url.Parse(file)
-	if err != nil || !safeBirdMedia(u) || !(file == src+"/download" || u.Host == "static.xeno-canto.org" && strings.Contains(u.Path, "/XC"+v.ID+"-")) {
+	// The two provider hosts must point to the exact recording download.
+	// Comparing complete strings also rejects queries, fragments, ports
+	// and userinfo on this alternative; the static-file rule is unchanged.
+	download := file == src+"/download" || file == "https://www.xeno-canto.org/"+v.ID+"/download"
+	if err != nil || !safeBirdMedia(u) || !(download || u.Host == "static.xeno-canto.org" && strings.Contains(u.Path, "/XC"+v.ID+"-")) {
 		return Media{}, false
 	}
 	length := 0
