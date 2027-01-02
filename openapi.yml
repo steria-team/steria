@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.49.0
+  version: 0.50.0
   description: |
     Все данные и медиа доступны только после входа через Яндекс; без сессии открыты вход, проверка версии и готовности, CORS. Владелец может всё. Гость, то есть любой другой вошедший через Яндекс, только читает: GET/HEAD из явного списка (города, карта, каталог, карточки, сведения здания, поиск адреса, архитекторы, назначение, фото, готовые рисунки). Остальное, включая любой платный запрос, отвечает гостю 403. Ответы гостю собираются отдельной проекцией без служебных полей и не кешируются. Когда гостевых чтений слишком много, ответ 503 с Retry-After. PUBLIC_READ_ONLY_ENABLED=false или PUBLIC_READ_ONLY_EMERGENCY_OFF=true оставляет доступ только владельцу. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2749,7 +2749,7 @@ components:
         site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
-          description: Только публичные сведения о месте или организации, не факты здания; address для Самуи — отдельно отмеченный вероятный адрес места, не адрес контура
+          description: Только публичные сведения о месте или организации, не факты здания; address для Самуи — отдельно отмеченный вероятный адрес места (Overture или индивидуально проверенная официальная страница оператора), не адрес контура; source_reported, verified=false, отображается клиентом только в expanded
           additionalProperties: {type: object}
         managed_site_available: {type: boolean}
         research_algorithm: {type: string, enum: [classic, managed]}
@@ -2818,7 +2818,7 @@ components:
         site_scope: {type: string, enum: [site, organization]}
         site_info:
           type: object
-          description: Публичные сведения о месте или организации; address для Самуи не является адресом отдельного здания
+          description: Публичные сведения о месте или организации; address для Самуи не является адресом отдельного здания; source_reported, verified=false, только expanded в клиенте
           additionalProperties: {type: object}
         research_info:
           type: object
