@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/steria-team/steria/internal/houses"
@@ -192,6 +193,22 @@ func TestVoloshinoyYearValidation(t *testing.T) {
 		func(d *voloshinoyYearData) { d.Records[2].Claims[0].Lat = 55.89 },
 		func(d *voloshinoyYearData) { d.Records[2].Claims[0].SourceID = "abc" },
 		func(d *voloshinoyYearData) { d.Records[2].Claims[0].URL = "https://example.org" },
+		// A page-shaped claim with an unrecognized kind reaches the
+		// explicit fail-closed fallback, not merely the coordinate guard.
+		func(d *voloshinoyYearData) { d.Records[2].Claims[0].Kind = "unknown_page_type" },
+		// A syntactically valid page-specific claim whose provenance is too
+		// long for the public canonical schema fails the round-trip guard.
+		func(d *voloshinoyYearData) { d.Records[2].Claims[0].SourceID += strings.Repeat("a", 181) },
+		// A valid, differently classified, unique row may not change the
+		// reviewed aggregate (17 primary records / five contextual records).
+		func(d *voloshinoyYearData) {
+			c := d.Records[0].Claims[0]
+			c.SourceID = "11111111-1111-4111-8111-111111111111"
+			if !c.valid(d.Records[2]) {
+				t.Fatal("count test did not reach valid claim gate")
+			}
+			d.Records[2].Claims = []voloshinoyYearClaim{c}
+		},
 	} {
 		check(mutate)
 	}
