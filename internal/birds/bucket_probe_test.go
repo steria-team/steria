@@ -49,6 +49,10 @@ func probeFixtureBucket(t *testing.T, mode string) (*birdBucket, *[]int) {
 				calls = append(calls, 2)
 				resp.Header.Set("Content-Range", "bytes 2-7/8")
 				resp.Body = io.NopCloser(strings.NewReader("cdefgh"))
+			case "":
+				calls = append(calls, 3)
+				resp.StatusCode = http.StatusOK
+				resp.Body = io.NopCloser(strings.NewReader("abcdefgh"))
 			default:
 				t.Fatal("unexpected range")
 			}
@@ -61,6 +65,16 @@ func probeFixtureBucket(t *testing.T, mode string) (*birdBucket, *[]int) {
 				resp.Header.Del("Access-Control-Allow-Origin")
 				resp.Header.Del("Expires")
 				resp.Header.Del("Cache-Control")
+			case "range-no-cors":
+				if r.Header.Get("Range") != "" {
+					resp.Header.Del("Access-Control-Allow-Origin")
+				}
+			case "wildcard":
+				resp.Header.Set("Access-Control-Allow-Origin", "*")
+			case "mismatch":
+				resp.Header.Set("Access-Control-Allow-Origin", "https://other-origin.invalid")
+			case "multiple":
+				resp.Header.Add("Access-Control-Allow-Origin", "https://other-origin.invalid")
 			case "full-object":
 				resp.StatusCode = 200
 			}
@@ -73,7 +87,7 @@ func probeFixtureBucket(t *testing.T, mode string) (*birdBucket, *[]int) {
 func TestBucketReadinessProbeSafeRangeAndLogs(t *testing.T) {
 	old := log.Writer()
 	defer log.SetOutput(old)
-	for _, mode := range []string{"success", "invalid-range", "wrong-start", "no-cors", "full-object", "transport"} {
+	for _, mode := range []string{"success", "invalid-range", "wrong-start", "no-cors", "range-no-cors", "wildcard", "mismatch", "multiple", "full-object", "transport"} {
 		t.Run(mode, func(t *testing.T) {
 			b, calls := probeFixtureBucket(t, mode)
 			var output bytes.Buffer
@@ -95,7 +109,42 @@ func TestBucketReadinessProbeSafeRangeAndLogs(t *testing.T) {
 			} else if strings.Contains(line, "first_range=true second_status=206 second_bytes=2 second_range=true cors=true private_cache=true safe_expiry=true hour_expiry=true") {
 				t.Fatal("probe incorrectly reported complete success")
 			}
-			for _, restricted := range []string{"fixture-object", "fixture.invalid", "fixture-probe-id", "fixture-probe-secret", "X-Amz", "private signed URL"} {
+			switch mode {
+			case "success":
+				if !strings.Contains(line, "first_cors_exact=true first_cors_missing=false first_cors_wildcard=false first_cors_mismatch=false") || !strings.Contains(line, "plain_attempted=false") {
+					t.Fatal("exact origin misclassified")
+				}
+			case "no-cors", "range-no-cors", "wildcard", "mismatch", "multiple":
+				for _, want := range []string{"plain_attempted=true plain_status=200 plain_bytes=2 plain_read=true", "cors=false"} {
+					if !strings.Contains(line, want) {
+						t.Fatal("missing bounded nonrange comparison", want)
+					}
+				}
+				if len(*calls) != 4 || (*calls)[3] != 3 {
+					t.Fatal("nonrange comparison repeated", *calls)
+				}
+				switch mode {
+				case "no-cors", "range-no-cors":
+					if !strings.Contains(line, "first_cors_exact=false first_cors_missing=true") || !strings.Contains(line, "second_cors_exact=false second_cors_missing=true") {
+						t.Fatal("missing header not classified")
+					}
+					if mode == "range-no-cors" && !strings.Contains(line, "plain_cors_exact=true") {
+						t.Fatal("Range-only failure not distinguished")
+					}
+					if mode == "no-cors" && !strings.Contains(line, "plain_cors_exact=false plain_cors_missing=true") {
+						t.Fatal("nonrange missing header not classified")
+					}
+				case "wildcard":
+					if !strings.Contains(line, "first_cors_exact=false first_cors_missing=false first_cors_wildcard=true first_cors_mismatch=false") {
+						t.Fatal("wildcard misclassified as exact or mismatch")
+					}
+				case "mismatch", "multiple":
+					if !strings.Contains(line, "first_cors_exact=false first_cors_missing=false first_cors_wildcard=false first_cors_mismatch=true") {
+						t.Fatal("different or multiple header values not classified")
+					}
+				}
+			}
+			for _, restricted := range []string{"fixture-object", "fixture.invalid", "fixture-probe-id", "fixture-probe-secret", "X-Amz", "private signed URL", "other-origin.invalid"} {
 				if strings.Contains(line, restricted) {
 					t.Fatal("probe logs leaked details")
 				}

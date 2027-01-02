@@ -69,8 +69,16 @@ func openBirdBucket(env func(string) string) *birdBucket {
 		HTTPClient:  &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, name)
 }
+
+// New Railway buckets use virtual-hosted-style addressing on this exact
+// endpoint. Keep the existing path-style behavior for legacy storage hosts,
+// local fixtures and any other configured S3-compatible endpoint.
+func railwayVirtualHost(endpoint *string) bool {
+	return endpoint != nil && (*endpoint == "https://t3.storageapi.dev" || *endpoint == "https://t3.storageapi.dev/")
+}
+
 func newBirdBucket(o s3.Options, name string) *birdBucket {
-	o.UsePathStyle = true
+	o.UsePathStyle = !railwayVirtualHost(o.BaseEndpoint)
 	o.Logger = logging.Nop{}
 	o.RetryMaxAttempts = 3
 	o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired

@@ -17,6 +17,7 @@ type bucketProbeCandidate struct{ kind, key string }
 type rangeProbe struct {
 	status, sampled                                     int
 	rangeOK, cors, privateCache, hourExpiry, safeExpiry bool
+	corsMissing, corsWildcard, corsMismatch, plainRead  bool
 }
 
 // Only routine, already committed and licensed media may enter the probe.
@@ -68,7 +69,7 @@ func (s *Service) bucketProbeLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case candidate := <-s.probeQueue:
-			deadline, cancel := context.WithTimeout(ctx, 12*time.Second)
+			deadline, cancel := context.WithTimeout(ctx, 16*time.Second)
 			s.media.bucket.checkReadiness(deadline, candidate)
 			cancel()
 		}
@@ -91,8 +92,17 @@ func (b *birdBucket) checkReadiness(ctx context.Context, candidate bucketProbeCa
 	first := b.probeGET(ctx, signed, "bytes=0-1", true)
 	second := b.probeGET(ctx, signed, "bytes=2-", true)
 	denied := anon.status == 401 || anon.status == 403 || anon.status == 404
-	log.Printf("birds bucket_probe kind=%s signing=true unsigned_status=%d unsigned_denied=%t first_status=%d first_bytes=%d first_range=%t second_status=%d second_bytes=%d second_range=%t cors=%t private_cache=%t safe_expiry=%t hour_expiry=%t",
-		candidate.kind, anon.status, denied, first.status, first.sampled, first.rangeOK, second.status, second.sampled, second.rangeOK, first.cors && second.cors, first.privateCache && second.privateCache, first.safeExpiry && second.safeExpiry, first.hourExpiry && second.hourExpiry)
+	// Only on a CORS mismatch, compare a regular credentialless GET on the
+	// same signed object. A two-byte read distinguishes a Range-only issue
+	// from a general CORS failure without downloading or exposing the asset.
+	plainAttempted := !first.cors || !second.cors
+	var plain rangeProbe
+	if plainAttempted {
+		plain = b.probeGET(ctx, signed, "", true)
+	}
+	log.Printf("birds bucket_probe kind=%s signing=true unsigned_status=%d unsigned_denied=%t first_status=%d first_bytes=%d first_range=%t second_status=%d second_bytes=%d second_range=%t cors=%t private_cache=%t safe_expiry=%t hour_expiry=%t first_cors_exact=%t first_cors_missing=%t first_cors_wildcard=%t first_cors_mismatch=%t second_cors_exact=%t second_cors_missing=%t second_cors_wildcard=%t second_cors_mismatch=%t plain_attempted=%t plain_status=%d plain_bytes=%d plain_read=%t plain_cors_exact=%t plain_cors_missing=%t plain_cors_wildcard=%t plain_cors_mismatch=%t",
+		candidate.kind, anon.status, denied, first.status, first.sampled, first.rangeOK, second.status, second.sampled, second.rangeOK, first.cors && second.cors, first.privateCache && second.privateCache, first.safeExpiry && second.safeExpiry, first.hourExpiry && second.hourExpiry,
+		first.cors, first.corsMissing, first.corsWildcard, first.corsMismatch, second.cors, second.corsMissing, second.corsWildcard, second.corsMismatch, plainAttempted, plain.status, plain.sampled, plain.plainRead, plain.cors, plain.corsMissing, plain.corsWildcard, plain.corsMismatch)
 }
 
 func (b *birdBucket) probeGET(ctx context.Context, address, rangeHeader string, inspect bool) rangeProbe {
@@ -105,7 +115,9 @@ func (b *birdBucket) probeGET(ctx context.Context, address, rangeHeader string, 
 		return result
 	}
 	req.Header.Set("Origin", birdProbeOrigin)
-	req.Header.Set("Range", rangeHeader)
+	if rangeHeader != "" {
+		req.Header.Set("Range", rangeHeader)
+	}
 	response, err := b.client.Options().HTTPClient.Do(req)
 	if err != nil {
 		// Transport errors may embed the presigned URL: never expose them.
@@ -113,7 +125,31 @@ func (b *birdBucket) probeGET(ctx context.Context, address, rangeHeader string, 
 	}
 	defer response.Body.Close()
 	result.status = response.StatusCode
-	if !inspect || result.status != http.StatusPartialContent {
+	if !inspect {
+		return result
+	}
+	// Never log header values: classify only. Multiple conflicting ACAO
+	// header fields are not an exact browser-origin match.
+	origins := response.Header.Values("Access-Control-Allow-Origin")
+	switch {
+	case len(origins) == 0 || len(origins) == 1 && strings.TrimSpace(origins[0]) == "":
+		result.corsMissing = true
+	case len(origins) == 1 && strings.TrimSpace(origins[0]) == birdProbeOrigin:
+		result.cors = true
+	case len(origins) == 1 && strings.TrimSpace(origins[0]) == "*":
+		result.corsWildcard = true
+	default:
+		result.corsMismatch = true
+	}
+	if rangeHeader == "" {
+		if result.status == http.StatusOK {
+			data, err := io.ReadAll(io.LimitReader(response.Body, 2))
+			result.sampled = len(data)
+			result.plainRead = err == nil && result.sampled == 2
+		}
+		return result
+	}
+	if result.status != http.StatusPartialContent {
 		return result
 	}
 	start, end, total := int64(0), int64(0), int64(0)
@@ -132,7 +168,6 @@ func (b *birdBucket) probeGET(ctx context.Context, address, rangeHeader string, 
 	data, err := io.ReadAll(io.LimitReader(response.Body, limit))
 	result.sampled = len(data)
 	result.rangeOK = result.rangeOK && err == nil && int64(result.sampled) == expected
-	result.cors = response.Header.Get("Access-Control-Allow-Origin") == birdProbeOrigin
 	cacheControl := strings.ToLower(response.Header.Get("Cache-Control"))
 	result.privateCache = strings.Contains(cacheControl, "private") && strings.Contains(cacheControl, "must-revalidate")
 	if expiry, err := http.ParseTime(response.Header.Get("Expires")); err == nil {
