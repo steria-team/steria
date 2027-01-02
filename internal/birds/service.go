@@ -19,20 +19,22 @@ type Settings struct {
 	Audio     bool `json:"audio"`
 }
 type Service struct {
-	dir         string
-	api         *ebird
-	media       *MediaService
-	stats       metrics
-	corrections map[string]correction
-	placeNames  map[string]string
-	mu          sync.RWMutex
-	tallyMu     sync.Mutex
-	catalogue   snapshot[taxonomy]
-	enabled     bool
-	flights     map[string]*flight
-	assets      map[string]asset
-	icons       map[string]icon
-	wake        chan struct{}
+	dir            string
+	api            *ebird
+	media          *MediaService
+	stats          metrics
+	corrections    map[string]correction
+	placeNames     map[string]string
+	mu             sync.RWMutex
+	tallyMu        sync.Mutex
+	catalogue      snapshot[taxonomy]
+	enabled        bool
+	flights        map[string]*flight
+	assets         map[string]asset
+	icons          map[string]icon
+	wake           chan struct{}
+	probeQueue     chan bucketProbeCandidate
+	probeScheduled map[string]bool
 }
 type asset struct {
 	Scientific     string
@@ -42,7 +44,7 @@ type asset struct {
 }
 
 func Open(getenv func(string) string) *Service {
-	s := &Service{flights: map[string]*flight{}, assets: map[string]asset{}, wake: make(chan struct{}, 1)}
+	s := &Service{flights: map[string]*flight{}, assets: map[string]asset{}, wake: make(chan struct{}, 1), probeQueue: make(chan bucketProbeCandidate, 3), probeScheduled: map[string]bool{}}
 	key := strings.TrimSpace(getenv("EBIRD_API_KEY"))
 	gate := strings.TrimSpace(getenv("MAP_BIRDS_ENABLED"))
 	if gate != "" && gate != "true" {
@@ -202,6 +204,7 @@ func (s *Service) start(ctx context.Context) context.CancelFunc {
 	queue := make(chan []taxon, 3)
 	wg.Go(func() { s.syncLoop(run, queue) })
 	wg.Go(func() { s.assetsLoop(run, queue) })
+	wg.Go(func() { s.bucketProbeLoop(run) })
 	return func() { cancel(); wg.Wait() }
 }
 
@@ -386,6 +389,7 @@ func (s *Service) assetsLoop(ctx context.Context, queue <-chan []taxon) {
 					return
 				}
 				s.syncAsset(ctx, t)
+				s.enqueueStoredProbe(t)
 				if (i+1)%25 == 0 {
 					s.reportHomeReadiness()
 				}
