@@ -230,6 +230,57 @@ func TestMytishchiReviewedPhotoHTTP(t *testing.T) {
 		}
 	}
 
+	// Two reviewed completion years, two commissioning-year estimates,
+	// one probable estimate candidate on the exact real pack, both roles.
+	for _, tc := range []struct {
+		id, field, precision string
+		probable             bool
+		count                int
+	}{
+		{"msk-osm-way-1378186969", "years", "source_building_year", false, 3},
+		{"msk-osm-relation-19989687", "years", "source_building_year", false, 3},
+		{"msk-osm-way-1381515672", "year_candidate", "source_year_candidate", true, 2},
+		{"msk-osm-way-1553590458", "years", "approximate", false, 1},
+		{"msk-osm-way-1553592098", "years", "approximate", false, 1},
+	} {
+		for _, mode := range []string{"balanced", "expanded", "strict", "expanded"} {
+			path := "/v1/building-research/" + tc.id + "?city=msk&accuracy=" + mode
+			a := readAPIResponse[citymap.UnifiedDetail](t, sessionRequest(app, "GET", path, owner), 200)
+			g := readAPIResponse[publicUnifiedDTO](t, sessionRequest(app, "GET", path, guest), 200)
+			want := "2025"
+			if mode == "strict" || mode == "balanced" && tc.probable {
+				want = ""
+			}
+			own, pub := a.BuildingFacts[tc.field], g.BuildingFacts[tc.field]
+			if own.Value != want || pub.Value != want || g.SearchAvailable || g.FreeSearchAvailable || g.EntryAvailable || g.Reason != "public_read_only" {
+				t.Fatal(tc.id, mode, own, pub, g)
+			}
+			if want != "" {
+				if own.Confidence != "source_reported" || pub.Confidence != "source_reported" || len(pub.Sources) != tc.count || len(own.Sources) != tc.count {
+					t.Fatal(tc.id, mode, own, pub)
+				}
+				for i, src := range pub.Sources {
+					if src.Source.URL != own.Sources[i].Source.URL || src.Source.Title != own.Sources[i].Source.Title || src.Evidence != "mytishchi_official_review" || src.Verified == nil || *src.Verified {
+						t.Fatal(tc.id, src, own.Sources[i])
+					}
+					if src.Precision != tc.precision || tc.precision != "source_building_year" && !strings.Contains(src.Source.Title, "Год ввода в эксплуатацию, принят за оценку года постройки") {
+						t.Fatal("commissioning estimate precision or explanation", src)
+					}
+				}
+			} else if own.Confidence != "unknown" || pub.Confidence != "unknown" || !containsPublicKey(g.FilteredFields, tc.field) || len(pub.Sources) != 0 {
+				t.Fatal("hidden field leaked", tc.id, mode, own, pub, g.FilteredFields)
+			}
+			for _, fields := range [][]string{a.MissingFields, a.FoundFields, g.MissingFields, g.FoundFields} {
+				if containsPublicKey(fields, "year_candidate") {
+					t.Fatal("candidate was a target", tc.id, fields)
+				}
+			}
+			if containsPublicKey(a.MissingFields, "years") != (tc.field != "years" || mode == "strict") {
+				t.Fatal("year targeting changed", tc.id, mode, a.MissingFields)
+			}
+		}
+	}
+
 	for _, id := range []string{"msk-osm-way-137207963", "msk-osm-way-371905930", "msk-osm-way-49696071", "msk-osm-way-643163581",
 		"msk-osm-relation-12511483",
 		"msk-osm-relation-12511705",

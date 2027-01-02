@@ -173,6 +173,10 @@ func (m *Map) viewportReviewed(city string, f *Feature) bool {
 		return true
 	}
 	if city == "msk" {
+		if pin, ok := mytishchiOfficialPins[f.ID]; ok && pin.field == "years" &&
+			meaningfulClaims(mytishchiOfficialFeatureClaims(city, m.metro[city], f)) {
+			return true
+		}
 		if pin, ok := mytishchiSupplementalPins[f.ID]; ok && pin.year != "" &&
 			meaningfulClaims(mytishchiSupplementalFeatureClaims(city, m.metro[city], f)) {
 			return true
