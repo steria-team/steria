@@ -166,6 +166,9 @@ func (m *Map) viewportReviewed(city string, f *Feature) bool {
 			}
 		}
 	}
+	if claims := voloshinoyYears.claims(city, m.metro[city], f); meaningfulClaims(claims) {
+		return true
+	}
 	if claims := bangkokRegistry.claims(city, m.metro[city], f); meaningfulClaims(claims) {
 		return true
 	}

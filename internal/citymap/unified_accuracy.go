@@ -242,6 +242,12 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 		if k == "name" || k == "address" {
 			continue
 		} // exact map identity is never mode-dependent
+		if k == "year_candidate" {
+			// Candidates are contextual observations, never a confirmed year.
+			// Even malformed confidence cannot expose them in nonexpanded mode.
+			visible[k] = houses.BuildingFact{Confidence: "unknown"}
+			continue
+		}
 		claims := []Fact{}
 		if accuracy == "strict" {
 			// Selecting strict cannot bless imported/source-reported,
@@ -267,7 +273,7 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 		}
 		filtered := false
 		for _, f := range v.Sources {
-			if accuracy == "balanced" && (f.Confidence == "ai_found" && (f.Precision == "source_qualified_period" || f.Precision == "source_expanded_literal") || k == "heritage_status" && (f.Source.Match == "thai_register_probable_id" || f.Source.Match == "thai_register_probable_point")) {
+			if accuracy == "balanced" && (f.Confidence == "ai_found" && (f.Precision == "source_qualified_period" || f.Precision == "source_expanded_literal") || k == "heritage_status" && (f.Source.Match == "thai_register_probable_id" || f.Source.Match == "thai_register_probable_point") || k == "years" && f.Source.Match == "mytishchi_register_near") {
 				filtered = true
 				continue
 			}
@@ -282,7 +288,7 @@ func ProjectUnifiedAccuracy(d UnifiedDetail, accuracy string) UnifiedDetail {
 			}
 		}
 	}
-	visibilityFields := append(append([]string{}, unifiedFields...), "heritage_status")
+	visibilityFields := append(append([]string{}, unifiedFields...), "heritage_status", "year_candidate")
 	if accuracy == "strict" {
 		visibilityFields = append(append([]string{}, unifiedFields...), houses.RegisterFieldNames...)
 	}
