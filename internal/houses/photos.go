@@ -29,7 +29,8 @@ const (
 type Photo struct {
 	// ID names the photo in the API of this server.
 	ID string `json:"-"`
-	// Source is a copy about 960 pixels wide on the servers of Wikimedia.
+	// Source is usually a remote Wikimedia preview; for an embedded local
+	// asset it identifies the original source file.
 	Source                    string `json:"-"`
 	URL                       string `json:"url"`
 	Page                      string `json:"page"`
@@ -47,6 +48,8 @@ type Photo struct {
 	VisualScope               string `json:"visual_scope,omitempty"`
 	CaptureDate               string `json:"capture_date,omitempty"`
 	CurrentAppearanceVerified *bool  `json:"current_appearance_verified,omitempty"`
+	// LocalAsset is an exact, offline reviewed preview. Never serialize a local path.
+	LocalAsset string `json:"-"`
 	// Usage marks a pinned original. It is internal: drawings do not depend on
 	// the licence of a photo, so the app has nothing to switch off.
 	Usage string `json:"-"`

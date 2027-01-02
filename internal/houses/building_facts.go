@@ -29,7 +29,9 @@ var BuildingFieldNames = []string{"name", "address", "purpose", "original_purpos
 // searches for them, so a card mentions them only when there is a value.
 // "opened" is the year in which a shopping centre opened. It is never the year
 // of construction and never fills "years".
-var RegisterFieldNames = []string{"floors", "series", "opened", "heritage_status", "condominium_registered"}
+// year_candidate is an explicitly unconfirmed year or a set of conflicting
+// alternatives. It does not fill years and is never a search target.
+var RegisterFieldNames = []string{"floors", "series", "opened", "heritage_status", "condominium_registered", "year_candidate"}
 
 var allFieldNames = append(append([]string{}, BuildingFieldNames...), RegisterFieldNames...)
 

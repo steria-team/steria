@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "checked_at": "2027-01-02",
+  "map_snapshot": "2027-01-01T00:04:00Z",
+  "footprints_sha256": "b7b135b5e635c1f4726d4d58ef6695885a70cd3e10c46b05def889d46869ed60",
+  "registry_archive_sha256": "359d51286310897dd2c57265d369e636d17e9cdb8ed2335d191bcd5e082420e4",
+  "registry_snapshot": "2026-09-17",
+  "records": [
+    {
+      "feature_id": "msk-osm-way-51818673",
+      "geometry_sha256": "bd7ed0a3f745cc58614f83b10e8d341ab776aaaa207ee353be93a47ddbd4f93c",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 9/24",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1999",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "4ac74608-cfe0-431a-b63a-d72fa316231e",
+          "lat": 55.89258575439453,
+          "lon": 37.72444534301758,
+          "commissioning_year": "1999"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51272978",
+      "geometry_sha256": "8a17e8557473a339bda4261068ef7468757463571ebda3f889365ef6be414512",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 11",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1968",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "48e86b14-7f6b-4969-a9d7-96bae72fb424",
+          "lat": 55.89301681518555,
+          "lon": 37.72233581542969,
+          "commissioning_year": "1968"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-371905930",
+      "geometry_sha256": "5227fbf2fddfaef60ba3ad3b75785e7e95ab1155ad8c320bb1343e9af0d9d56a",
+      "name": "Бизнес-центр \"Разумихин\"",
+      "address": "Мытищи, улица Веры Волошиной, 12",
+      "claims": [
+        {
+          "field": "year_candidate",
+          "year": "2014",
+          "kind": "commercial_conflict",
+          "url": "https://fortexgroup.ru/bc/razumihin/",
+          "source_id": "voloshinoy-2027-01-02/12/commercial_conflict/2014"
+        },
+        {
+          "field": "year_candidate",
+          "year": "2015",
+          "kind": "commercial_conflict",
+          "url": "https://ipg-estate.ru/msk/ofisnaia-nedvizhimost/biznes-centr-razumihin",
+          "source_id": "voloshinoy-2027-01-02/12/commercial_conflict/2015"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-52073287",
+      "geometry_sha256": "7d0003c5105a17905d97eed3540df2214fa885c7c7b0015f17d073960dc3d98d",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 14",
+      "claims": [
+        {
+          "field": "year_candidate",
+          "year": "1932",
+          "kind": "directory_candidate",
+          "url": "https://prawdom.ru/dom.php?hm=very-voloshinoj-234600046_14",
+          "source_id": "voloshinoy-2027-01-02/14/directory_candidate"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51272901",
+      "geometry_sha256": "7f33ecf2710d0446b01fd8b3481649ffe35047362236fb4c36953da42a0e0a84",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 15",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1975",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "1c1f527c-a63a-411c-abb1-20a7d0725110",
+          "lat": 55.892242431640625,
+          "lon": 37.7209587097168,
+          "commissioning_year": "1975"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-37517100",
+      "geometry_sha256": "7b2adb7714b2340aee299d3278f7b6be2e82304001a7d0f93ffb5154e5896574",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 17",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1974",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "1d80d2a9-12f8-4b30-bb5a-2770d6c0bc87",
+          "lat": 55.89336395263672,
+          "lon": 37.72117614746094,
+          "commissioning_year": "1974"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51273009",
+      "geometry_sha256": "2dc0b83869abc458b5cc548c5aeeff094efd49908da760c2fc5b5a45c8d84dc7",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 18",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1969",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "ffbdd5c5-8fdd-47dc-8dc1-1ec600d34089",
+          "lat": 55.89406967163086,
+          "lon": 37.72262191772461,
+          "commissioning_year": "1969"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-37517097",
+      "geometry_sha256": "7cc832845dfa7eedbf67b6e6f01b7e995e03715292d22432e23c112f412b24a8",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 19",
+      "claims": [
+        {
+          "field": "year_candidate",
+          "year": "1963",
+          "kind": "commercial_conflict",
+          "url": "https://sodruzhestvo.pvt.ru/",
+          "source_id": "voloshinoy-2027-01-02/19/commercial_conflict/1963"
+        },
+        {
+          "field": "year_candidate",
+          "year": "1962",
+          "kind": "commercial_conflict",
+          "url": "https://mytishchi.cian.ru/biznes-centr-sodruzhestvo-mytishci-237870/",
+          "source_id": "voloshinoy-2027-01-02/19/commercial_conflict/1962"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-91386615",
+      "geometry_sha256": "9a255bd538b649d07b0ef1e2fdaaac11803b168ca86efcb3e323422c3ef3a122",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 19А",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1967",
+          "kind": "register_near",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "c94db5a1-7616-4483-b955-eb0b9f0ae188",
+          "lat": 55.893184661865234,
+          "lon": 37.71943283081055,
+          "commissioning_year": "1967"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-35603789",
+      "geometry_sha256": "320d39129f40e4a116dc728cb7efcc5d8f852f44340b8deca3c8aeb139c0684c",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 20",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1975",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "4fcf26e3-8e60-42be-b644-847d86740987",
+          "lat": 55.89454650878906,
+          "lon": 37.71990966796875,
+          "commissioning_year": "1975"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-41749464",
+      "geometry_sha256": "7ae780a80dcb631c399d0766f1643b874160fac1cdfc1019edeb1694f904447e",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 22 к1",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1992",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "f233b624-e3d3-494e-8da6-9697ec89e651",
+          "lat": 55.895328521728516,
+          "lon": 37.71792221069336,
+          "commissioning_year": "1992"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51274056",
+      "geometry_sha256": "0657fa9dc8647025c4a529230cac8abe1a5e9599b1eb81a62984309443055b06",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 22 к2",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1994",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "1359f1ba-725a-4491-aaff-c77ab01186cc",
+          "lat": 55.89577102661133,
+          "lon": 37.718929290771484,
+          "commissioning_year": "1994"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51274057",
+      "geometry_sha256": "a130aef250dfedbbe3e51a3f5406fa8f63727753f39d8a353544772c65d86a92",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 22 к3",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1997",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "a3a7d2ef-2141-40ea-a547-999c86d7ebb2",
+          "lat": 55.89630126953125,
+          "lon": 37.720008850097656,
+          "commissioning_year": "1997"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-41749478",
+      "geometry_sha256": "a0657ce5a92ced0ea3cae5e663e303a64c167b0ad7ef3fb3ee33054956c707d7",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 24",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1988",
+          "kind": "university",
+          "url": "https://eduprosvet.ru/sveden/files/vir/Pasport_dostupnosti_dlya_invalidov_obyekta_%28141014%2C_Moskovskaya_oblasty%2C_g._Mytischi%2C_ul._Very_Voloshinoi%2C_d._24%29.pdf",
+          "source_id": "voloshinoy-2027-01-02/24/university"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-35603889",
+      "geometry_sha256": "a192ebb17f27034da43f63d76b78b4886e7027786087158da6d87fc69371819d",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 27",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1998",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "8b7dfdbf-d81a-40ad-be16-709ce0ec2b85",
+          "lat": 55.89453125,
+          "lon": 37.71603775024414,
+          "commissioning_year": "1998"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51818271",
+      "geometry_sha256": "993945e8f0928f13ebfa47df8eb3f6b005f931f2c50367e1c64a9ded76c98d3b",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 31",
+      "claims": [
+        {
+          "field": "year_candidate",
+          "year": "1975",
+          "kind": "university_candidate",
+          "url": "https://eduprosvet.ru/sveden/files/aza/g._Mytischi%2C_ul._Very_Voloshinoi%2C_31.pdf",
+          "source_id": "voloshinoy-2027-01-02/31/university_candidate"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51821460",
+      "geometry_sha256": "e3cde8a0fdadc624e151312dd51e680b65bad23abdda6f988bb86a158b05527f",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 33",
+      "claims": [
+        {
+          "field": "years",
+          "year": "1999",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "3aa67080-641b-47b1-8036-0ffb3cdbd3e8",
+          "lat": 55.89497375488281,
+          "lon": 37.71285629272461,
+          "commissioning_year": "1999"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-643163581",
+      "geometry_sha256": "f5dc050a3287cfe0e372dc019c520e1474eadab208d120bfe1b35e5c0466989e",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 37",
+      "claims": [
+        {
+          "field": "years",
+          "year": "2017",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "5a1c4d55-8cea-40b5-9976-6d24b2a16930",
+          "lat": 55.89516067504883,
+          "lon": 37.71070861816406,
+          "commissioning_year": "2019"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51858181",
+      "geometry_sha256": "33de5dcae8bcf60a84ea7a09edfece2373e2b79fda24fe90b090ee725fe1b5c5",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 46",
+      "claims": [
+        {
+          "field": "years",
+          "year": "2007",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "6adad661-fc6c-4cf9-8674-e6d55076e645",
+          "lat": 55.89580535888672,
+          "lon": 37.71307373046875,
+          "commissioning_year": "2007"
+        },
+        {
+          "field": "years",
+          "year": "2007",
+          "kind": "technical_inspection",
+          "url": "https://pro-alpinizm.ru/vypolnennye-raboty/tehnicheskoe-obsledovanie-fasada-doma-moskovskaya-oblast-gorod-mytishchi/",
+          "source_id": "voloshinoy-2027-01-02/46/technical_inspection"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-51274040",
+      "geometry_sha256": "1be54ac6ab14934d1c8667bb7f8cc2cd34e3354e40fa0930099b9842a95edc30",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 48",
+      "claims": [
+        {
+          "field": "years",
+          "year": "2007",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "14af19ab-41e1-4af8-b258-5dce57bf56dd",
+          "lat": 55.89691925048828,
+          "lon": 37.713844299316406,
+          "commissioning_year": "2007"
+        },
+        {
+          "field": "years",
+          "year": "2007",
+          "kind": "technical_inspection",
+          "url": "https://pro-alpinizm.ru/vypolnennye-raboty/tehnicheskoe-obsledovanie-fasada-doma-moskovskaya-oblast-gorod-mytishchi/",
+          "source_id": "voloshinoy-2027-01-02/48/technical_inspection"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-137207963",
+      "geometry_sha256": "9d66a6a995119a0634691145dd349f9a4887f8f4f00183338824c80fbccc30da",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 56",
+      "claims": [
+        {
+          "field": "years",
+          "year": "2006",
+          "kind": "register",
+          "url": "https://tochno.st/datasets/gisgkh",
+          "source_id": "3313ca3d-ff6b-4128-8806-d9bc77d0cb75",
+          "lat": 55.89604568481445,
+          "lon": 37.709388732910156,
+          "commissioning_year": "2006"
+        }
+      ]
+    },
+    {
+      "feature_id": "msk-osm-way-92220073",
+      "geometry_sha256": "2190b16b90c88d4c0e90683b9fcc9357d173c20d6a7c379ac988e2ee42de4255",
+      "name": "",
+      "address": "Мытищи, улица Веры Волошиной, 68",
+      "claims": [
+        {
+          "field": "year_candidate",
+          "year": "1997",
+          "kind": "directory_levels_candidate",
+          "url": "https://prawdom.ru/dom.php?hm=very-voloshinoj-234600046_68",
+          "source_id": "voloshinoy-2027-01-02/68/directory_levels_candidate"
+        }
+      ]
+    }
+  ]
+}
