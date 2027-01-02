@@ -16,6 +16,7 @@ import (
 
 	"github.com/steria-team/steria/internal/aiauto"
 	"github.com/steria-team/steria/internal/auth"
+	"github.com/steria-team/steria/internal/birds"
 	"github.com/steria-team/steria/internal/citymap"
 	"github.com/steria-team/steria/internal/houses"
 	"github.com/steria-team/steria/internal/httpapi"
@@ -199,8 +200,10 @@ func run(ctx context.Context) error {
 		})
 	}
 
+	birdGuide := birds.Open(os.Getenv)
+	handler := httpapi.NewOwnerOnlyDefault(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps)
 	server := &http.Server{
-		Handler:           httpapi.NewOwnerOnlyDefault(index, illustrator, newBiographer(illustrator), purposes, strings.TrimSpace(os.Getenv("ADMIN_CODE")), visitors, maps),
+		Handler:           httpapi.WithBirds(handler, visitors, birdGuide),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -210,6 +213,12 @@ func run(ctx context.Context) error {
 	listener, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		return err
+	}
+	if visitors != nil && len(visitors.OwnerProviderNames()) == 1 && birdGuide.Settings().Available {
+		runBirds, stopBirds := context.WithCancel(ctx)
+		finished := make(chan struct{})
+		go func() { defer close(finished); birdGuide.Run(runBirds) }()
+		defer func() { stopBirds(); <-finished }()
 	}
 	log.Printf("Steria listening on %s", listener.Addr())
 	stopped := make(chan error, 1)

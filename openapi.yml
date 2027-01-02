@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Steria
-  version: 0.51.0
+  version: 0.52.0
   description: |
     Все данные и медиа доступны только после входа через Яндекс; без сессии открыты вход, проверка версии и готовности, CORS. Владелец может всё. Гость, то есть любой другой вошедший через Яндекс, только читает: GET/HEAD из явного списка (города, карта, каталог, карточки, сведения здания, поиск адреса, архитекторы, назначение, фото, готовые рисунки). Остальное, включая любой платный запрос, отвечает гостю 403. Ответы гостю собираются отдельной проекцией без служебных полей и не кешируются. Когда гостевых чтений слишком много, ответ 503 с Retry-After. PUBLIC_READ_ONLY_ENABLED=false или PUBLIC_READ_ONLY_EMERGENCY_OFF=true оставляет доступ только владельцу. Аварийный режим совместимости только при OWNER_ONLY_EMERGENCY_OFF=true. Данные © how-old-is-this.house, 2024 (ODbL 1.0).
 servers:
@@ -2158,8 +2158,289 @@ paths:
         '409': {description: Отказ окончательный}
         '428': {description: Требуется явное действие владельца}
         '503': {description: Очередь или журнал недоступны}
+  /v1/birds/settings:
+    get:
+      summary: Доступность слоя и сохранённый выбор владельца
+      description: Только владелец с авторизацией Bearer.
+      responses:
+        '200':
+          description: Доступность слоя и сохранённый выбор владельца
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdSettings'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+    post:
+      summary: Сохранить выбор владельца
+      description: Только владелец с авторизацией Bearer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: Сохранить выбор владельца
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdSettings'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/stats:
+    get:
+      summary: Запросы и сбои по источникам
+      description: Только владелец с авторизацией Bearer.
+      parameters:
+        - {name: days, in: query, schema: {type: integer, enum: [1, 7], default: 1}}
+      responses:
+        '200':
+          description: Запросы и сбои по источникам
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdCounters'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/regions:
+    get:
+      summary: Таиланд и 77 провинций
+      description: Только владелец с авторизацией Bearer.
+      responses:
+        '200':
+          description: Таиланд и 77 провинций
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdRegions'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/species:
+    get:
+      summary: Справочник видов региона с первой фотографией
+      description: Только владелец с авторизацией Bearer.
+      parameters:
+        - {name: region, in: query, schema: {type: string, default: TH-84, example: TH-10}}
+      responses:
+        '200':
+          description: Справочник видов региона с первой фотографией
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdCatalogue'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/species/{code}:
+    get:
+      summary: Вид с медиа и местами последних встреч
+      description: Только владелец с авторизацией Bearer.
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9]{2,20}$'}}
+        - {name: region, in: query, schema: {type: string, default: TH-84, example: TH-10}}
+      responses:
+        '200':
+          description: Вид с медиа и местами последних встреч
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdSpeciesCard'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/hotspots:
+    get:
+      summary: Места по региону или в радиусе от точки
+      description: Только владелец с авторизацией Bearer. Укажите либо region, либо одновременно lat, lng и radius в километрах.
+      parameters:
+        - {name: region, in: query, schema: {type: string, default: TH-84, example: TH-10}}
+        - {name: lat, in: query, schema: {type: number, minimum: 5, maximum: 21}}
+        - {name: lng, in: query, schema: {type: number, minimum: 97, maximum: 106}}
+        - {name: radius, in: query, schema: {type: integer, enum: [1, 5, 10, 50]}}
+      responses:
+        '200':
+          description: Места по региону или в радиусе от точки
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdHotspots'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/hotspots/{id}:
+    get:
+      summary: Место и недавние встречи за 14 дней
+      description: Только владелец с авторизацией Bearer.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, pattern: '^L[0-9]{1,14}$'}}
+      responses:
+        '200':
+          description: Место и недавние встречи за 14 дней
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdPlaceCard'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
+  /v1/birds/observations:
+    get:
+      summary: Встречи за 30 дней в регионе или рядом
+      description: Только владелец с авторизацией Bearer. Укажите либо region, либо одновременно lat, lng и radius в километрах.
+      parameters:
+        - {name: region, in: query, schema: {type: string, default: TH-84, example: TH-10}}
+        - {name: lat, in: query, schema: {type: number, minimum: 5, maximum: 21}}
+        - {name: lng, in: query, schema: {type: number, minimum: 97, maximum: 106}}
+        - {name: radius, in: query, schema: {type: integer, enum: [1, 5, 10, 50]}}
+        - {name: notable, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '200':
+          description: Встречи за 30 дней в регионе или рядом
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BirdObservations'}
+        '400': {description: Неверные параметры}
+        '401': {description: Требуется вход}
+        '403': {description: Доступ только владельцу}
+        '404': {description: Слой недоступен или запись не найдена}
+        '503': {description: Источник или хранилище недоступны}
 components:
   schemas:
+    BirdSettings:
+      type: object
+      properties:
+        available: {type: boolean}
+        enabled: {type: boolean}
+        audio: {type: boolean}
+    BirdRegion:
+      type: object
+      properties:
+        code: {type: string}
+        name: {type: string}
+    BirdStats:
+      type: object
+      properties:
+        source: {type: string}
+        requests: {type: integer}
+        errors: {type: integer}
+        hits: {type: integer}
+        rate_limited: {type: integer}
+        denied: {type: integer}
+        avg_ms: {type: integer}
+    BirdMedia:
+      type: object
+      properties:
+        url: {type: string}
+        thumbnail_url: {type: string}
+        author: {type: string}
+        license: {type: string}
+        license_url: {type: string}
+        source: {type: string}
+        source_url: {type: string}
+        type: {type: string}
+        duration: {type: integer}
+        quality: {type: string}
+    BirdSpecies:
+      type: object
+      properties:
+        code: {type: string}
+        name: {type: string}
+        name_source: {type: string, enum: [manual, ebird, inaturalist, en, scientific]}
+        scientific: {type: string}
+        english: {type: string}
+        family: {type: string}
+        order: {type: string}
+        frequency: {type: integer}
+        last_seen: {type: string}
+        location: {type: string}
+        has_audio: {type: boolean}
+        icon_url: {type: string}
+        photos: {type: array, items: {$ref: '#/components/schemas/BirdMedia'}}
+        recordings: {type: array, items: {$ref: '#/components/schemas/BirdMedia'}}
+    BirdHotspot:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        lat: {type: number}
+        lng: {type: number}
+        region: {type: string}
+        species_count: {type: integer}
+        last_seen: {type: string}
+        distance_km: {type: number}
+        top_species: {type: string}
+    BirdObservation:
+      type: object
+      properties:
+        code: {type: string}
+        location_id: {type: string}
+        location: {type: string}
+        lat: {type: number}
+        lng: {type: number}
+        observed_at: {type: string}
+        count: {type: integer}
+        notable: {type: boolean}
+        valid: {type: boolean}
+    BirdCounters:
+      type: object
+      properties:
+        stats: {type: array, items: {$ref: '#/components/schemas/BirdStats'}}
+    BirdRegions:
+      type: object
+      properties:
+        regions: {type: array, items: {$ref: '#/components/schemas/BirdRegion'}}
+    BirdCatalogue:
+      type: object
+      properties:
+        species: {type: array, items: {$ref: '#/components/schemas/BirdSpecies'}}
+        updated_at: {type: string, format: date-time}
+        stale: {type: boolean}
+    BirdSpeciesCard:
+      type: object
+      properties:
+        species: {$ref: '#/components/schemas/BirdSpecies'}
+        observations: {type: array, items: {$ref: '#/components/schemas/BirdObservation'}}
+        hotspots: {type: array, items: {$ref: '#/components/schemas/BirdHotspot'}}
+        updated_at: {type: string, format: date-time}
+        stale: {type: boolean}
+    BirdHotspots:
+      type: object
+      properties:
+        hotspots: {type: array, items: {$ref: '#/components/schemas/BirdHotspot'}}
+        updated_at: {type: string, format: date-time}
+        stale: {type: boolean}
+    BirdPlaceCard:
+      type: object
+      properties:
+        hotspot: {$ref: '#/components/schemas/BirdHotspot'}
+        observations: {type: array, items: {$ref: '#/components/schemas/BirdObservation'}}
+        species: {type: array, items: {$ref: '#/components/schemas/BirdSpecies'}}
+        updated_at: {type: string, format: date-time}
+        stale: {type: boolean}
+    BirdObservations:
+      type: object
+      properties:
+        observations: {type: array, items: {$ref: '#/components/schemas/BirdObservation'}}
+        updated_at: {type: string, format: date-time}
+        stale: {type: boolean}
     CardAutoBudget:
       type: object
       required: [enabled, owner_enabled, configured, day, limit_milli_rub, reserved_milli_rub, remaining_milli_rub, unknown_exposure_milli_rub, actual_milli_rub, halted, facts_count, image_count]
