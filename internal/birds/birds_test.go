@@ -335,11 +335,20 @@ func TestBackgroundQueueAndTimers(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no background sync")
 	}
+	if second, err := lockBirdSync(filepath.Join(s.dir, ".sync.lock")); err == nil {
+		_ = second.Close()
+		t.Fatal("another writer acquired the running synchronization lock")
+	}
 	if err := s.set(false); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
 	<-done
+	next, err := lockBirdSync(filepath.Join(s.dir, ".sync.lock"))
+	if err != nil {
+		t.Fatal("rolling deployment could not reacquire lock after both workers exit", err)
+	}
+	_ = next.Close()
 	if !slices.Contains(paths, "product/spplist/TH-84") {
 		t.Fatal(paths)
 	}

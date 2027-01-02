@@ -87,21 +87,31 @@ func Open(getenv func(string) string) *Service {
 		s.stats.record("ebird", kind, status, elapsed, hit, n)
 	}
 	s.media = NewMediaService(getenv, s.stats.record)
+	s.reloadMediaState()
+	return s
+}
+
+func (s *Service) reloadMediaState() {
+	var icons map[string]icon
 	if s.media.bucket != nil {
-		s.icons, _ = read[map[string]icon](dir, "icon_manifest")
+		icons, _ = read[map[string]icon](s.dir, "icon_manifest")
 	}
-	files, _ := os.ReadDir(dir)
+	assets := map[string]asset{}
+	files, _ := os.ReadDir(s.dir)
 	for _, f := range files {
 		code := strings.TrimSuffix(strings.TrimPrefix(f.Name(), "asset_"), ".json")
 		if f.Name() != "asset_"+code+".json" || !speciesID.MatchString(code) {
 			continue
 		}
-		if a, err := read[asset](dir, "asset_"+code); err == nil {
-			s.assets[code] = a
+		if a, err := read[asset](s.dir, "asset_"+code); err == nil {
+			assets[code] = a
 		}
 	}
-	return s
+	s.mu.Lock()
+	s.assets, s.icons = assets, icons
+	s.mu.Unlock()
 }
+
 func (s *Service) Settings() Settings {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -133,16 +143,40 @@ func (s *Service) Run(ctx context.Context) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	var cancel context.CancelFunc
+	var lock *os.File
+	waiting := false
 	stop := func() {
 		if cancel != nil {
 			cancel()
 			cancel = nil
 		}
-		s.stats.flush()
+		if lock != nil {
+			s.stats.flush()
+		}
 	}
-	defer stop()
+	defer func() {
+		stop()
+		if lock != nil {
+			_ = lock.Close()
+		}
+	}()
 	for {
-		if s.Settings().Enabled && cancel == nil {
+		if lock == nil {
+			lock, _ = lockBirdSync(filepath.Join(s.dir, ".sync.lock"))
+			if lock == nil {
+				if !waiting {
+					log.Print("birds sync waiting for exclusive persistent directory")
+					waiting = true
+				}
+			} else {
+				// A previous process may have committed media while the new
+				// process was waiting during a rolling deploy. Reload only
+				// after acquiring its advisory lock, before any writes.
+				s.reloadMediaState()
+				log.Print("birds sync acquired exclusive persistent directory")
+			}
+		}
+		if lock != nil && s.Settings().Enabled && cancel == nil {
 			cancel = s.start(ctx)
 		}
 		select {
@@ -151,10 +185,13 @@ func (s *Service) Run(ctx context.Context) {
 		case <-s.wake:
 			stop()
 		case <-ticker.C:
-			s.stats.flush()
+			if lock != nil {
+				s.stats.flush()
+			}
 		}
 	}
 }
+
 func (s *Service) start(ctx context.Context) context.CancelFunc {
 	run, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
@@ -304,6 +341,7 @@ func (s *Service) sync(ctx context.Context, queue chan<- []taxon) error {
 		}
 	}
 	enqueue(homeList.Data)
+	s.reportHomeReadiness()
 	_, problem := s.hotspots(ctx)
 	regions, err := s.regionCodes(ctx)
 	if err != nil {
@@ -330,6 +368,7 @@ func (s *Service) sync(ctx context.Context, queue chan<- []taxon) error {
 	}
 	s.syncIcons(ctx, taxa.Data)
 	s.syncArtwork(ctx, taxa.Data, seen)
+	s.reportHomeReadiness()
 	return problem
 }
 func (s *Service) assetsLoop(ctx context.Context, queue <-chan []taxon) {
@@ -338,11 +377,17 @@ func (s *Service) assetsLoop(ctx context.Context, queue <-chan []taxon) {
 		case <-ctx.Done():
 			return
 		case jobs := <-queue:
-			for _, t := range jobs {
+			for i, t := range jobs {
 				if ctx.Err() != nil {
 					return
 				}
 				s.syncAsset(ctx, t)
+				if (i+1)%25 == 0 {
+					s.reportHomeReadiness()
+				}
+			}
+			if len(jobs) > 0 {
+				s.reportHomeReadiness()
 			}
 		}
 	}
