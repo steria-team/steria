@@ -169,6 +169,9 @@ func (m *Map) viewportReviewed(city string, f *Feature) bool {
 	if claims := voloshinoyYears.claims(city, m.metro[city], f); meaningfulClaims(claims) {
 		return true
 	}
+	if r, ok := cityYears.record(city, m.metro[city], f); ok && r.Kind == "new" {
+		return true
+	}
 	if claims := bangkokRegistry.claims(city, m.metro[city], f); meaningfulClaims(claims) {
 		return true
 	}
